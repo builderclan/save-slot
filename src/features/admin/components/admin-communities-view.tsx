@@ -4,12 +4,15 @@ import { useState, useMemo } from "react";
 import { Plus, Search, Edit2, Trash2, X, Compass, Globe, Building2, Calendar, UserCheck } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, CommunityScope } from "@/types/database";
+import { AdminRefreshButton } from "./admin-refresh-button";
 
 interface AdminCommunitiesViewProps {
   communities: AdminCommunityRow[];
   onAddCommunityClick: () => void;
   onEditCommunityClick: (community: AdminCommunityRow) => void;
   onDeleteCommunityClick: (community: AdminCommunityRow) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   actionInProgress?: string | null;
 }
 
@@ -18,6 +21,8 @@ export function AdminCommunitiesView({
   onAddCommunityClick,
   onEditCommunityClick,
   onDeleteCommunityClick,
+  onRefresh,
+  isRefreshing = false,
   actionInProgress,
 }: AdminCommunitiesViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -69,6 +74,8 @@ export function AdminCommunitiesView({
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
+              <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
+
               <div className="w-48 hidden md:block">
                 <Select
                   value={scopeFilter}

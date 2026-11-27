@@ -5,6 +5,7 @@ import { Users, Plus, Search, Edit2, Trash2, X, Mail, ShieldCheck, Building2 } f
 import { UserAvatar } from "@/components/ui/avatar";
 import { Select } from "@/components/ui/select";
 import type { AdminUserRow, UserRole } from "@/types/database";
+import { AdminRefreshButton } from "./admin-refresh-button";
 
 interface AdminUsersViewProps {
   users: AdminUserRow[];
@@ -12,6 +13,8 @@ interface AdminUsersViewProps {
   onAddUserClick: () => void;
   onEditUserClick: (user: AdminUserRow) => void;
   onDeleteUserClick: (user: AdminUserRow) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   actionInProgress?: string | null;
 }
 
@@ -41,6 +44,8 @@ export function AdminUsersView({
   onAddUserClick,
   onEditUserClick,
   onDeleteUserClick,
+  onRefresh,
+  isRefreshing = false,
   actionInProgress,
 }: AdminUsersViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -88,6 +93,8 @@ export function AdminUsersView({
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
+              <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
+
               <div className="w-44 hidden md:block">
                 <Select
                   value={roleFilter}

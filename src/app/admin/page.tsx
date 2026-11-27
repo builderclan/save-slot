@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import { RefreshCw, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { CheckCircle2, AlertCircle, X } from "lucide-react";
 import { EventDetailModal } from "@/features/events";
 import {
   AdminSidebar,
@@ -101,60 +101,6 @@ function AdminConsoleContent() {
 
   return (
     <div className="flex-1 bg-zinc-50/50 flex flex-col min-h-0">
-      {/* Full-bleed Console Header */}
-      <div className="border-b border-zinc-200/80 bg-white px-4 sm:px-6 py-3.5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-zinc-900 tracking-tight text-balance">
-              {settings?.short_code || "AISAT"} System Configuration
-            </h1>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Manage departments, acting HOD overrides, communities & FICs, users, venues, and letterhead settings. Event approvals belong strictly to HOD/FIC and Principal desks.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => loadData(true)}
-            disabled={isRefreshing}
-            className="self-start sm:self-auto px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-            <span>{isRefreshing ? "Refreshing…" : "Refresh"}</span>
-          </button>
-        </div>
-
-        {/* Inline Notice Banner */}
-        {notice && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 shadow-2xs ${
-              notice.type === "error"
-                ? "bg-rose-50 border-rose-200 text-rose-800"
-                : "bg-emerald-50 border-emerald-200 text-emerald-800"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {notice.type === "error" ? (
-                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              )}
-              <span>{notice.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="p-0.5 rounded hover:bg-black/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-              aria-label="Dismiss notification"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </div>
-
       {/* Full-bleed Sidebar + Workspace Surface */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         <AdminSidebar
@@ -171,6 +117,38 @@ function AdminConsoleContent() {
         />
 
         <div className="flex-1 flex flex-col min-w-0">
+          {/* Inline Notice Banner */}
+          {notice && (
+            <div className="px-4 sm:px-5 pt-3">
+              <div
+                role="status"
+                aria-live="polite"
+                className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 shadow-2xs ${
+                  notice.type === "error"
+                    ? "bg-rose-50 border-rose-200 text-rose-800"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {notice.type === "error" ? (
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{notice.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  className="p-0.5 rounded hover:bg-black/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeTab === "departments" && (
             <AdminDepartmentsView
               departments={departments}
@@ -178,6 +156,8 @@ function AdminConsoleContent() {
               onEditDepartmentClick={handleOpenEditDepartment}
               onToggleActingHod={handleToggleActingHod}
               onDeleteDepartmentClick={requestDeleteDepartment}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
               actionInProgress={actionInProgress}
             />
           )}
@@ -188,6 +168,8 @@ function AdminConsoleContent() {
               onAddCommunityClick={() => setShowAddCommunityModal(true)}
               onEditCommunityClick={setEditingCommunity}
               onDeleteCommunityClick={requestDeleteCommunity}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
               actionInProgress={actionInProgress}
             />
           )}
@@ -199,6 +181,8 @@ function AdminConsoleContent() {
               onAddUserClick={() => setShowAddUserModal(true)}
               onEditUserClick={setEditingUser}
               onDeleteUserClick={requestDeleteUser}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
               actionInProgress={actionInProgress}
             />
           )}
@@ -210,6 +194,8 @@ function AdminConsoleContent() {
               onAddVenueClick={() => setShowAddVenueModal(true)}
               onEditVenueClick={setEditingVenue}
               onDeleteVenueClick={requestDeleteVenue}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
               actionInProgress={actionInProgress}
             />
           )}
@@ -228,6 +214,8 @@ function AdminConsoleContent() {
               onDeleteEvent={requestDeleteEvent}
               onPreviewEvent={setPreviewEvent}
               onNavigateToArchive={() => handleTabChange("archive")}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
               actionInProgress={actionInProgress}
             />
           )}
@@ -237,6 +225,8 @@ function AdminConsoleContent() {
               events={allEvents}
               onDeleteEvent={requestDeleteEvent}
               onPreviewEvent={setPreviewEvent}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
               actionInProgress={actionInProgress}
             />
           )}

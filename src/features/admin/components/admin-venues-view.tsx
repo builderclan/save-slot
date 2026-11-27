@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Venue } from "@/types/database";
 import { Select } from "@/components/ui/select";
+import { AdminRefreshButton } from "./admin-refresh-button";
 
 interface AdminVenuesViewProps {
   venues: Venue[];
@@ -21,6 +22,8 @@ interface AdminVenuesViewProps {
   onAddVenueClick: () => void;
   onEditVenueClick: (venue: Venue) => void;
   onDeleteVenueClick: (venue: Venue) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   actionInProgress?: string | null;
 }
 
@@ -30,6 +33,8 @@ export function AdminVenuesView({
   onAddVenueClick,
   onEditVenueClick,
   onDeleteVenueClick,
+  onRefresh,
+  isRefreshing = false,
   actionInProgress,
 }: AdminVenuesViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -79,6 +84,8 @@ export function AdminVenuesView({
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
+              <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
+
               <div className="relative flex-1 sm:w-60">
                 <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
