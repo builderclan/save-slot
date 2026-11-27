@@ -6,7 +6,6 @@ import {
   Archive,
   Users,
   Building,
-  ShieldCheck,
   Compass,
   Settings,
 } from "lucide-react";
@@ -34,7 +33,6 @@ export function AdminSidebar({
   venuesCount,
   publishedCount,
   archivedCount = 0,
-  currentUserName = "Campus Admin",
 }: AdminSidebarProps) {
   const navItems = [
     {
@@ -89,21 +87,8 @@ export function AdminSidebar({
   ];
 
   return (
-    <aside className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/80 bg-white lg:bg-zinc-50/60 p-1.5 sm:p-3 lg:p-4 flex flex-col justify-between">
-      <div className="space-y-1.5 lg:space-y-4">
-        <div className="hidden lg:flex items-center justify-between text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-2.5 px-2">
-          <span>IT & Ops Setup</span>
-          {currentUserName && (
-            <span
-              className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-md border border-amber-200/70 truncate max-w-[120px]"
-              title={currentUserName}
-            >
-              {currentUserName}
-            </span>
-          )}
-        </div>
-
-        <nav className="flex overflow-x-auto lg:flex-col gap-1 p-0.5 lg:p-1 lg:bg-transparent rounded-xl lg:rounded-none w-full scrollbar-none no-scrollbar">
+    <aside className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/80 bg-white lg:bg-zinc-50/60 p-1.5 sm:p-3 lg:p-4 flex flex-col">
+      <nav className="flex overflow-x-auto lg:flex-col gap-1 p-0.5 lg:p-1 lg:bg-transparent rounded-xl lg:rounded-none w-full scrollbar-none no-scrollbar">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -112,8 +97,9 @@ export function AdminSidebar({
               <button
                 key={item.id}
                 type="button"
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => onTabChange(item.id)}
-                className={`shrink-0 lg:shrink px-2.5 py-1.5 sm:px-3 sm:py-2 lg:py-2.5 rounded-lg lg:rounded-xl text-xs font-medium transition-all flex items-center justify-between gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap active:scale-[0.99] ${
+                className={`shrink-0 lg:shrink px-2.5 py-1.5 sm:px-3 sm:py-2 lg:py-2.5 rounded-lg lg:rounded-xl text-xs font-medium transition-[background-color,color,border-color,box-shadow,transform] flex items-center justify-between gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
                   isActive
                     ? "bg-white text-zinc-900 shadow-2xs font-semibold border border-zinc-200/90"
                     : "text-zinc-600 hover:text-zinc-900 hover:bg-white/70 lg:hover:bg-zinc-100/80 border border-transparent"
@@ -121,6 +107,7 @@ export function AdminSidebar({
               >
                 <div className="flex items-center gap-2">
                   <Icon
+                    aria-hidden="true"
                     className={`w-3.5 h-3.5 shrink-0 ${
                       isActive ? "text-indigo-600" : "text-zinc-400"
                     }`}
@@ -144,19 +131,6 @@ export function AdminSidebar({
             );
           })}
         </nav>
-      </div>
-
-      <div className="hidden lg:block pt-4 border-t border-zinc-200/80">
-        <div className="p-3.5 rounded-xl bg-white border border-zinc-200/80 text-[11px] text-zinc-600 shadow-2xs">
-          <div className="font-semibold flex items-center gap-1.5 mb-1 text-zinc-900">
-            <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-            <span>IT & Operations Only</span>
-          </div>
-          <p className="text-[10px] text-zinc-500 leading-relaxed">
-            Manages departments, communities, venues, and accounts. Event approvals belong strictly to HODs, FICs, and Principal / VP.
-          </p>
-        </div>
-      </div>
     </aside>
   );
 }
