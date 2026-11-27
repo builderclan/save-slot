@@ -101,7 +101,7 @@ export function AdminDepartmentModal({
       description="Configure department identity, primary HOD, and leave-cover Acting HOD."
     >
       {error && (
-        <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs">
+        <div role="alert" aria-live="polite" className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs">
           {error}
         </div>
       )}
@@ -109,22 +109,24 @@ export function AdminDepartmentModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="dept-name" className="block text-xs font-semibold text-zinc-900 mb-1">
               Department Name *
             </label>
             <input
+              id="dept-name"
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Computer Science & Engineering"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">Code *</label>
+            <label htmlFor="dept-code" className="block text-xs font-semibold text-zinc-900 mb-1">Code *</label>
             <input
+              id="dept-code"
               type="text"
               required
               value={code}
@@ -132,7 +134,8 @@ export function AdminDepartmentModal({
                 setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
               }
               placeholder="CSE"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono font-bold text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              spellCheck={false}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono font-bold text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
         </div>
@@ -186,9 +189,9 @@ export function AdminDepartmentModal({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
-            {isSubmitting ? "Saving..." : department ? "Save Department" : "Create Department"}
+            {isSubmitting ? "Saving…" : department ? "Save Department" : "Create Department"}
           </button>
         </div>
       </form>

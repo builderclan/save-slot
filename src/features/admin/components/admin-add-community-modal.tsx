@@ -149,7 +149,7 @@ export function AdminAddCommunityModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {formError && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+          <div role="alert" aria-live="polite" className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
             {formError}
           </div>
         )}
@@ -217,15 +217,17 @@ export function AdminAddCommunityModal({
           />
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="add-community-slug" className="block text-xs font-semibold text-zinc-900 mb-1">
               URL Slug (Optional)
             </label>
             <input
+              id="add-community-slug"
               type="text"
               value={slug}
               onChange={(e) => setSlug(e.target.value.toLowerCase())}
               placeholder="auto-generated"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              spellCheck={false}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
         </div>
@@ -239,15 +241,17 @@ export function AdminAddCommunityModal({
           />
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="add-community-logo" className="block text-xs font-semibold text-zinc-900 mb-1">
               Logo URL (Optional)
             </label>
             <input
+              id="add-community-logo"
               type="url"
               value={logoUrl}
               onChange={(e) => setLogoUrl(e.target.value)}
-              placeholder="https://..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              placeholder="https://…"
+              spellCheck={false}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
         </div>
@@ -296,41 +300,46 @@ export function AdminAddCommunityModal({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-zinc-900 mb-1">
+          <label htmlFor="add-community-description" className="block text-xs font-semibold text-zinc-900 mb-1">
             Description
           </label>
           <textarea
+            id="add-community-description"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Briefly summarize mission, activities, and governing body..."
-            className="w-full px-3.5 py-2 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+            placeholder="Briefly summarize mission, activities, and governing body…"
+            className="w-full px-3.5 py-2 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="add-community-website" className="block text-xs font-semibold text-zinc-900 mb-1">
               Website
             </label>
             <input
+              id="add-community-website"
               type="url"
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
-              placeholder="https://..."
-              className="w-full px-3.5 py-2 rounded-xl border border-zinc-200/90 bg-white text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              placeholder="https://…"
+              spellCheck={false}
+              className="w-full px-3.5 py-2 rounded-xl border border-zinc-200/90 bg-white text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="add-community-instagram" className="block text-xs font-semibold text-zinc-900 mb-1">
               Instagram Handle
             </label>
             <input
+              id="add-community-instagram"
               type="text"
               value={instagram}
               onChange={(e) => setInstagram(e.target.value)}
               placeholder="@aisat.chapter"
-              className="w-full px-3.5 py-2 rounded-xl border border-zinc-200/90 bg-white text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              spellCheck={false}
+              className="w-full px-3.5 py-2 rounded-xl border border-zinc-200/90 bg-white text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
         </div>
@@ -340,16 +349,16 @@ export function AdminAddCommunityModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+            className="px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-4.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-2xs transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+            className="px-4.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
-            {isSubmitting ? "Creating..." : "Create Community"}
+            {isSubmitting ? "Creating…" : "Create Community"}
           </button>
         </div>
       </form>
