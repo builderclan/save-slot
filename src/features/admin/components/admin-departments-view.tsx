@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { Plus, Search, Edit2, Trash2, X, Building2, ShieldAlert, UserCheck } from "lucide-react";
 import type { Department } from "@/types/database";
+import { AdminRefreshButton } from "./admin-refresh-button";
 
 interface AdminDepartmentsViewProps {
   departments: Department[];
@@ -10,6 +11,8 @@ interface AdminDepartmentsViewProps {
   onEditDepartmentClick: (department: Department) => void;
   onToggleActingHod: (department: Department) => Promise<void>;
   onDeleteDepartmentClick: (department: Department) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   actionInProgress?: string | null;
 }
 
@@ -19,6 +22,8 @@ export function AdminDepartmentsView({
   onEditDepartmentClick,
   onToggleActingHod,
   onDeleteDepartmentClick,
+  onRefresh,
+  isRefreshing = false,
   actionInProgress,
 }: AdminDepartmentsViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,6 +52,8 @@ export function AdminDepartmentsView({
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
+            <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
+
             <div className="relative flex-1 sm:w-60">
               <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
               <input
@@ -100,15 +107,13 @@ export function AdminDepartmentsView({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:gap-4 bg-white md:bg-transparent border-y md:border-y-0 border-zinc-200">
-              {filteredDepartments.map((dept) => {
-                const isBusy = actionInProgress === dept.id;
-                return (
-                  <div
-                    key={dept.id}
-                    className="p-4 sm:p-5 md:rounded-2xl md:border border-zinc-200/90 bg-white hover:border-zinc-300 md:hover:shadow-xs transition-all flex flex-col justify-between gap-3"
-                  >
-                    <div className="space-y-3">
+            <>
+              {/* Mobile edge-to-edge list */}
+              <div className="md:hidden divide-y divide-zinc-200 bg-white border-y border-zinc-200">
+                {filteredDepartments.map((dept) => {
+                  const isBusy = actionInProgress === dept.id;
+                  return (
+                    <div key={dept.id} className="p-4 flex flex-col gap-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -125,11 +130,32 @@ export function AdminDepartmentsView({
                             {dept.name}
                           </h4>
                         </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onEditDepartmentClick(dept)}
+                            disabled={isBusy}
+                            className="p-2 rounded-lg text-zinc-500 hover:text-indigo-600 hover:bg-zinc-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                            aria-label={`Edit ${dept.name}`}
+                          >
+                            <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteDepartmentClick(dept)}
+                            disabled={isBusy}
+                            className="p-2 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                            aria-label={`Delete ${dept.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-2 text-xs">
                         <div className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-100 flex items-center gap-2">
-                          <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                          <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" aria-hidden="true" />
                           <div className="min-w-0">
                             <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
                               Primary HOD
@@ -154,7 +180,7 @@ export function AdminDepartmentsView({
                               type="button"
                               disabled={isBusy}
                               onClick={() => onToggleActingHod(dept)}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border transition-all cursor-pointer whitespace-nowrap active:scale-95 disabled:opacity-50 ${
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
                                 dept.is_acting_hod_active
                                   ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
                                   : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100"
@@ -168,37 +194,117 @@ export function AdminDepartmentsView({
 
                       {dept.is_acting_hod_active && (
                         <div className="flex items-center gap-1.5 text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 px-2.5 py-1.5 rounded-lg">
-                          <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
                           <span>Acting HOD authority currently active.</span>
                         </div>
                       )}
                     </div>
+                  );
+                })}
+              </div>
 
-                    <div className="pt-2.5 border-t border-zinc-100 flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onEditDepartmentClick(dept)}
-                        disabled={isBusy}
-                        className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                      >
-                        <Edit2 className="w-3 h-3 text-zinc-500" aria-hidden="true" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteDepartmentClick(dept)}
-                        disabled={isBusy}
-                        className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-zinc-400 text-xs transition-colors cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
-                        title="Delete Department"
-                        aria-label={`Delete ${dept.name}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+              {/* Desktop ledger table */}
+              <div className="hidden md:block rounded-xl border border-zinc-200/90 bg-white overflow-hidden shadow-2xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-zinc-200/80 bg-zinc-50/70 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                        <th className="py-2.5 px-4">Department</th>
+                        <th className="py-2.5 px-4">Primary HOD</th>
+                        <th className="py-2.5 px-4">Acting HOD (Leave Cover)</th>
+                        <th className="py-2.5 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 text-xs">
+                      {filteredDepartments.map((dept) => {
+                        const isBusy = actionInProgress === dept.id;
+                        return (
+                          <tr key={dept.id} className="hover:bg-zinc-50/70 transition-colors">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-teal-50 text-teal-700 border border-teal-200/80 shrink-0">
+                                  {dept.code}
+                                </span>
+                                <span className="font-semibold text-zinc-900 truncate">
+                                  {dept.name}
+                                </span>
+                                {!dept.is_active && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-100 text-zinc-600 border border-zinc-200 shrink-0">
+                                    Inactive
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-1.5 text-zinc-700">
+                                <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" aria-hidden="true" />
+                                <span className={dept.hod?.full_name ? "font-medium text-zinc-800" : "text-zinc-400"}>
+                                  {dept.hod?.full_name || "Unassigned"}
+                                </span>
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4">
+                              <div className="flex items-center justify-between gap-2 max-w-xs">
+                                <div className="min-w-0">
+                                  <div className={dept.acting_hod?.full_name ? "font-medium text-zinc-800 truncate" : "text-zinc-400 truncate"}>
+                                    {dept.acting_hod?.full_name || "Not configured"}
+                                  </div>
+                                  {dept.is_acting_hod_active && (
+                                    <div className="flex items-center gap-1 text-[10px] text-amber-700 mt-0.5">
+                                      <ShieldAlert className="w-3 h-3 text-amber-600 shrink-0" aria-hidden="true" />
+                                      <span>Authority active</span>
+                                    </div>
+                                  )}
+                                </div>
+                                {dept.acting_hod_user_id && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => onToggleActingHod(dept)}
+                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap active:scale-95 disabled:opacity-50 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                                      dept.is_acting_hod_active
+                                        ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                                        : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100"
+                                    }`}
+                                  >
+                                    {dept.is_acting_hod_active ? "Acting Active" : "Activate"}
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4 text-right">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => onEditDepartmentClick(dept)}
+                                  disabled={isBusy}
+                                  className="px-2.5 py-1 rounded-lg border border-zinc-200 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteDepartmentClick(dept)}
+                                  disabled={isBusy}
+                                  className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                                  title="Delete Department"
+                                  aria-label={`Delete ${dept.name}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
           )}
         </div>
       </div>
