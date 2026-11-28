@@ -8,7 +8,6 @@ import {
   Building,
   Compass,
   Settings,
-  ChevronRight,
 } from "lucide-react";
 import type { AdminTab } from "./admin-metrics-row";
 
@@ -25,13 +24,6 @@ interface AdminSidebarProps {
   currentUserEmail?: string;
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "CA";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 export function AdminSidebar({
   activeTab,
   onTabChange,
@@ -41,8 +33,6 @@ export function AdminSidebar({
   venuesCount,
   publishedCount,
   archivedCount = 0,
-  currentUserName = "Campus Admin",
-  currentUserEmail,
 }: AdminSidebarProps) {
   const navGroups = [
     {
@@ -111,38 +101,11 @@ export function AdminSidebar({
     },
   ];
 
-  const initials = getInitials(currentUserName);
-
   return (
     <aside
       aria-label="Admin sections"
-      className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:px-3.5 lg:py-4 flex flex-col gap-5"
+      className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:px-3.5 lg:py-4 flex flex-col"
     >
-      {/* Desktop Account Profile Card */}
-      <button
-        type="button"
-        onClick={() => onTabChange("settings")}
-        className="hidden lg:flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border border-zinc-200/80 bg-white hover:bg-zinc-50 hover:border-zinc-300/80 transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            aria-hidden="true"
-            className="w-7.5 h-7.5 rounded-full bg-[#eef0ff] text-indigo-600 text-[11px] font-semibold flex items-center justify-center shrink-0"
-          >
-            {initials}
-          </span>
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-zinc-900 truncate leading-tight">
-              {currentUserName}
-            </div>
-            <div className="text-[11px] text-zinc-500 truncate leading-tight mt-0.5">
-              {currentUserEmail || "IT & Ops Account"}
-            </div>
-          </div>
-        </div>
-        <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
-      </button>
-
       {/* Grouped Navigation */}
       <nav className="flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 w-full scrollbar-none no-scrollbar">
         {navGroups.map((group) => (
