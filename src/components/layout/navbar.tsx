@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,6 +18,8 @@ import {
   Building2,
   UserCheck,
   BarChart2,
+  Settings,
+  User,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { useCalendar } from "@/context/calendar-context";
@@ -46,13 +48,35 @@ export function Navbar() {
   const { user, loading, logout, isLoggingOut } = useAuth();
   const calendar = useCalendar();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const isCalendarHome = pathname === "/";
 
-  // Close mobile menu on route change
+  // Close menus on route change
   useEffect(() => {
     setMobileMenuOpen(false);
+    setUserMenuOpen(false);
   }, [pathname]);
+
+  // Close user dropdown on outside click or Escape
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userMenuOpen]);
 
   if (pathname.startsWith("/reports/events/")) {
     return null;
@@ -60,6 +84,7 @@ export function Navbar() {
 
   const handleLogout = async () => {
     setMobileMenuOpen(false);
+    setUserMenuOpen(false);
     await logout();
   };
 
@@ -242,35 +267,160 @@ export function Navbar() {
           {loading ? (
             <div className="w-16 sm:w-24 h-8 rounded-xl bg-zinc-100 animate-pulse" />
           ) : user ? (
-            <div className="hidden sm:flex items-center gap-2">
-              <div className="text-right hidden xl:block">
-                <div className="text-xs font-semibold text-zinc-900 truncate max-w-[220px]">
-                  {formatDisplayName(user.fullName)}
-                </div>
-                <div className="text-[10px] text-zinc-500 capitalize">
-                  {getRoleDisplayLabel(user)}
-                </div>
-              </div>
-
-              {/* Role avatar badge using Blobatar */}
-              <UserAvatar
-                name={formatDisplayName(user.fullName)}
-                email={user.email}
-                role={user.role}
-                avatarUrl={user.avatarUrl}
-                size={32}
-              />
-
+            <div ref={userMenuRef} className="hidden sm:block relative">
               <button
                 type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                title="Sign Out"
-                aria-label="Sign out"
-                className="h-8 w-8 rounded-lg border border-zinc-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-zinc-400 disabled:opacity-50 transition-all flex items-center justify-center cursor-pointer shadow-2xs active:scale-95"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                aria-label="Account menu"
+                className="rounded-full p-0.5 ring-1 ring-zinc-200/90 hover:ring-zinc-300 transition-shadow cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <UserAvatar
+                  name={formatDisplayName(user.fullName)}
+                  email={user.email}
+                  role={user.role}
+                  avatarUrl={user.avatarUrl}
+                  size={32}
+                />
               </button>
+
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="User menu"
+                  className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-zinc-200/80 bg-white shadow-lg p-1.5 z-50"
+                >
+                  <div className="px-3 py-2 flex items-center justify-between gap-2 rounded-xl bg-zinc-50/80 mb-1">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <User className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-zinc-900 truncate leading-tight">
+                          {formatDisplayName(user.fullName)}
+                        </div>
+                        <div className="text-[11px] text-zinc-500 truncate leading-tight mt-0.5">
+                          {user.email}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+                      {getRoleDisplayLabel(user).split(" ")[0]}
+                    </span>
+                  </div>
+
+                  <Link
+                    href="/"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                  >
+                    <CalendarIcon className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                    <span>Calendar</span>
+                  </Link>
+
+                  {user.isAdmin && (
+                    <Link
+                      href="/admin"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      <Shield className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                      <span>Admin Console</span>
+                    </Link>
+                  )}
+
+                  {(user.isPrincipal || user.isVicePrincipal) && (
+                    <Link
+                      href="/principal"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      <GraduationCap className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                      <span>{user.role === "vice_principal" ? "Vice Principal Desk" : "Principal Desk"}</span>
+                    </Link>
+                  )}
+
+                  {(user.isHod || user.isActingHod) && (
+                    <Link
+                      href="/hod"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      <Building2 className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                      <span>HOD Desk</span>
+                    </Link>
+                  )}
+
+                  {user.isFic && (
+                    <Link
+                      href="/fic"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      <UserCheck className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                      <span>FIC Desk</span>
+                    </Link>
+                  )}
+
+                  {(user.isLead || user.isStaff) && (
+                    <Link
+                      href="/lead"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      <LayoutGrid className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                      <span>{user.isLead ? "Lead Workspace" : "Workspace"}</span>
+                    </Link>
+                  )}
+
+                  {(user.isPrincipal ||
+                    user.isVicePrincipal ||
+                    user.isAdmin ||
+                    user.isHod ||
+                    user.isActingHod ||
+                    user.isFic) && (
+                    <Link
+                      href="/reports/summary"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      <BarChart2 className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                      <span>Reports</span>
+                    </Link>
+                  )}
+
+                  {user.isAdmin && (
+                    <Link
+                      href="/admin?tab=settings"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      <Settings className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                      <span>Settings</span>
+                    </Link>
+                  )}
+
+                  <div className="my-1 border-t border-zinc-100" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer disabled:opacity-50 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                  >
+                    <LogOut className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                    <span>{isLoggingOut ? "Signing out…" : "Sign out"}</span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : pathname === "/login" ? (
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-100 text-zinc-500 text-xs font-medium">
