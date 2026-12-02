@@ -50,6 +50,7 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const userMenuButtonRef = useRef<HTMLButtonElement>(null);
 
   const isCalendarHome = pathname === "/";
 
@@ -59,20 +60,57 @@ export function Navbar() {
     setUserMenuOpen(false);
   }, [pathname]);
 
-  // Close user dropdown on outside click or Escape
+  // Manage focus, Arrow/Home/End navigation, outside click, and Escape for user menu
   useEffect(() => {
     if (!userMenuOpen) return;
+
+    const getMenuItems = () =>
+      Array.from(
+        userMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') || []
+      );
+
+    const frameId = requestAnimationFrame(() => {
+      const items = getMenuItems();
+      items[0]?.focus();
+    });
+
     const handlePointerDown = (e: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
       }
     };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setUserMenuOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setUserMenuOpen(false);
+        userMenuButtonRef.current?.focus();
+        return;
+      }
+
+      const items = getMenuItems();
+      if (items.length === 0) return;
+      const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        items[(currentIndex + 1) % items.length]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        items[(currentIndex - 1 + items.length) % items.length]?.focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        items[0]?.focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        items[items.length - 1]?.focus();
+      }
     };
+
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      cancelAnimationFrame(frameId);
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
@@ -269,6 +307,7 @@ export function Navbar() {
           ) : user ? (
             <div ref={userMenuRef} className="hidden sm:block relative">
               <button
+                ref={userMenuButtonRef}
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
                 aria-haspopup="menu"
