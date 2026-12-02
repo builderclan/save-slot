@@ -18,6 +18,9 @@ on:
           - production
           - preview
 
+permissions:
+  contents: read
+
 # Never cancel migrations in progress to avoid partial state
 concurrency:
   group: db-migrations-${{ github.ref }}
@@ -27,38 +30,31 @@ jobs:
   migrate:
     name: Run Database Migrations
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.environment || 'production' }}
 
     env:
-      DB_HOST: ${{ secrets.PROD_DB_HOST || secrets.DB_HOST }}
-      DB_PORT: ${{ secrets.PROD_DB_PORT || secrets.DB_PORT || '6543' }}
-      DB_USER: ${{ secrets.PROD_DB_USER || secrets.DB_USER }}
-      DB_PASSWORD: ${{ secrets.PROD_DB_PASSWORD || secrets.DB_PASSWORD }}
-      DB_NAME: ${{ secrets.PROD_DB_NAME || secrets.DB_NAME || 'postgres' }}
+      DB_HOST: ${{ (inputs.environment == 'preview' && secrets.DB_HOST) || secrets.PROD_DB_HOST || secrets.DB_HOST }}
+      DB_PORT: ${{ (inputs.environment == 'preview' && secrets.DB_PORT) || secrets.PROD_DB_PORT || secrets.DB_PORT || '6543' }}
+      DB_USER: ${{ (inputs.environment == 'preview' && secrets.DB_USER) || secrets.PROD_DB_USER || secrets.DB_USER }}
+      DB_PASSWORD: ${{ (inputs.environment == 'preview' && secrets.DB_PASSWORD) || secrets.PROD_DB_PASSWORD || secrets.DB_PASSWORD }}
+      DB_NAME: ${{ (inputs.environment == 'preview' && secrets.DB_NAME) || secrets.PROD_DB_NAME || secrets.DB_NAME || 'postgres' }}
       DB_SSL_REJECT_UNAUTHORIZED: ${{ secrets.DB_SSL_REJECT_UNAUTHORIZED || 'false' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
         with:
-          run_install: false
+          persist-credentials: false
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup Node & pnpm
+        uses: ./.github/actions/setup
 
       - name: Validate Database Secrets
         run: |
           if [ -z "$DB_HOST" ] || [ -z "$DB_PASSWORD" ]; then
-            echo "::error::Production database credentials are not configured in GitHub Secrets."
-            echo "Please configure PROD_DB_HOST (or DB_HOST) and PROD_DB_PASSWORD (or DB_PASSWORD) in repository secrets."
+            echo "::error::Database credentials are not configured in GitHub Secrets for environment '${{ inputs.environment || 'production' }}'."
+            echo "Please configure PROD_DB_HOST/DB_HOST and PROD_DB_PASSWORD/DB_PASSWORD in repository or environment secrets."
             exit 1
           fi
 
