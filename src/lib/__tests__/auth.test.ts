@@ -111,28 +111,28 @@ describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
       expect(getDefaultRedirectPath({ ...baseSession, isAdmin: true })).toBe("/admin");
     });
 
-    it("routes HOD, Acting HOD, FIC, Staff, and Leads to /lead", () => {
+    it("routes HOD & Acting HOD to /hod, FIC to /fic, and Staff & Leads to /lead", () => {
       expect(
         getDefaultRedirectPath({
           ...baseSession,
           profile: { ...baseSession.profile, role: "hod" },
           isHod: true,
         })
-      ).toBe("/lead");
+      ).toBe("/hod");
       expect(
         getDefaultRedirectPath({
           ...baseSession,
           profile: { ...baseSession.profile, role: "staff" },
           isActingHod: true,
         })
-      ).toBe("/lead");
+      ).toBe("/hod");
       expect(
         getDefaultRedirectPath({
           ...baseSession,
           profile: { ...baseSession.profile, role: "fic" },
           isFic: true,
         })
-      ).toBe("/lead");
+      ).toBe("/fic");
       expect(
         getDefaultRedirectPath({
           ...baseSession,
