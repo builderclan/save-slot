@@ -114,29 +114,35 @@ export function AdminEditUserModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="edit-user-fullname" className="block text-xs font-semibold text-zinc-900 mb-1">
               Full Name *
             </label>
             <input
+              id="edit-user-fullname"
+              name="fullName"
               type="text"
+              autoComplete="name"
               required
               minLength={2}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="edit-user-designation" className="block text-xs font-semibold text-zinc-900 mb-1">
               Designation
             </label>
             <input
+              id="edit-user-designation"
+              name="designation"
               type="text"
+              autoComplete="organization-title"
               value={designation}
               onChange={(e) => setDesignation(e.target.value)}
               placeholder="e.g. Professor & HOD, CSE"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/10"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
         </div>
@@ -210,9 +216,9 @@ export function AdminEditUserModal({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-4.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-2xs transition-all cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+            className="px-4.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
-            {isSubmitting ? "Saving..." : "Save Changes"}
+            {isSubmitting ? "Saving…" : "Save Changes"}
           </button>
         </div>
       </form>

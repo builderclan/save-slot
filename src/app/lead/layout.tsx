@@ -7,14 +7,7 @@ export default async function LeadLayout({
   children: React.ReactNode;
 }) {
   const session = await getCurrentUser();
-  if (
-    !session ||
-    (!session.isLead &&
-      !session.isFic &&
-      !session.isHod &&
-      !session.isActingHod &&
-      !session.isStaff)
-  ) {
+  if (!session || (!session.isLead && !session.isStaff)) {
     redirect("/login?error=lead_required");
     return null;
   }

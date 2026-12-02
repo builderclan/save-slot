@@ -172,7 +172,7 @@ export async function resolveAuthSessionForUser(
   const isStaff =
     !isAdmin &&
     !isPrincipal &&
-    (profile.role === "staff" || profile.role === "hod");
+    profile.role === "staff";
   const isLead =
     !isAdmin &&
     !isPrincipal &&
@@ -200,15 +200,9 @@ export function getDefaultRedirectPath(session: AuthSession | null): string {
   if (!session) return "/";
   if (session.isPrincipal || session.isVicePrincipal) return "/principal";
   if (session.isAdmin) return "/admin";
-  if (
-    session.isHod ||
-    session.isActingHod ||
-    session.isFic ||
-    session.isStaff ||
-    session.isLead
-  ) {
-    return "/lead";
-  }
+  if (session.isHod || session.isActingHod) return "/hod";
+  if (session.isFic) return "/fic";
+  if (session.isStaff || session.isLead) return "/lead";
   return "/";
 }
 

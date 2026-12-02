@@ -105,7 +105,7 @@ describe("Strict Role Isolation - Layout Guards (v1.0.0)", () => {
   });
 
   describe("LeadLayout (src/app/lead/layout.tsx)", () => {
-    it.each(["lead", "fic", "hod", "staff"] as const)(
+    it.each(["lead", "staff"] as const)(
       "allows %s into /lead",
       async (role) => {
         mockGetCurrentUser.mockResolvedValueOnce(makeSession({ role }));
@@ -115,7 +115,7 @@ describe("Strict Role Isolation - Layout Guards (v1.0.0)", () => {
       }
     );
 
-    it.each(["admin", "principal"] as const)(
+    it.each(["admin", "principal", "hod", "fic"] as const)(
       "blocks %s from /lead",
       async (role) => {
         mockGetCurrentUser.mockResolvedValueOnce(makeSession({ role }));

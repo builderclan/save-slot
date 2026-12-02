@@ -123,7 +123,14 @@ describe("POST /api/auth/login (v1.0.0)", () => {
     expect(data.error).toContain("Account is inactive or not provisioned");
   });
 
-  it("redirects faculty/FIC/HOD/lead accounts to /lead", async () => {
+  it("routes staff/lead to /lead, fic to /fic, and hod to /hod", async () => {
+    const expectedPaths = {
+      staff: "/lead",
+      lead: "/lead",
+      fic: "/fic",
+      hod: "/hod",
+    } as const;
+
     for (const role of ["staff", "fic", "hod", "lead"] as const) {
       mockSignInWithPassword.mockResolvedValueOnce({
         data: { user: { id: `${role}-1`, email: `${role}@aisat.ac.in` } },
@@ -140,7 +147,7 @@ describe("POST /api/auth/login (v1.0.0)", () => {
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.user.role).toBe(role);
-      expect(data.redirectUrl).toBe("/lead");
+      expect(data.redirectUrl).toBe(expectedPaths[role]);
     }
   });
 

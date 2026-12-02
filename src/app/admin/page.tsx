@@ -1,11 +1,10 @@
 "use client";
 
 import { Suspense } from "react";
-import { RefreshCw, CheckCircle2, AlertCircle, X, ShieldCheck } from "lucide-react";
+import { CheckCircle2, AlertCircle, X } from "lucide-react";
 import { EventDetailModal } from "@/features/events";
 import {
   AdminSidebar,
-  AdminMetricsRow,
   AdminDepartmentsView,
   AdminCommunitiesView,
   AdminUsersView,
@@ -101,159 +100,136 @@ function AdminConsoleContent() {
   }
 
   return (
-    <div className="flex-1 bg-zinc-50 flex flex-col">
-      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col">
-        {/* Console Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/80 mb-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>IT & Ops Administration</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
-              {settings?.short_code || "AISAT"} System Configuration
-            </h1>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Manage departments, acting HOD overrides, communities & FICs, users, venues, and letterhead settings. Event approvals belong strictly to HOD/FIC and Principal desks.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => loadData(true)}
-            disabled={isRefreshing}
-            className="self-start sm:self-auto px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
-          </button>
-        </div>
-
-        {/* Inline Notice Banner */}
-        {notice && (
-          <div
-            className={`mb-5 px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 shadow-2xs ${
-              notice.type === "error"
-                ? "bg-rose-50 border-rose-200 text-rose-800"
-                : "bg-emerald-50 border-emerald-200 text-emerald-800"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {notice.type === "error" ? (
-                <AlertCircle className="w-4 h-4 shrink-0" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              )}
-              <span>{notice.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="p-0.5 rounded hover:bg-black/5 cursor-pointer"
-              aria-label="Dismiss notification"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Quick Metric Switcher Cards */}
-        <AdminMetricsRow
+    <div className="flex-1 bg-zinc-50/50 flex flex-col min-h-0">
+      {/* Full-bleed Sidebar + Workspace Surface */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+        <AdminSidebar
           activeTab={activeTab}
-          onTabSelect={handleTabChange}
+          onTabChange={handleTabChange}
           departmentsCount={departments.length}
           communitiesCount={communities.length}
           usersCount={users.length}
           venuesCount={venues.length}
           publishedCount={publishedCount}
+          archivedCount={archivedCount}
+          currentUserName={user?.fullName || "Campus Admin"}
+          currentUserEmail={user?.email}
         />
 
-        {/* Main Sidebar + Workspace Surface */}
-        <div className="flex-1 rounded-2xl border border-zinc-200/90 bg-white shadow-xs overflow-hidden flex flex-col lg:flex-row min-h-[540px]">
-          <AdminSidebar
-            activeTab={activeTab}
-            onTabChange={handleTabChange}
-            departmentsCount={departments.length}
-            communitiesCount={communities.length}
-            usersCount={users.length}
-            venuesCount={venues.length}
-            publishedCount={publishedCount}
-            archivedCount={archivedCount}
-            currentUserName={user?.fullName || "Campus Admin"}
-            currentUserEmail={user?.email}
-          />
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Inline Notice Banner */}
+          {notice && (
+            <div className="px-4 sm:px-5 pt-3">
+              <div
+                role="status"
+                aria-live="polite"
+                className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 shadow-2xs ${
+                  notice.type === "error"
+                    ? "bg-rose-50 border-rose-200 text-rose-800"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {notice.type === "error" ? (
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{notice.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  className="p-0.5 rounded hover:bg-black/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                  aria-label="Dismiss notification"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
 
-          <div className="flex-1 flex flex-col min-w-0">
-            {activeTab === "departments" && (
-              <AdminDepartmentsView
-                departments={departments}
-                onAddDepartmentClick={handleOpenCreateDepartment}
-                onEditDepartmentClick={handleOpenEditDepartment}
-                onToggleActingHod={handleToggleActingHod}
-                onDeleteDepartmentClick={requestDeleteDepartment}
-                actionInProgress={actionInProgress}
-              />
-            )}
+          {activeTab === "departments" && (
+            <AdminDepartmentsView
+              departments={departments}
+              onAddDepartmentClick={handleOpenCreateDepartment}
+              onEditDepartmentClick={handleOpenEditDepartment}
+              onToggleActingHod={handleToggleActingHod}
+              onDeleteDepartmentClick={requestDeleteDepartment}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
+              actionInProgress={actionInProgress}
+            />
+          )}
 
-            {activeTab === "communities" && (
-              <AdminCommunitiesView
-                communities={communities}
-                onAddCommunityClick={() => setShowAddCommunityModal(true)}
-                onEditCommunityClick={setEditingCommunity}
-                onDeleteCommunityClick={requestDeleteCommunity}
-                actionInProgress={actionInProgress}
-              />
-            )}
+          {activeTab === "communities" && (
+            <AdminCommunitiesView
+              communities={communities}
+              onAddCommunityClick={() => setShowAddCommunityModal(true)}
+              onEditCommunityClick={setEditingCommunity}
+              onDeleteCommunityClick={requestDeleteCommunity}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
+              actionInProgress={actionInProgress}
+            />
+          )}
 
-            {activeTab === "users" && (
-              <AdminUsersView
-                users={users}
-                currentUserId={user?.id}
-                onAddUserClick={() => setShowAddUserModal(true)}
-                onEditUserClick={setEditingUser}
-                onDeleteUserClick={requestDeleteUser}
-                actionInProgress={actionInProgress}
-              />
-            )}
+          {activeTab === "users" && (
+            <AdminUsersView
+              users={users}
+              currentUserId={user?.id}
+              onAddUserClick={() => setShowAddUserModal(true)}
+              onEditUserClick={setEditingUser}
+              onDeleteUserClick={requestDeleteUser}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
+              actionInProgress={actionInProgress}
+            />
+          )}
 
-            {activeTab === "venues" && (
-              <AdminVenuesView
-                venues={venues}
-                onToggleVenueActive={handleToggleVenueActive}
-                onAddVenueClick={() => setShowAddVenueModal(true)}
-                onEditVenueClick={setEditingVenue}
-                onDeleteVenueClick={requestDeleteVenue}
-                actionInProgress={actionInProgress}
-              />
-            )}
+          {activeTab === "venues" && (
+            <AdminVenuesView
+              venues={venues}
+              onToggleVenueActive={handleToggleVenueActive}
+              onAddVenueClick={() => setShowAddVenueModal(true)}
+              onEditVenueClick={setEditingVenue}
+              onDeleteVenueClick={requestDeleteVenue}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
+              actionInProgress={actionInProgress}
+            />
+          )}
 
-            {activeTab === "settings" && (
-              <AdminSettingsView
-                settings={settings}
-                onSaveSettings={handleSaveSettings}
-                isSaving={isSavingSettings}
-              />
-            )}
+          {activeTab === "settings" && (
+            <AdminSettingsView
+              settings={settings}
+              onSaveSettings={handleSaveSettings}
+              isSaving={isSavingSettings}
+            />
+          )}
 
-            {activeTab === "all-events" && (
-              <AdminEventsView
-                allEvents={allEvents}
-                onDeleteEvent={requestDeleteEvent}
-                onPreviewEvent={setPreviewEvent}
-                onNavigateToArchive={() => handleTabChange("archive")}
-                actionInProgress={actionInProgress}
-              />
-            )}
+          {activeTab === "all-events" && (
+            <AdminEventsView
+              allEvents={allEvents}
+              onDeleteEvent={requestDeleteEvent}
+              onPreviewEvent={setPreviewEvent}
+              onNavigateToArchive={() => handleTabChange("archive")}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
+              actionInProgress={actionInProgress}
+            />
+          )}
 
-            {activeTab === "archive" && (
-              <AdminArchiveView
-                events={allEvents}
-                onDeleteEvent={requestDeleteEvent}
-                onPreviewEvent={setPreviewEvent}
-                actionInProgress={actionInProgress}
-              />
-            )}
-          </div>
+          {activeTab === "archive" && (
+            <AdminArchiveView
+              events={allEvents}
+              onDeleteEvent={requestDeleteEvent}
+              onPreviewEvent={setPreviewEvent}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
+              actionInProgress={actionInProgress}
+            />
+          )}
         </div>
       </div>
 
