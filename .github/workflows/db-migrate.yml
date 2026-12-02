@@ -34,11 +34,11 @@ jobs:
     environment: ${{ inputs.environment || 'production' }}
 
     env:
-      DB_HOST: ${{ (inputs.environment == 'preview' && secrets.DB_HOST) || secrets.PROD_DB_HOST || secrets.DB_HOST }}
-      DB_PORT: ${{ (inputs.environment == 'preview' && secrets.DB_PORT) || secrets.PROD_DB_PORT || secrets.DB_PORT || '6543' }}
-      DB_USER: ${{ (inputs.environment == 'preview' && secrets.DB_USER) || secrets.PROD_DB_USER || secrets.DB_USER }}
-      DB_PASSWORD: ${{ (inputs.environment == 'preview' && secrets.DB_PASSWORD) || secrets.PROD_DB_PASSWORD || secrets.DB_PASSWORD }}
-      DB_NAME: ${{ (inputs.environment == 'preview' && secrets.DB_NAME) || secrets.PROD_DB_NAME || secrets.DB_NAME || 'postgres' }}
+      DB_HOST: ${{ (inputs.environment == 'preview' && secrets.DB_HOST) || (inputs.environment != 'preview' && (secrets.PROD_DB_HOST || secrets.DB_HOST)) || '' }}
+      DB_PORT: ${{ (inputs.environment == 'preview' && secrets.DB_PORT) || (inputs.environment != 'preview' && (secrets.PROD_DB_PORT || secrets.DB_PORT)) || '6543' }}
+      DB_USER: ${{ (inputs.environment == 'preview' && secrets.DB_USER) || (inputs.environment != 'preview' && (secrets.PROD_DB_USER || secrets.DB_USER)) || '' }}
+      DB_PASSWORD: ${{ (inputs.environment == 'preview' && secrets.DB_PASSWORD) || (inputs.environment != 'preview' && (secrets.PROD_DB_PASSWORD || secrets.DB_PASSWORD)) || '' }}
+      DB_NAME: ${{ (inputs.environment == 'preview' && secrets.DB_NAME) || (inputs.environment != 'preview' && (secrets.PROD_DB_NAME || secrets.DB_NAME)) || 'postgres' }}
       DB_SSL_REJECT_UNAUTHORIZED: ${{ secrets.DB_SSL_REJECT_UNAUTHORIZED || 'false' }}
 
     steps:
@@ -54,7 +54,11 @@ jobs:
         run: |
           if [ -z "$DB_HOST" ] || [ -z "$DB_PASSWORD" ]; then
             echo "::error::Database credentials are not configured in GitHub Secrets for environment '${{ inputs.environment || 'production' }}'."
-            echo "Please configure PROD_DB_HOST/DB_HOST and PROD_DB_PASSWORD/DB_PASSWORD in repository or environment secrets."
+            if [ "${{ inputs.environment }}" = "preview" ]; then
+              echo "Please configure DB_HOST and DB_PASSWORD in the 'preview' GitHub Environment secrets."
+            else
+              echo "Please configure PROD_DB_HOST (or DB_HOST) and PROD_DB_PASSWORD (or DB_PASSWORD) in repository or 'production' environment secrets."
+            fi
             exit 1
           fi
 
