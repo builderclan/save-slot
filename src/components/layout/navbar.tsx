@@ -74,8 +74,16 @@ export function Navbar() {
       items[0]?.focus();
     });
 
+    const menuEl = userMenuRef.current;
+
     const handlePointerDown = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+      if (menuEl && !menuEl.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    const handleFocusOut = (e: FocusEvent) => {
+      if (menuEl && e.relatedTarget instanceof Node && !menuEl.contains(e.relatedTarget)) {
         setUserMenuOpen(false);
       }
     };
@@ -85,6 +93,10 @@ export function Navbar() {
         e.preventDefault();
         setUserMenuOpen(false);
         userMenuButtonRef.current?.focus();
+        return;
+      }
+
+      if (!menuEl || !(e.target instanceof Node) || !menuEl.contains(e.target)) {
         return;
       }
 
@@ -109,10 +121,12 @@ export function Navbar() {
 
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    menuEl?.addEventListener("focusout", handleFocusOut);
     return () => {
       cancelAnimationFrame(frameId);
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      menuEl?.removeEventListener("focusout", handleFocusOut);
     };
   }, [userMenuOpen]);
 
