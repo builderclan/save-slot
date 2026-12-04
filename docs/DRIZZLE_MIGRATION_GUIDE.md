@@ -167,3 +167,13 @@ vi.mock("@/lib/db", () => ({
 - [x] Verify 100% of application routes and domain engines have moved off legacy `query()` helper.
 - [x] Deprecate legacy raw SQL helpers (`query` and `withTransaction`) with backward-compatibility markers in `src/lib/db.ts`.
 - [x] Run full test suite and production build verification.
+
+---
+
+## 5. Planned `v1.0.0` Drizzle Schema & Layer Convention
+
+All `v1.0.0` tables (`college_settings` replacing `campuses`, `departments`, `event_stage2_approvals`, `event_approvals`, `event_mentors`, `event_reports`, `event_reference_counters`, `notifications`) and endpoints (`/api/workspace/*`, `/api/hod/*`, `/api/fic/*`, `/api/principal/*`, `/api/reports/*`, `/api/verify/[code]`, `/api/notifications/*`) follow a clean 3-layer convention:
+
+- `src/app/api/**/route.ts`: Thin HTTP handlers (Zod validation + auth check $\rightarrow$ `src/server/`).
+- `src/server/`: Server-only business logic, workflow transitions, and `db.transaction(...)` with `SELECT ... FOR UPDATE`.
+- `src/db/schema/` & `src/db/queries/`: Drizzle table definitions plus shared/reused query helpers accepting `db` or `tx`, backed by matching SQL migrations in `migrations/`.

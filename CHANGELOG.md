@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+### Added
+
+- **Single-College v1.0.0 Foundation & Admin Console**: Migrated schema (`013_v1_college_system.sql`) for college departments, communities, venues, and IT & Ops Admin Console (`departments`, `communities`, `users`, `venues`, `settings`, `all-events`, `archive`).
+- **Faculty-in-Charge (FIC) & Multi-Stage Approval Workflow**: Renamed TIC to FIC (`014_rename_tic_to_fic.sql`) and implemented Lead → FIC → HOD → Principal approval & rejection queues with emergency Acting HOD cover switches.
+- **Closure Reports & QR Verification**: Added post-event closure report submission, verification workflow, A4 printable event dossiers, summary registers, and public QR verification (`/verify/[...code]`).
+- **Public Notice Board Filters**: Added Origin and Department filters and origin badges to the public Notice Board.
+- **Principal Governance Tabs & Admin Redesign**: Redesigned Admin Console with navbar avatar dropdown and role-isolated redirects; aligned Principal sidebar with Admin Console and split Governance into `Departments` and `Communities` tabs.
+- **CI/CD & Security Automation**: Added CodeQL security scanning, Dependabot, and hardened GitHub Actions workflows.
+
+### Fixed
+
+- **Docker Build & Runtime Configuration**: Upgraded Docker base image to `node:22-alpine`, forwarded all `NEXT_PUBLIC_*` build-time variables (including `NEXT_PUBLIC_CAMPUS_NAME`), removed empty runtime Supabase overrides, and standardized Compose naming to `saveslot` / `saveslot-web`.
+- **Demo Personas**: Updated quick-demo login personas to v1.0.0 institutional accounts.
+
 ## [0.3.0] - 2026-10-26
 
 ### Added

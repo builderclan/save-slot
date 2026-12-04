@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Venue } from "@/types/database";
 import { Select } from "@/components/ui/select";
+import { AdminRefreshButton } from "./admin-refresh-button";
 
 interface AdminVenuesViewProps {
   venues: Venue[];
@@ -21,6 +22,8 @@ interface AdminVenuesViewProps {
   onAddVenueClick: () => void;
   onEditVenueClick: (venue: Venue) => void;
   onDeleteVenueClick: (venue: Venue) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   actionInProgress?: string | null;
 }
 
@@ -30,6 +33,8 @@ export function AdminVenuesView({
   onAddVenueClick,
   onEditVenueClick,
   onDeleteVenueClick,
+  onRefresh,
+  isRefreshing = false,
   actionInProgress,
 }: AdminVenuesViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,7 +73,7 @@ export function AdminVenuesView({
         <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col gap-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-zinc-900 tracking-tight">Campus Facilities</h3>
+              <h3 className="text-base font-bold text-zinc-900 tracking-tight">Campus Facilities</h3>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
                 {filteredVenues.length} {filteredVenues.length === 1 ? "venue" : "venues"}
               </span>
@@ -79,22 +84,26 @@ export function AdminVenuesView({
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
+              <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
+
               <div className="relative flex-1 sm:w-60">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search facilities, buildings..."
-                  className="w-full pl-8.5 pr-8 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors h-7.5"
+                  placeholder="Search facilities, buildings…"
+                  aria-label="Search facilities"
+                  className="w-full pl-8.5 pr-8 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:bg-white focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-500/20 transition-colors h-7.5"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer"
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3 h-3" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -102,9 +111,9 @@ export function AdminVenuesView({
               <button
                 type="button"
                 onClick={onAddVenueClick}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 h-7.5"
+                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 h-7.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Add Facility</span>
               </button>
             </div>
@@ -318,20 +327,22 @@ export function AdminVenuesView({
                               <button
                                 type="button"
                                 onClick={() => onEditVenueClick(v)}
-                                className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-500 hover:text-indigo-600 transition-colors cursor-pointer shadow-2xs active:scale-95"
+                                className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-500 hover:text-indigo-600 transition-colors cursor-pointer shadow-2xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                                 title="Edit Facility"
+                                aria-label={`Edit ${v.name}`}
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
 
                               <button
                                 type="button"
                                 disabled={actionInProgress === v.id}
                                 onClick={() => onDeleteVenueClick(v)}
-                                className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
+                                className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                                 title="Delete Facility"
+                                aria-label={`Delete ${v.name}`}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           </td>

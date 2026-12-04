@@ -20,11 +20,14 @@ import {
 import { CampusEvent, EventCategory } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
 import { Select } from "@/components/ui/select";
+import { AdminRefreshButton } from "./admin-refresh-button";
 
 interface AdminArchiveViewProps {
   events: CampusEvent[];
   onDeleteEvent: (id: string) => void;
   onPreviewEvent?: (event: CampusEvent) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   actionInProgress: string | null;
 }
 
@@ -45,6 +48,8 @@ export function AdminArchiveView({
   events,
   onDeleteEvent,
   onPreviewEvent,
+  onRefresh,
+  isRefreshing = false,
   actionInProgress,
 }: AdminArchiveViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -150,7 +155,7 @@ export function AdminArchiveView({
         <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col gap-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-zinc-900 tracking-tight">Event Archive</h3>
+              <h3 className="text-base font-bold text-zinc-900 tracking-tight">Event Archive</h3>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
                 {filteredEvents.length} concluded
               </span>
@@ -160,24 +165,30 @@ export function AdminArchiveView({
               </p>
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search archive..."
-                className="w-full pl-8.5 pr-8 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:bg-white focus:border-zinc-900 transition-colors h-7.5"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
+
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search archive…"
+                  aria-label="Search archived events"
+                  className="w-full pl-8.5 pr-8 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:bg-white focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-500/20 transition-colors h-7.5"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                  >
+                    <X className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -289,21 +300,28 @@ export function AdminArchiveView({
                             <span>Concluded</span>
                           </span>
                         </div>
-                        <h4
-                          onClick={() => onPreviewEvent?.(ev)}
-                          className="text-xs font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors leading-snug line-clamp-1 cursor-pointer"
-                        >
-                          {ev.title}
+                        <h4 className="text-xs font-semibold text-zinc-900 leading-snug line-clamp-1">
+                          {onPreviewEvent ? (
+                            <button
+                              type="button"
+                              onClick={() => onPreviewEvent(ev)}
+                              className="text-left hover:text-indigo-600 group-hover:text-indigo-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                            >
+                              {ev.title}
+                            </button>
+                          ) : (
+                            ev.title
+                          )}
                         </h4>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500">
                           <span className="inline-flex items-center gap-1 text-zinc-600 whitespace-nowrap">
-                            <Clock className="w-3 h-3 text-zinc-400 shrink-0" />
+                            <Clock className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
                             <span>
                               {format(eventDate, "h:mm a")} – {format(parseISO(ev.end_time), "h:mm a")}
                             </span>
                           </span>
                           <span className="inline-flex items-center gap-1 text-zinc-500 truncate max-w-[140px]">
-                            <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
+                            <MapPin className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
                             <span className="truncate">{ev.venue?.name || ev.location_name}</span>
                           </span>
                         </div>
@@ -315,20 +333,22 @@ export function AdminArchiveView({
                           <button
                             type="button"
                             onClick={() => onPreviewEvent(ev)}
-                            className="p-1.5 rounded-lg border border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+                            className="p-1.5 rounded-lg border border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                             title="Preview Details"
+                            aria-label={`Preview ${ev.title}`}
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         )}
                         <button
                           type="button"
                           disabled={actionInProgress === ev.id}
                           onClick={() => onDeleteEvent(ev.id)}
-                          className="p-1.5 rounded-lg border border-zinc-200 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                          className="p-1.5 rounded-lg border border-zinc-200 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                           title="Delete from Archive"
+                          aria-label={`Delete ${ev.title} from archive`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -344,43 +364,59 @@ export function AdminArchiveView({
                       <tr>
                         <th
                           scope="col"
-                          onClick={() => handleSort("title")}
-                          className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th"
+                          aria-sort={sortField === "title" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                          className="py-2.5 px-4 hover:bg-zinc-100/70 transition-colors group/th"
                         >
-                          <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSort("title")}
+                            className="w-full flex items-center gap-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:text-indigo-600"
+                          >
                             <span>Event Title & Category</span>
                             {renderSortIndicator("title")}
-                          </div>
+                          </button>
                         </th>
                         <th
                           scope="col"
-                          onClick={() => handleSort("club")}
-                          className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
+                          aria-sort={sortField === "club" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                          className="py-2.5 px-4 hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
                         >
-                          <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSort("club")}
+                            className="w-full flex items-center gap-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:text-indigo-600"
+                          >
                             <span>Host Club</span>
                             {renderSortIndicator("club")}
-                          </div>
+                          </button>
                         </th>
                         <th
                           scope="col"
-                          onClick={() => handleSort("venue")}
-                          className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
+                          aria-sort={sortField === "venue" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                          className="py-2.5 px-4 hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
                         >
-                          <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSort("venue")}
+                            className="w-full flex items-center gap-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:text-indigo-600"
+                          >
                             <span>Venue</span>
                             {renderSortIndicator("venue")}
-                          </div>
+                          </button>
                         </th>
                         <th
                           scope="col"
-                          onClick={() => handleSort("time")}
-                          className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
+                          aria-sort={sortField === "time" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                          className="py-2.5 px-4 hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
                         >
-                          <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSort("time")}
+                            className="w-full flex items-center gap-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:text-indigo-600"
+                          >
                             <span>Concluded On</span>
                             {renderSortIndicator("time")}
-                          </div>
+                          </button>
                         </th>
                         <th scope="col" className="py-2.5 px-4 text-center whitespace-nowrap">
                           Archive Status
@@ -402,12 +438,17 @@ export function AdminArchiveView({
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-2">
                                 <CategoryBadge category={ev.category} size="sm" showDot />
-                                <span
-                                  onClick={() => onPreviewEvent?.(ev)}
-                                  className="font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors cursor-pointer"
-                                >
-                                  {ev.title}
-                                </span>
+                                {onPreviewEvent ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onPreviewEvent(ev)}
+                                    className="text-left font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                                  >
+                                    {ev.title}
+                                  </button>
+                                ) : (
+                                  <span className="font-semibold text-zinc-900">{ev.title}</span>
+                                )}
                               </div>
                             </td>
                             <td className="py-3 px-4 text-zinc-600 font-medium whitespace-nowrap">
@@ -441,29 +482,32 @@ export function AdminArchiveView({
                                   <button
                                     type="button"
                                     onClick={() => onPreviewEvent(ev)}
-                                    className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-600 hover:text-indigo-600 transition-colors shadow-2xs cursor-pointer active:scale-95"
+                                    className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-600 hover:text-indigo-600 transition-colors shadow-2xs cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                                     title="View Event Details"
+                                    aria-label={`Preview ${ev.title}`}
                                   >
-                                    <Eye className="w-3.5 h-3.5" />
+                                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                                   </button>
                                 )}
                                 {ev.status === "published" && (
                                   <Link
                                     href="/"
-                                    className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-600 hover:text-zinc-900 transition-colors shadow-2xs cursor-pointer"
+                                    className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-600 hover:text-zinc-900 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                                     title="View on Notice Board"
+                                    aria-label={`View ${ev.title} on Notice Board`}
                                   >
-                                    <ExternalLink className="w-3.5 h-3.5" />
+                                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                                   </Link>
                                 )}
                                 <button
                                   type="button"
                                   disabled={actionInProgress === ev.id}
                                   onClick={() => onDeleteEvent(ev.id)}
-                                  className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-zinc-400 hover:text-rose-600 transition-colors shadow-2xs cursor-pointer disabled:opacity-50 active:scale-95"
+                                  className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-zinc-400 hover:text-rose-600 transition-colors shadow-2xs cursor-pointer disabled:opacity-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                                   title="Permanently Delete Event"
+                                  aria-label={`Delete ${ev.title} from archive`}
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                               </div>
                             </td>

@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 
 export interface AdminDeleteTarget {
-  type: "event" | "user" | "venue" | "community";
+  type: "event" | "user" | "venue" | "community" | "department";
   id: string;
   title: string;
   subtitle?: string;
@@ -69,7 +69,12 @@ export function AdminConfirmDeleteModal({
     community: {
       label: "Club",
       confirmLabel: "Delete Club",
-      prompt: "This student club and its historical records will be permanently removed from the directory. This action cannot be undone.",
+      prompt: "This community and its historical records will be permanently removed from the directory. This action cannot be undone.",
+    },
+    department: {
+      label: "Department",
+      confirmLabel: "Delete Dept",
+      prompt: "This academic department will be permanently removed from the directory. This action cannot be undone.",
     },
   };
 
@@ -106,7 +111,7 @@ export function AdminConfirmDeleteModal({
             type="button"
             onClick={handleGuardedClose}
             disabled={isDeleting}
-            className="h-10 px-4 rounded-xl border border-zinc-200/90 bg-white hover:bg-zinc-100 active:bg-zinc-200 text-xs font-semibold text-zinc-700 transition-all cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center active:scale-[0.98]"
+            className="h-10 px-4 rounded-xl border border-zinc-200/90 bg-white hover:bg-zinc-100 active:bg-zinc-200 text-xs font-semibold text-zinc-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
             Cancel
           </button>
@@ -114,16 +119,16 @@ export function AdminConfirmDeleteModal({
             type="button"
             onClick={handleConfirm}
             disabled={isDeleting}
-            className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-semibold text-xs transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-semibold text-xs transition-colors cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
           >
             {isDeleting ? (
               <>
-                <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                <span>Deleting...</span>
+                <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin" aria-hidden="true" />
+                <span>Deleting…</span>
               </>
             ) : (
               <>
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{config.confirmLabel}</span>
               </>
             )}
