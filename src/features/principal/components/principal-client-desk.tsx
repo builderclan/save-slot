@@ -33,7 +33,14 @@ import { principalApi } from "../api";
 import { conflictsApi } from "@/features/conflicts/api";
 import { ApiException } from "@/lib/api-client";
 
-const VALID_TABS: PrincipalDeskTab[] = ["inbox", "master-schedule", "reports", "history", "governance"];
+const VALID_TABS: PrincipalDeskTab[] = [
+  "inbox",
+  "master-schedule",
+  "reports",
+  "history",
+  "departments",
+  "communities",
+];
 
 function isValidPrincipalTab(tab: string | null): tab is PrincipalDeskTab {
   return tab !== null && VALID_TABS.includes(tab as PrincipalDeskTab);
@@ -63,7 +70,8 @@ function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskPr
 
   // Tab synchronization via URL query parameters
   const tabParam = searchParams.get("tab");
-  const activeTab: PrincipalDeskTab = isValidPrincipalTab(tabParam) ? tabParam : "inbox";
+  const resolvedTab = tabParam === "governance" ? "departments" : tabParam;
+  const activeTab: PrincipalDeskTab = isValidPrincipalTab(resolvedTab) ? resolvedTab : "inbox";
 
   const handleTabChange = useCallback(
     (tab: PrincipalDeskTab) => {
@@ -402,6 +410,8 @@ function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskPr
         approvedCount={activeApprovedEvents.length}
         reportCount={reportVerificationEvents.length}
         historyCount={historyEvents.length}
+        departmentsCount={departments.length}
+        communitiesCount={communities.length}
         userName={user?.fullName || user?.email}
         mobileDetailView={mobileDetailView}
         onCreateCollegeEvent={() => setShowCollegeEventModal(true)}
@@ -463,8 +473,9 @@ function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskPr
           />
         )}
 
-        {activeTab === "governance" && (
+        {(activeTab === "departments" || activeTab === "communities") && (
           <PrincipalGovernanceView
+            section={activeTab}
             departments={departments}
             communities={communities}
             onRefresh={loadExecutiveQueue}

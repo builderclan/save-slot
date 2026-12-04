@@ -4,7 +4,8 @@ import {
   Inbox,
   Calendar,
   Clock,
-  Sliders,
+  Building2,
+  Compass,
   FileCheck2,
   Plus,
 } from "lucide-react";
@@ -14,7 +15,8 @@ export type PrincipalDeskTab =
   | "master-schedule"
   | "reports"
   | "history"
-  | "governance";
+  | "departments"
+  | "communities";
 
 interface PrincipalNavSidebarProps {
   activeTab: PrincipalDeskTab;
@@ -23,6 +25,8 @@ interface PrincipalNavSidebarProps {
   approvedCount: number;
   reportCount: number;
   historyCount: number;
+  departmentsCount?: number;
+  communitiesCount?: number;
   userName?: string;
   mobileDetailView: boolean;
   onCreateCollegeEvent?: () => void;
@@ -35,6 +39,8 @@ export function PrincipalNavSidebar({
   approvedCount,
   reportCount,
   historyCount,
+  departmentsCount = 0,
+  communitiesCount = 0,
   mobileDetailView,
   onCreateCollegeEvent,
 }: PrincipalNavSidebarProps) {
@@ -81,11 +87,18 @@ export function PrincipalNavSidebar({
       label: "Governance",
       items: [
         {
-          id: "governance" as PrincipalDeskTab,
-          label: "Governance",
-          shortLabel: "Govern",
-          icon: Sliders,
-          count: null as number | null,
+          id: "departments" as PrincipalDeskTab,
+          label: "Departments",
+          shortLabel: "Depts",
+          icon: Building2,
+          count: departmentsCount as number | null,
+        },
+        {
+          id: "communities" as PrincipalDeskTab,
+          label: "Communities",
+          shortLabel: "Clubs",
+          icon: Compass,
+          count: communitiesCount as number | null,
         },
       ],
     },
