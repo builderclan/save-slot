@@ -8,6 +8,7 @@ import { CATEGORIES } from "@/features/lead/components/propose-event-modal/types
 import { principalApi } from "../api";
 
 interface PrincipalGovernanceViewProps {
+  section?: "departments" | "communities";
   departments: Department[];
   communities: Community[];
   onRefresh: () => Promise<void>;
@@ -16,6 +17,7 @@ interface PrincipalGovernanceViewProps {
 }
 
 export function PrincipalGovernanceView({
+  section = "departments",
   departments,
   communities,
   onRefresh,
@@ -78,22 +80,26 @@ export function PrincipalGovernanceView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-zinc-900">
-            Executive Governance & Overrides
+            {section === "departments" ? "Department Governance" : "Campus Communities"}
           </h2>
           <p className="text-xs text-zinc-500">
-            Schedule institutional College events, create campus communities, or perform emergency Acting HOD cover switches.
+            {section === "departments"
+              ? "Perform emergency Acting HOD cover switches and monitor department leadership."
+              : "Register and manage campus communities, chapters, and student organizations."}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setShowAddCommunity((prev) => !prev)}
-            className="px-3 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Community</span>
-          </button>
+          {section === "communities" && (
+            <button
+              type="button"
+              onClick={() => setShowAddCommunity((prev) => !prev)}
+              className="px-3 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Community</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenCollegeEventModal}
@@ -106,7 +112,7 @@ export function PrincipalGovernanceView({
       </div>
 
       {/* Inline Add Community Drawer */}
-      {showAddCommunity && (
+      {section === "communities" && showAddCommunity && (
         <form
           onSubmit={handleCreateCommunity}
           className="p-4 rounded-2xl border border-indigo-200 bg-white space-y-3 shadow-2xs"
@@ -173,6 +179,7 @@ export function PrincipalGovernanceView({
       )}
 
       {/* Emergency Acting HOD Panel */}
+      {section === "departments" && (
       <section className="space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 uppercase tracking-wider">
           <Building2 className="w-4 h-4 text-teal-600" />
@@ -221,8 +228,10 @@ export function PrincipalGovernanceView({
           ))}
         </div>
       </section>
+      )}
 
       {/* Communities Overview */}
+      {section === "communities" && (
       <section className="space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold text-zinc-700 uppercase tracking-wider">
           <Users className="w-4 h-4 text-indigo-600" />
@@ -250,6 +259,7 @@ export function PrincipalGovernanceView({
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }
