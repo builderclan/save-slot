@@ -1,8 +1,20 @@
 "use client";
 
-import { Inbox, Calendar, Clock, ShieldCheck, Sparkles, Sliders, FileCheck2 } from "lucide-react";
+import {
+  Inbox,
+  Calendar,
+  Clock,
+  Sliders,
+  FileCheck2,
+  Plus,
+} from "lucide-react";
 
-export type PrincipalDeskTab = "inbox" | "master-schedule" | "reports" | "history" | "governance";
+export type PrincipalDeskTab =
+  | "inbox"
+  | "master-schedule"
+  | "reports"
+  | "history"
+  | "governance";
 
 interface PrincipalNavSidebarProps {
   activeTab: PrincipalDeskTab;
@@ -23,188 +35,157 @@ export function PrincipalNavSidebar({
   approvedCount,
   reportCount,
   historyCount,
-  userName,
   mobileDetailView,
   onCreateCollegeEvent,
 }: PrincipalNavSidebarProps) {
+  const navGroups = [
+    {
+      label: "Approvals",
+      items: [
+        {
+          id: "inbox" as PrincipalDeskTab,
+          label: "Review Inbox",
+          shortLabel: "Inbox",
+          icon: Inbox,
+          count: pendingCount as number | null,
+        },
+        {
+          id: "reports" as PrincipalDeskTab,
+          label: "Closure Reports",
+          shortLabel: "Reports",
+          icon: FileCheck2,
+          count: reportCount as number | null,
+        },
+      ],
+    },
+    {
+      label: "Schedule",
+      items: [
+        {
+          id: "master-schedule" as PrincipalDeskTab,
+          label: "Master Calendar",
+          shortLabel: "Calendar",
+          icon: Calendar,
+          count: approvedCount as number | null,
+        },
+        {
+          id: "history" as PrincipalDeskTab,
+          label: "Decision History",
+          shortLabel: "History",
+          icon: Clock,
+          count: historyCount as number | null,
+        },
+      ],
+    },
+    {
+      label: "Governance",
+      items: [
+        {
+          id: "governance" as PrincipalDeskTab,
+          label: "Governance",
+          shortLabel: "Govern",
+          icon: Sliders,
+          count: null as number | null,
+        },
+      ],
+    },
+  ];
+
   return (
     <aside
-      className={`w-full lg:w-60 xl:w-64 shrink-0 border-b border-zinc-100 lg:border-b-0 lg:border-r lg:border-zinc-200/90 bg-zinc-50/50 lg:bg-zinc-50/70 px-4 pt-2.5 pb-2 lg:p-4 flex-col lg:justify-between ${
+      aria-label="Principal desk sections"
+      className={`w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:px-3.5 lg:py-4 flex-col lg:justify-between ${
         mobileDetailView ? "hidden lg:flex" : "flex"
       }`}
     >
-      <div className="lg:space-y-4">
-        <div className="hidden lg:flex items-center justify-between text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-2 px-2">
-          <span>Desk Views</span>
-          {userName && (
-            <span
-              className="text-[10px] font-medium text-zinc-700 bg-zinc-100 px-2 py-0.5 rounded-md border border-zinc-200/80 truncate max-w-[125px]"
-              title={userName}
-            >
-              {userName}
-            </span>
-          )}
-        </div>
+      <div className="flex items-center lg:block w-full">
         <nav
           role="tablist"
           aria-label="Principal desk view switcher"
-          className="grid grid-cols-5 lg:flex lg:flex-col gap-1 p-1 lg:p-0 rounded-xl lg:rounded-none bg-zinc-100/90 lg:bg-transparent border border-zinc-200/80 lg:border-none shadow-2xs lg:shadow-none text-xs w-full"
+          className="flex-1 min-w-0 flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 scrollbar-none no-scrollbar"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "inbox"}
-            onClick={() => onTabChange("inbox")}
-            className={`py-1.5 lg:py-2.5 px-2.5 lg:px-3 rounded-lg lg:rounded-xl text-xs transition-all flex items-center justify-center lg:justify-between gap-1.5 sm:gap-2 cursor-pointer active:scale-95 ${
-              activeTab === "inbox"
-                ? "bg-white text-zinc-900 font-semibold shadow-xs lg:shadow-2xs lg:border lg:border-zinc-200/90"
-                : "text-zinc-600 hover:text-zinc-900 font-medium lg:hover:bg-zinc-100/70 lg:border lg:border-transparent"
-            }`}
-          >
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <Inbox className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate lg:hidden">Inbox</span>
-              <span className="hidden lg:inline">Review Inbox</span>
-            </div>
-            <span
-              className={`px-1.5 lg:px-2 py-0.2 lg:py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums ${
-                activeTab === "inbox"
-                  ? pendingCount > 0
-                    ? "bg-indigo-50 text-indigo-700 border border-indigo-100/80"
-                    : "bg-zinc-100 text-zinc-800"
-                  : "bg-zinc-200/70 text-zinc-600"
-              }`}
+          {navGroups.map((group) => (
+            <div
+              key={group.label}
+              className="flex lg:flex-col gap-1 lg:gap-0.5 shrink-0 lg:shrink"
             >
-              {pendingCount}
-            </span>
-          </button>
+              <div className="hidden lg:block text-[11px] font-medium text-zinc-400 px-3 pb-1">
+                {group.label}
+              </div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "master-schedule"}
-            onClick={() => onTabChange("master-schedule")}
-            className={`py-1.5 lg:py-2.5 px-2.5 lg:px-3 rounded-lg lg:rounded-xl text-xs transition-all flex items-center justify-center lg:justify-between gap-1.5 sm:gap-2 cursor-pointer active:scale-95 ${
-              activeTab === "master-schedule"
-                ? "bg-white text-zinc-900 font-semibold shadow-xs lg:shadow-2xs lg:border lg:border-zinc-200/90"
-                : "text-zinc-600 hover:text-zinc-900 font-medium lg:hover:bg-zinc-100/70 lg:border lg:border-transparent"
-            }`}
-          >
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <Calendar className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate lg:hidden">Calendar</span>
-              <span className="hidden lg:inline">Master Calendar</span>
-            </div>
-            <span
-              className={`px-1.5 lg:px-2 py-0.2 lg:py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums ${
-                activeTab === "master-schedule"
-                  ? "bg-zinc-100 text-zinc-900 lg:border lg:border-zinc-200/70"
-                  : "bg-zinc-200/70 text-zinc-600"
-              }`}
-            >
-              {approvedCount}
-            </span>
-          </button>
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => onTabChange(item.id)}
+                    className={`shrink-0 lg:shrink h-10 lg:h-9 px-2.5 lg:px-3 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                      isActive
+                        ? "border-zinc-900 lg:border-transparent text-zinc-900 lg:text-indigo-600 lg:bg-[#eef0ff] font-semibold lg:font-medium"
+                        : "border-transparent text-zinc-500 lg:text-zinc-800 hover:text-zinc-900 lg:hover:bg-zinc-100/80"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 lg:gap-2.5 min-w-0">
+                      <Icon
+                        aria-hidden="true"
+                        className={`w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0 ${
+                          isActive
+                            ? "text-zinc-900 lg:text-indigo-600"
+                            : "text-zinc-400 lg:text-zinc-500"
+                        }`}
+                      />
+                      <span className="truncate lg:hidden">{item.shortLabel}</span>
+                      <span className="hidden lg:inline">{item.label}</span>
+                    </span>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "reports"}
-            onClick={() => onTabChange("reports")}
-            className={`py-1.5 lg:py-2.5 px-2.5 lg:px-3 rounded-lg lg:rounded-xl text-xs transition-all flex items-center justify-center lg:justify-between gap-1.5 sm:gap-2 cursor-pointer active:scale-95 ${
-              activeTab === "reports"
-                ? "bg-white text-zinc-900 font-semibold shadow-xs lg:shadow-2xs lg:border lg:border-zinc-200/90"
-                : "text-zinc-600 hover:text-zinc-900 font-medium lg:hover:bg-zinc-100/70 lg:border lg:border-transparent"
-            }`}
-          >
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate lg:hidden">Reports</span>
-              <span className="hidden lg:inline">Closure Reports</span>
+                    {item.count !== null && (
+                      <span
+                        className={`font-mono text-[11px] shrink-0 tabular-nums ${
+                          isActive
+                            ? "text-zinc-900 lg:text-indigo-600 font-semibold"
+                            : "text-zinc-400"
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-            <span
-              className={`px-1.5 lg:px-2 py-0.2 lg:py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums ${
-                activeTab === "reports"
-                  ? reportCount > 0
-                    ? "bg-teal-50 text-teal-700 border border-teal-100/80"
-                    : "bg-zinc-100 text-zinc-800"
-                  : "bg-zinc-200/70 text-zinc-600"
-              }`}
-            >
-              {reportCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "history"}
-            onClick={() => onTabChange("history")}
-            className={`py-1.5 lg:py-2.5 px-2.5 lg:px-3 rounded-lg lg:rounded-xl text-xs transition-all flex items-center justify-center lg:justify-between gap-1.5 sm:gap-2 cursor-pointer active:scale-95 ${
-              activeTab === "history"
-                ? "bg-white text-zinc-900 font-semibold shadow-xs lg:shadow-2xs lg:border lg:border-zinc-200/90"
-                : "text-zinc-600 hover:text-zinc-900 font-medium lg:hover:bg-zinc-100/70 lg:border lg:border-transparent"
-            }`}
-          >
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate lg:hidden">History</span>
-              <span className="hidden lg:inline">Decision History</span>
-            </div>
-            <span
-              className={`px-1.5 lg:px-2 py-0.2 lg:py-0.5 rounded-full text-[10px] font-bold shrink-0 tabular-nums ${
-                activeTab === "history"
-                  ? "bg-zinc-100 text-zinc-900 lg:border lg:border-zinc-200/70"
-                  : "bg-zinc-200/70 text-zinc-600"
-              }`}
-            >
-              {historyCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "governance"}
-            onClick={() => onTabChange("governance")}
-            className={`py-1.5 lg:py-2.5 px-2.5 lg:px-3 rounded-lg lg:rounded-xl text-xs transition-all flex items-center justify-center lg:justify-between gap-1.5 sm:gap-2 cursor-pointer active:scale-95 ${
-              activeTab === "governance"
-                ? "bg-white text-zinc-900 font-semibold shadow-xs lg:shadow-2xs lg:border lg:border-zinc-200/90"
-                : "text-zinc-600 hover:text-zinc-900 font-medium lg:hover:bg-zinc-100/70 lg:border lg:border-transparent"
-            }`}
-          >
-            <div className="flex items-center gap-1.5 lg:gap-2">
-              <Sliders className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate lg:hidden">Govern</span>
-              <span className="hidden lg:inline">Governance</span>
-            </div>
-          </button>
+          ))}
         </nav>
 
         {onCreateCollegeEvent && (
           <button
             type="button"
             onClick={onCreateCollegeEvent}
-            className="mt-2.5 lg:mt-4 w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+            title="Schedule College Event"
+            className="lg:hidden shrink-0 ml-2 pl-2.5 border-l border-zinc-200/70 h-7 flex items-center gap-1 text-xs font-medium text-zinc-900 hover:text-indigo-600 whitespace-nowrap cursor-pointer active:scale-95"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Schedule College Event</span>
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Event</span>
           </button>
         )}
       </div>
 
-      {/* Sidebar Footer info */}
-      <div className="hidden lg:block pt-4 border-t border-zinc-200/80">
-        <div className="p-3.5 rounded-2xl bg-zinc-100/70 border border-zinc-200/80 text-xs text-zinc-700">
-          <div className="font-semibold flex items-center gap-1.5 mb-1 text-zinc-900">
-            <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Executive Governance</span>
-          </div>
-          <p className="text-[11px] text-zinc-500 leading-relaxed">
-            Deterministic Safe-Slot verification ensures zero venue clashes or audience overlap.
-          </p>
+      {onCreateCollegeEvent && (
+        <div className="hidden lg:block pt-3 border-t border-zinc-200/70">
+          <button
+            type="button"
+            onClick={onCreateCollegeEvent}
+            className="w-full h-9 px-3 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 active:scale-[0.98] text-white text-[13px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Schedule College Event</span>
+          </button>
         </div>
-      </div>
+      )}
     </aside>
   );
 }
