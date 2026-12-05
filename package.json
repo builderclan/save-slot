@@ -21,7 +21,7 @@
   "dependencies": {
     "@blobatar/react": "^2.7.0",
     "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.119.0",
+    "@supabase/supabase-js": "^2.120.0",
     "blobatar": "^2.7.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
