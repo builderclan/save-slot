@@ -1,6 +1,7 @@
 "use client";
 
 import type { Department } from "@/types/database";
+import { Select } from "@/components/ui/select";
 
 export type NoticeBoardOriginFilter =
   | "all"
@@ -34,55 +35,49 @@ export function SidebarOriginFilter({
   departments,
   idPrefix = "sidebar",
 }: SidebarOriginFilterProps) {
+  const departmentOptions = [
+    { value: "all", label: "All Depts" },
+    ...departments.map((dept) => ({
+      value: dept.id,
+      label: `${dept.code} — ${dept.name}`,
+    })),
+  ];
+
   return (
-    <div className="space-y-3">
-      <div>
-        <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block mb-2 px-0.5">
+    <div className={departments.length > 0 ? "grid grid-cols-2 gap-2" : "w-full"}>
+      <div className="min-w-0">
+        <label
+          htmlFor={`${idPrefix}-origin-filter`}
+          className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block mb-1.5 px-0.5 truncate"
+        >
           Host Origin
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {ORIGIN_OPTIONS.map((opt) => {
-            const active = selectedOrigin === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChangeOrigin(opt.value)}
-                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? "bg-zinc-900 text-white border-zinc-900 font-semibold shadow-2xs"
-                    : "bg-white text-zinc-600 border-zinc-200/90 hover:bg-zinc-50 hover:text-zinc-900"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        </label>
+        <Select
+          id={`${idPrefix}-origin-filter`}
+          size="sm"
+          ariaLabel="Host Origin"
+          value={selectedOrigin}
+          onChange={onChangeOrigin}
+          options={ORIGIN_OPTIONS}
+        />
       </div>
 
       {departments.length > 0 && (
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor={`${idPrefix}-department-filter`}
-            className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block mb-1.5 px-0.5"
+            className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block mb-1.5 px-0.5 truncate"
           >
             Department
           </label>
-          <select
+          <Select
             id={`${idPrefix}-department-filter`}
+            size="sm"
+            ariaLabel="Department"
             value={selectedDepartmentId}
-            onChange={(e) => onChangeDepartmentId(e.target.value)}
-            className="w-full rounded-xl border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs text-zinc-700 outline-none focus:ring-2 focus:ring-indigo-500/30"
-          >
-            <option value="all">All Departments</option>
-            {departments.map((dept) => (
-              <option key={dept.id} value={dept.id}>
-                {dept.code} — {dept.name}
-              </option>
-            ))}
-          </select>
+            onChange={onChangeDepartmentId}
+            options={departmentOptions}
+          />
         </div>
       )}
     </div>
