@@ -317,20 +317,20 @@ export function NoticeBoardClient({
       {/* DESKTOP LEFT SIDEBAR (Utility Command Rail) */}
       {/* ============================================================== */}
       <aside
-        className={`hidden lg:flex flex-col border-r border-zinc-200/80 bg-zinc-50/40 transition-all duration-200 shrink-0 select-none overflow-y-auto ${
-          isSidebarOpen ? "w-72 p-4 gap-4" : "w-0 p-0 border-r-0 overflow-hidden"
+        className={`hidden lg:flex flex-col border-r border-zinc-200/70 bg-white transition-all duration-200 shrink-0 select-none overflow-y-auto ${
+          isSidebarOpen ? "w-72 px-3.5 py-2.5 gap-2.5" : "w-0 p-0 border-r-0 overflow-hidden"
         }`}
       >
         {/* Sidebar Header & Collapse Toggle */}
-        <div className="flex items-center justify-between pb-0.5">
-          <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+        <div className="flex items-center justify-between px-0.5">
+          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
             Events Explorer
           </span>
           <button
             type="button"
             onClick={toggleSidebar}
             title="Collapse sidebar"
-            className="w-6 h-6 rounded-md hover:bg-zinc-200/60 flex items-center justify-center text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+            className="w-6 h-6 rounded-md hover:bg-zinc-100 flex items-center justify-center text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
             aria-label="Collapse sidebar"
           >
             <PanelLeftClose className="w-3.5 h-3.5" />
@@ -342,9 +342,9 @@ export function NoticeBoardClient({
           <button
             type="button"
             onClick={handleCreateEventClick}
-            className="w-full py-2 px-4 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100/70 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all shadow-2xs hover:shadow-xs active:scale-[0.98]"
+            className="w-full h-9 px-3 rounded-[10px] border border-indigo-200/80 bg-[#eef0ff]/70 hover:bg-[#eef0ff] text-indigo-600 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors active:scale-[0.98]"
           >
-            <Plus className="w-4 h-4 text-indigo-600" />
+            <Plus className="w-3.5 h-3.5 text-indigo-600" />
             <span>Create Event</span>
           </button>
         )}
@@ -367,11 +367,11 @@ export function NoticeBoardClient({
               </button>
             ) : undefined
           }
-          className="bg-white text-xs py-1.5"
+          className="bg-zinc-50/70 text-xs py-1.5"
         />
 
         {/* Mini Calendar */}
-        <div className="p-3 bg-white border border-zinc-200/80 rounded-xl shadow-2xs">
+        <div className="pt-2.5 border-t border-zinc-200/70">
           <MiniCalendar
             currentDate={activeDate}
             onSelectDate={(newDate) => setActiveDate(newDate)}
@@ -379,7 +379,7 @@ export function NoticeBoardClient({
         </div>
 
         {/* Category Filter with Live Counts & 'Only' isolation */}
-        <div className="p-3 bg-white border border-zinc-200/80 rounded-xl shadow-2xs">
+        <div className="pt-2.5 border-t border-zinc-200/70">
           <SidebarCategoryFilter
             categories={CATEGORIES}
             selectedCategories={selectedCategories as EventCategory[]}
@@ -392,7 +392,7 @@ export function NoticeBoardClient({
         </div>
 
         {/* Origin & Department Filter */}
-        <div className="p-3 bg-white border border-zinc-200/80 rounded-xl shadow-2xs">
+        <div className="pt-2.5 border-t border-zinc-200/70">
           <SidebarOriginFilter
             selectedOrigin={selectedOrigin}
             onChangeOrigin={setSelectedOrigin}
@@ -404,29 +404,31 @@ export function NoticeBoardClient({
         </div>
 
         {/* Time Horizon Filter */}
-        <SidebarHorizonFilter
-          selectedHorizon={selectedHorizon}
-          onChangeHorizon={setSelectedHorizon}
-        />
+        <div className="pt-2.5 border-t border-zinc-200/70">
+          <SidebarHorizonFilter
+            selectedHorizon={selectedHorizon}
+            onChangeHorizon={setSelectedHorizon}
+          />
+        </div>
 
-        {/* Desktop Sidebar Bottom Status Card */}
-        <div className="mt-auto pt-3 border-t border-zinc-200/80 flex flex-col gap-1 pb-1">
+        {/* Desktop Sidebar Bottom Status */}
+        <div className="mt-auto pt-2.5 border-t border-zinc-200/70 flex flex-col gap-0.5 pb-0.5">
           <div className="flex items-center justify-between text-[11px]">
             <a
               href="https://builderclan.org"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-zinc-700 hover:text-indigo-600 transition-colors inline-flex items-center gap-1"
+              className="font-medium text-zinc-600 hover:text-indigo-600 transition-colors inline-flex items-center gap-1"
               title="Visit BuilderClan (builderclan.org)"
             >
               <span>SaveSlot by BuilderClan</span>
             </a>
-            <span className="flex items-center gap-1.5 text-emerald-700 font-medium text-[10px] bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 text-zinc-500 font-medium text-[10px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Active
             </span>
           </div>
-          <p className="text-[10px] text-zinc-500 leading-tight">
+          <p className="text-[10px] text-zinc-400 leading-tight">
             Automated conflict-prevention enabled for all campus venues.
           </p>
         </div>
