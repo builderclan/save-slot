@@ -24,17 +24,17 @@ updates:
           - "patch"
     ignore:
       - dependency-name: "next"
-        update-types: ["version-semver:major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "react"
-        update-types: ["version-semver:major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "react-dom"
-        update-types: ["version-semver:major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "typescript"
-        update-types: ["version-semver:major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "eslint"
-        update-types: ["version-semver:major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "tailwindcss"
-        update-types: ["version-semver:major"]
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
