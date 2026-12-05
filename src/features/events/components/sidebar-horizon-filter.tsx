@@ -25,7 +25,7 @@ export function SidebarHorizonFilter({
 }: SidebarHorizonFilterProps) {
   return (
     <div className={`space-y-2 ${className}`}>
-      <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider block px-0.5">
+      <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block px-0.5">
         Time Horizon
       </span>
       <div className="w-full">

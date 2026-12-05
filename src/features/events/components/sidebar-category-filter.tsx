@@ -57,8 +57,8 @@ export function SidebarCategoryFilter({
         </div>
       </div>
 
-      {/* Category List */}
-      <div className="space-y-1" role="group" aria-label="Filter events by category">
+      {/* Category List (2-column compact grid) */}
+      <div className="grid grid-cols-2 gap-1" role="group" aria-label="Filter events by category">
         {categories.map((cat) => {
           const isSelected = selectedCategories.includes(cat);
           const style = CATEGORY_STYLES[cat] || {
@@ -72,7 +72,7 @@ export function SidebarCategoryFilter({
           return (
             <div
               key={cat}
-              className="group flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-zinc-100/70 transition-all cursor-pointer select-none"
+              className="group flex items-center justify-between px-1.5 py-1 rounded-md hover:bg-zinc-100/80 transition-colors cursor-pointer select-none min-w-0"
               onClick={() => onToggleCategory(cat)}
               role="checkbox"
               aria-checked={isSelected}
@@ -84,25 +84,25 @@ export function SidebarCategoryFilter({
                 }
               }}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
                 {/* Checkbox indicator */}
                 <div
-                  className={`w-4 h-4 rounded-md border flex items-center justify-center transition-all shrink-0 ${
+                  className={`w-3.5 h-3.5 rounded-[5px] border flex items-center justify-center transition-all shrink-0 ${
                     isSelected
                       ? `${style.dot} border-transparent text-white shadow-2xs`
                       : "border-zinc-300 bg-white group-hover:border-zinc-400"
                   }`}
                 >
-                  {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                  {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                 </div>
 
-                {/* Dot + Label */}
-                <span className="text-xs font-medium text-zinc-800 truncate">
+                {/* Label */}
+                <span className="text-[11px] font-medium text-zinc-800 truncate">
                   {cat}
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0 ml-1">
                 {/* One-click 'Only' isolation button */}
                 <button
                   type="button"
@@ -111,13 +111,13 @@ export function SidebarCategoryFilter({
                     onSelectOnly(cat);
                   }}
                   title={`Show only ${cat}`}
-                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 px-1.5 py-0.5 rounded text-[10px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 transition-all cursor-pointer"
+                  className="hidden group-hover:inline-flex group-focus-within:inline-flex focus-visible:inline-flex px-1 py-0.2 rounded text-[10px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors cursor-pointer"
                 >
                   Only
                 </button>
 
                 {/* Live count badge */}
-                <span className="font-mono text-[10px] tabular-nums text-zinc-400 px-1.5 py-0.2 rounded bg-zinc-100 group-hover:bg-white group-hover:text-zinc-600 transition-colors">
+                <span className="font-mono text-[10px] tabular-nums text-zinc-400 group-hover:hidden group-focus-within:hidden px-1 py-0.2 rounded bg-zinc-100">
                   {count}
                 </span>
               </div>

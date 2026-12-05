@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-05
+
+### Changed
+
+- **Events Explorer Sidebar Redesign**: Flattened the desktop Notice Board sidebar with hairline dividers, compacted `Calendars` into a 2-column keyboard-accessible grid, and replaced `Host Origin` pills with side-by-side `Select` dropdowns (`#102`).
+- **Dependencies & CI**: Updated runtime/dev dependencies and GitHub Actions (`#94`–`#101`), and tuned Dependabot with grouped minor/patch updates, a 3-day npm cooldown, and major-version guards (`#103`).
+
+### Security
+
+- **RFC 5545 iCalendar Escaping**: Added `escapeIcsText()` in `src/lib/calendar-export.ts` to escape backslashes, semicolons, commas, and CR/LF newlines across `.ics` exports, resolving 3 CodeQL `js/incomplete-sanitization` alerts (`#104`).
+
 ## [1.0.0] - 2026-12-04
 
 ### Added

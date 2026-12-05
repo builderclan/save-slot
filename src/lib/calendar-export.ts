@@ -1,6 +1,22 @@
 import { CampusEvent } from "@/types/database";
 import { campusConfig } from "@/lib/config/campus";
 
+function formatIcsTime(isoString: string): string {
+  return new Date(isoString).toISOString().replace(/-|:|\.\d\d\d/g, "");
+}
+
+/**
+ * Escapes text values per RFC 5545 (iCalendar TEXT value type).
+ * Escapes backslashes first to prevent double-escaping or injection.
+ */
+export function escapeIcsText(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n/g, "\\n");
+}
+
 export function getGoogleCalendarUrl(event: CampusEvent): string {
   const title = encodeURIComponent(event.title);
   const details = encodeURIComponent(
@@ -14,23 +30,17 @@ export function getGoogleCalendarUrl(event: CampusEvent): string {
       : event.location_name
   );
 
-  const formatTime = (isoString: string) => {
-    return new Date(isoString).toISOString().replace(/-|:|\.\d\d\d/g, "");
-  };
-
-  const dates = `${formatTime(event.start_time)}/${formatTime(event.end_time)}`;
+  const dates = `${formatIcsTime(event.start_time)}/${formatIcsTime(event.end_time)}`;
 
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}&location=${location}`;
 }
 
 export function downloadIcsFile(event: CampusEvent) {
-  const formatTime = (isoString: string) => {
-    return new Date(isoString).toISOString().replace(/-|:|\.\d\d\d/g, "");
-  };
-
   const location = event.venue?.name
     ? `${event.venue.name}, ${event.venue.building || "Campus"}`
     : event.location_name;
+
+  const organizerName = (event.community?.name || "Campus Community").replace(/["\r\n]/g, "");
 
   const icsContent = [
     "BEGIN:VCALENDAR",
@@ -40,13 +50,13 @@ export function downloadIcsFile(event: CampusEvent) {
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${event.id}@campus.edu`,
-    `DTSTAMP:${formatTime(new Date().toISOString())}`,
-    `DTSTART:${formatTime(event.start_time)}`,
-    `DTEND:${formatTime(event.end_time)}`,
-    `SUMMARY:${event.title.replace(/,/g, "\\,")}`,
-    `DESCRIPTION:${event.description.replace(/\n/g, "\\n").replace(/,/g, "\\,")}`,
-    `LOCATION:${location.replace(/,/g, "\\,")}`,
-    `ORGANIZER;CN="${(event.community?.name || "Campus Community").replace(/"/g, "")}":MAILTO:events@${campusConfig.domain}`,
+    `DTSTAMP:${formatIcsTime(new Date().toISOString())}`,
+    `DTSTART:${formatIcsTime(event.start_time)}`,
+    `DTEND:${formatIcsTime(event.end_time)}`,
+    `SUMMARY:${escapeIcsText(event.title)}`,
+    `DESCRIPTION:${escapeIcsText(event.description)}`,
+    `LOCATION:${escapeIcsText(location)}`,
+    `ORGANIZER;CN="${organizerName}":MAILTO:events@${campusConfig.domain}`,
     "STATUS:CONFIRMED",
     "END:VEVENT",
     "END:VCALENDAR",
