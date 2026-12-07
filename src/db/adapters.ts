@@ -52,6 +52,9 @@ export interface DrizzleCollegeSettingsRow {
   logoUrl?: string | null;
   academicYearStartMonth: number;
   timezone: string;
+  allowSundays?: boolean | null;
+  campusOpenTime?: string | null;
+  campusCloseTime?: string | null;
   updatedAt?: Date | string | null;
 }
 
@@ -64,6 +67,9 @@ export function formatCollegeSettings(row: DrizzleCollegeSettingsRow): CollegeSe
     logo_url: row.logoUrl ?? null,
     academic_year_start_month: row.academicYearStartMonth,
     timezone: row.timezone,
+    allow_sundays: row.allowSundays ?? false,
+    campus_open_time: row.campusOpenTime ?? "08:00",
+    campus_close_time: row.campusCloseTime ?? "18:00",
     updated_at: toIsoString(row.updatedAt),
   };
 }
