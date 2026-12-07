@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Department Event Teams**: Admins, Principals, and HODs can now manage an explicit event team for each department—adding faculty or student coordinators and removing members—from both the Admin Console and the HOD Approval Desk.
+
+### Fixed
+
+- **Department Event Access Control**: Club leads and students can no longer propose official department events just because a department is listed on their profile. Only HODs, Acting HODs, department staff, executives, and explicitly assigned department team members can now select a department as the primary host.
+
 ## [1.0.1] - 2026-12-05
 
 ### Changed
