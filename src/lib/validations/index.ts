@@ -68,6 +68,21 @@ export const UpdateCollegeSettingsSchema = z.object({
   logoUrl: SafeUrlSchema.optional().nullable().or(z.literal("")),
   academicYearStartMonth: z.coerce.number().int().min(1).max(12).optional(),
   timezone: z.string().trim().min(2).max(50).optional(),
+  allowSundays: z.boolean().optional(),
+  campusOpenTime: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm 24-hour format (e.g. 08:00)")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  campusCloseTime: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm 24-hour format (e.g. 18:00)")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
 });
 
 export const CreateDepartmentSchema = z.object({

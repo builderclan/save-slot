@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Save } from "lucide-react";
 import type { CollegeSettings } from "@/types/database";
 import { Select } from "@/components/ui/select";
+import { TimePicker } from "@/components/ui/time-picker";
 
 interface AdminSettingsViewProps {
   settings: CollegeSettings | null;
@@ -14,6 +15,9 @@ interface AdminSettingsViewProps {
     logoUrl: string;
     academicYearStartMonth: number;
     timezone: string;
+    allowSundays: boolean;
+    campusOpenTime: string | null;
+    campusCloseTime: string | null;
   }) => Promise<void>;
   isSaving?: boolean;
 }
@@ -37,6 +41,9 @@ export function AdminSettingsView({
   const [logoUrl, setLogoUrl] = useState("");
   const [academicYearStartMonth, setAcademicYearStartMonth] = useState("7");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
+  const [allowSundays, setAllowSundays] = useState(false);
+  const [campusOpenTime, setCampusOpenTime] = useState("08:00");
+  const [campusCloseTime, setCampusCloseTime] = useState("18:00");
 
   useEffect(() => {
     if (settings) {
@@ -46,6 +53,9 @@ export function AdminSettingsView({
       setLogoUrl(settings.logo_url || "");
       setAcademicYearStartMonth(String(settings.academic_year_start_month || 7));
       setTimezone(settings.timezone || "Asia/Kolkata");
+      setAllowSundays(settings.allow_sundays ?? false);
+      setCampusOpenTime(settings.campus_open_time ?? "08:00");
+      setCampusCloseTime(settings.campus_close_time ?? "18:00");
     }
   }, [settings]);
 
@@ -58,6 +68,9 @@ export function AdminSettingsView({
       logoUrl: logoUrl.trim(),
       academicYearStartMonth: parseInt(academicYearStartMonth, 10) || 7,
       timezone: timezone.trim(),
+      allowSundays,
+      campusOpenTime: campusOpenTime.trim() || null,
+      campusCloseTime: campusCloseTime.trim() || null,
     });
   };
 
@@ -210,6 +223,51 @@ export function AdminSettingsView({
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs font-mono text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                 />
               </div>
+            </div>
+          </section>
+          {/* Section 4: Scheduling Policy (Advisory Flags) */}
+          <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,560px)] gap-4 lg:gap-10 items-start">
+            <div>
+              <h4 className="text-sm font-semibold text-zinc-900">Scheduling Policy</h4>
+              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                Flags Sunday or after-hours event proposals with an advisory warning without blocking submission.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <label className="flex items-start gap-3 p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/60 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowSundays}
+                  onChange={(e) => setAllowSundays(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <div className="text-xs">
+                  <span className="font-semibold text-zinc-900 block">
+                    Allow Sunday Scheduling Without Warning
+                  </span>
+                  <span className="text-zinc-500">
+                    When unchecked, events proposed on Sundays are flagged in the Schedule step.
+                  </span>
+                </div>
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <TimePicker
+                  label="Campus Open Time"
+                  value={campusOpenTime}
+                  onChange={setCampusOpenTime}
+                />
+                <TimePicker
+                  label="Campus Close Time"
+                  value={campusCloseTime}
+                  onChange={setCampusCloseTime}
+                />
+              </div>
+              <p className="text-[11px] text-zinc-500">
+                Events starting before {campusOpenTime || "08:00"}, ending after{" "}
+                {campusCloseTime || "18:00"}, or running overnight are flagged as after-hours.
+              </p>
             </div>
           </section>
         </div>
