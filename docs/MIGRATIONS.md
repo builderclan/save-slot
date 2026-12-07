@@ -134,6 +134,7 @@ The runner acquires a PostgreSQL advisory lock (`pg_advisory_lock(7429184712)`) 
 | `013_v1_college_system.sql` | Full v1.0.0 college governance schema (`college_settings`, `departments`, `event_stage2_approvals`, `event_approvals`, `event_mentors`, `event_reports`, `event_reference_counters`, `notifications`) |
 | `014_rename_tic_to_fic.sql` | Renames internal `tic` role/stage references to `fic` |
 | `015_add_department_members.sql` | Adds `department_members` table with RLS policies and active `staff` backfill for department event team permissions |
+| `016_add_scheduling_policy_settings.sql` | Adds `allow_sundays`, `campus_open_time`, and `campus_close_time` columns to `college_settings` |
 
 ### Planned `v1.0.0` Schema Expansion (Clean Launch DB)
 
