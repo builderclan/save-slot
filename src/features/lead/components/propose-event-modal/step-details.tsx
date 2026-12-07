@@ -16,6 +16,7 @@ interface StepDetailsProps {
   hostDepartmentId: string;
   setHostDepartmentId: (id: string) => void;
   leadCommunities: Array<{ id: string; name: string; slug: string; code?: string; scope?: string }>;
+  teamDepartments: Array<{ id: string; name: string; code: string }>;
   departments: Department[];
   allCommunities: Community[];
   coHosts: CoHostEntityInput[];
@@ -41,6 +42,7 @@ export function StepDetails({
   hostDepartmentId,
   setHostDepartmentId,
   leadCommunities,
+  teamDepartments,
   departments,
   allCommunities,
   coHosts,
@@ -135,12 +137,13 @@ export function StepDetails({
               setHostDepartmentId(val);
               onFieldChange();
             }}
-            options={departments
-              .filter((d) => !hostDepartmentId || d.id === hostDepartmentId)
-              .map((d) => ({
-                value: d.id,
-                label: `[${d.code}] ${d.name}`,
-              }))}
+            options={(teamDepartments.length > 0
+              ? teamDepartments
+              : departments.filter((d) => d.id === hostDepartmentId)
+            ).map((d) => ({
+              value: d.id,
+              label: `[${d.code}] ${d.name}`,
+            }))}
           />
         )}
 

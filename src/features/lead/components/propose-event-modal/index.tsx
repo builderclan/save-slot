@@ -36,6 +36,7 @@ export function ProposeEventModal({
   communityName,
   departmentId,
   departments = [],
+  teamDepartments = [],
   communities = [],
   leadCommunities = [],
   overdueCount = 0,
@@ -48,7 +49,7 @@ export function ProposeEventModal({
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
 
   const canChooseCommunity = leadCommunities.length > 0 || Boolean(communityId);
-  const canChooseDepartment = Boolean(departmentId) || departments.length > 0;
+  const canChooseDepartment = teamDepartments.length > 0 || Boolean(departmentId);
 
   const initialOrigin: "community" | "department" =
     initialEvent?.origin_type === "department"
@@ -64,7 +65,7 @@ export function ProposeEventModal({
     initialEvent?.community_id || communityId || leadCommunities[0]?.id || ""
   );
   const [hostDepartmentId, setHostDepartmentId] = useState<string>(
-    initialEvent?.department_id || departmentId || departments[0]?.id || ""
+    initialEvent?.department_id || departmentId || teamDepartments[0]?.id || ""
   );
   const [coHosts, setCoHosts] = useState<CoHostEntityInput[]>(() =>
     (initialEvent?.stage2_approvals || [])
@@ -465,6 +466,7 @@ export function ProposeEventModal({
               hostDepartmentId={hostDepartmentId}
               setHostDepartmentId={setHostDepartmentId}
               leadCommunities={leadCommunities}
+              teamDepartments={teamDepartments}
               departments={departments}
               allCommunities={communities}
               coHosts={coHosts}

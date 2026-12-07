@@ -31,6 +31,7 @@ export async function GET() {
       leadCommunities: session.leadCommunities,
       ficCommunities: session.ficCommunities,
       hodDepartments: session.hodDepartments,
+      teamDepartments: session.teamDepartments ?? [],
     },
   });
 }

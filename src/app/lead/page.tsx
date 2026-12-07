@@ -237,7 +237,22 @@ function LeadWorkspaceContent() {
           venues={venues}
           communityId={assignedCommunity?.id}
           communityName={assignedCommunity?.name || assignedDepartment?.name}
-          departmentId={user?.departmentId}
+          departmentId={assignedDepartment?.id}
+          teamDepartments={
+            user?.isPrincipal || user?.isVicePrincipal
+              ? departments
+              : departments.length > 0
+                ? departments.filter(
+                    (d) =>
+                      user?.teamDepartments?.some((td) => td.id === d.id) ||
+                      user?.hodDepartments?.some((hd) => hd.id === d.id) ||
+                      (user?.isStaff && user?.departmentId === d.id)
+                  )
+                : [
+                    ...(user?.teamDepartments || []),
+                    ...(user?.hodDepartments || []),
+                  ]
+          }
           departments={departments}
           communities={allCommunities}
           leadCommunities={

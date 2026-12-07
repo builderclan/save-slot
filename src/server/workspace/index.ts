@@ -19,7 +19,26 @@ export function hasWorkspaceAccess(session: AuthSession): boolean {
     session.isHod ||
     session.isActingHod ||
     session.isPrincipal ||
-    session.isVicePrincipal
+    session.isVicePrincipal ||
+    (session.teamDepartments?.length ?? 0) > 0
+  );
+}
+
+/**
+ * Returns department IDs the user is explicitly authorized to represent
+ * (via HOD assignment, `department_members` team membership, or staff department).
+ */
+export function getAuthorizedDepartmentIds(session: AuthSession): string[] {
+  return Array.from(
+    new Set(
+      [
+        ...(session.teamDepartments ?? []).map((d) => d.id),
+        ...session.hodDepartments.map((d) => d.id),
+        ...(session.isStaff && session.profile.department_id
+          ? [session.profile.department_id]
+          : []),
+      ].filter((id): id is string => Boolean(id))
+    )
   );
 }
 
@@ -42,10 +61,7 @@ export function canManageHostOrigin(
   }
 
   if (!departmentId) return false;
-  return (
-    session.profile.department_id === departmentId ||
-    session.hodDepartments.some((d) => d.id === departmentId)
-  );
+  return getAuthorizedDepartmentIds(session).includes(departmentId);
 }
 
 /**
@@ -69,8 +85,7 @@ export function canAccessWorkspaceEvent(
   }
   if (
     eventRow.departmentId &&
-    (session.profile.department_id === eventRow.departmentId ||
-      session.hodDepartments.some((d) => d.id === eventRow.departmentId))
+    getAuthorizedDepartmentIds(session).includes(eventRow.departmentId)
   ) {
     return true;
   }
@@ -92,14 +107,7 @@ export function slugifyTitle(text: string): string {
 
 export async function fetchWorkspaceEvents(client: DbClientOrTx, session: AuthSession) {
   const leadCommunityIds = session.leadCommunities.map((c) => c.id);
-  const ownedDepartmentIds = Array.from(
-    new Set(
-      [
-        session.profile.department_id,
-        ...session.hodDepartments.map((d) => d.id),
-      ].filter((id): id is string => Boolean(id))
-    )
-  );
+  const ownedDepartmentIds = getAuthorizedDepartmentIds(session);
 
   const ownershipFilters = [
     eq(events.createdBy, session.userId),

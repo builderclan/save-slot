@@ -31,6 +31,7 @@ export interface AuthUser {
   leadCommunities: Array<{ id: string; name: string; slug: string }>;
   ficCommunities?: Array<{ id: string; name: string; slug: string }>;
   hodDepartments?: Array<{ id: string; name: string; code: string; isActing: boolean }>;
+  teamDepartments?: Array<{ id: string; name: string; code: string; memberRole: string }>;
 }
 
 export interface AuthContextType {
