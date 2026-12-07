@@ -137,6 +137,16 @@ CREATE TABLE community_members (
     CONSTRAINT community_members_community_user_unique UNIQUE (community_id, user_id)
 );
 
+CREATE TABLE department_members (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role VARCHAR(50) NOT NULL DEFAULT 'coordinator' CHECK (role IN ('coordinator', 'staff')),
+    status VARCHAR(50) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMPTZ DEFAULT now(),
+    CONSTRAINT department_members_department_id_user_id_key UNIQUE (department_id, user_id)
+);
+
 CREATE TABLE auth_rate_limits (
     key VARCHAR(255) PRIMARY KEY, -- "ip:1.2.3.4" or "email:user@college.edu"
     failed_attempts INT NOT NULL DEFAULT 1,

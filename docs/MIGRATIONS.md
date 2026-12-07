@@ -131,6 +131,9 @@ The runner acquires a PostgreSQL advisory lock (`pg_advisory_lock(7429184712)`) 
 | `010_add_events_status_start_time_idx.sql` | Composite performance index for rapid date-window calendar queries |
 | `011_harden_rpc_and_community_members_rls.sql` | Enforces server-side `auth.uid()` in RPCs & revokes public execution |
 | `012_add_auth_rate_limits.sql` | Persistent table for atomic distributed auth rate limiting & lockouts |
+| `013_v1_college_system.sql` | Full v1.0.0 college governance schema (`college_settings`, `departments`, `event_stage2_approvals`, `event_approvals`, `event_mentors`, `event_reports`, `event_reference_counters`, `notifications`) |
+| `014_rename_tic_to_fic.sql` | Renames internal `tic` role/stage references to `fic` |
+| `015_add_department_members.sql` | Adds `department_members` table with RLS policies and active `staff` backfill for department event team permissions |
 
 ### Planned `v1.0.0` Schema Expansion (Clean Launch DB)
 

@@ -138,6 +138,7 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 
 - `GET / PATCH /api/admin/settings`: Update `college_settings` (college name, `short_code` prefix, letterhead subtitle, logo URL, academic year start month).
 - `GET / POST / PATCH / DELETE /api/admin/departments`: Manage departments (`CSE`, `ECE`, `EEE`, `AI`, `ME`, `CE`), assign `hod_user_id` & `acting_hod_user_id`, and emergency `is_acting_hod_active` toggle.
+- `GET / POST / DELETE /api/admin/departments/[id]/members`: List, add/reactivate (`coordinator` | `staff`), and remove `department_members` who are authorized to propose official events for that department (accessible to `admin`, `principal`, `vice_principal`, and the scoped `hod` / acting HOD).
 - `GET / POST / PATCH /api/admin/communities` & `POST / DELETE /api/admin/communities/[id]/members`: Manage Internal/External communities (`scope`, `code`) and link `lead` / `fic` users.
 - `GET / POST / PATCH /api/admin/venues`: Campus venue CRUD.
 - `GET / POST / PATCH / DELETE /api/admin/users`: Create and manage staff/lead/approver accounts (`role`, `department_id`, `designation`).
