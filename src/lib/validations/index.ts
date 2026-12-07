@@ -364,6 +364,11 @@ export const AssignCommunityMemberSchema = z.object({
   role: z.enum(["lead", "fic", "member"]),
 });
 
+export const AssignDepartmentMemberSchema = z.object({
+  userId: z.string().uuid("Invalid user ID"),
+  role: z.enum(["coordinator", "staff"]),
+});
+
 export const FundingSourceEnum = z.enum([
   "No Cost",
   "College Fund",
