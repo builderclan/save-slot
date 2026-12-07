@@ -159,6 +159,26 @@ export function StepSchedule({
                 </div>
               )}
 
+              {/* Advisory Scheduling Policy Flags (Sunday / After-Hours — non-blocking) */}
+              {conflictResult.policyWarnings && conflictResult.policyWarnings.length > 0 && (
+                <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs flex items-start gap-2.5 shadow-2xs">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <div className="space-y-1">
+                    <div className="font-semibold text-xs sm:text-sm">
+                      Campus Scheduling Policy Notice
+                    </div>
+                    <ul className="space-y-0.5 text-xs leading-relaxed opacity-90 list-disc pl-4">
+                      {conflictResult.policyWarnings.map((warning, i) => (
+                        <li key={i}>{warning}</li>
+                      ))}
+                    </ul>
+                    <div className="text-[11px] font-medium text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md inline-block">
+                      Advisory only — you may still proceed with this slot.
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Safe Slot Suggestions */}
               {conflictResult.safeSlots && conflictResult.safeSlots.length > 0 && (
                 <div className="pt-2">

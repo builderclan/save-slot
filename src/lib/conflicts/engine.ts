@@ -37,6 +37,116 @@ export {
   getPotentiallyOverlappingCohorts,
 };
 
+export interface SchedulingPolicy {
+  timezone?: string;
+  allowSundays?: boolean;
+  campusOpenTime?: string | null;
+  campusCloseTime?: string | null;
+}
+
+function getCampusDateParts(date: Date, timeZone: string) {
+  try {
+    const weekday = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "short",
+    }).format(date);
+    const dateKey = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(date);
+    const hhmm = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(date);
+    return {
+      isSunday: weekday === "Sun",
+      dateKey,
+      hhmm: hhmm === "24:00" ? "00:00" : hhmm,
+    };
+  } catch {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return {
+      isSunday: date.getDay() === 0,
+      dateKey: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+      hhmm: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+    };
+  }
+}
+
+function isSlotWithinCampusHours(
+  slotStart: Date,
+  slotEnd: Date,
+  campusOpenTime: string | null,
+  campusCloseTime: string | null,
+  timeZone: string,
+): boolean {
+  if (!campusOpenTime || !campusCloseTime) return true;
+  const s = getCampusDateParts(slotStart, timeZone);
+  const e = getCampusDateParts(slotEnd, timeZone);
+  return (
+    s.dateKey === e.dateKey &&
+    s.hhmm >= campusOpenTime &&
+    e.hhmm <= campusCloseTime
+  );
+}
+
+function skipSundayIfDisallowed(
+  date: Date,
+  allowSundays: boolean,
+  timeZone: string,
+): Date {
+  if (!allowSundays && getCampusDateParts(date, timeZone).isSunday) {
+    return addDays(date, 1);
+  }
+  return date;
+}
+
+function alignSlotToWorkingWindow(
+  candidateStart: Date,
+  durationMinutes: number,
+  allowSundays: boolean,
+  campusOpenTime: string | null,
+  campusCloseTime: string | null,
+  timeZone: string,
+): { start: Date; end: Date } {
+  let alignedStart = skipSundayIfDisallowed(candidateStart, allowSundays, timeZone);
+  let alignedEnd = addMinutes(alignedStart, durationMinutes);
+
+  if (
+    campusOpenTime &&
+    campusCloseTime &&
+    !isSlotWithinCampusHours(
+      alignedStart,
+      alignedEnd,
+      campusOpenTime,
+      campusCloseTime,
+      timeZone,
+    )
+  ) {
+    // Shift start to campus opening time in the campus timezone by adjusting by minute offset
+    const s = getCampusDateParts(alignedStart, timeZone);
+    const [openH, openM] = campusOpenTime.split(":").map(Number);
+    const [curH, curM] = s.hhmm.split(":").map(Number);
+    if (
+      Number.isFinite(openH) &&
+      Number.isFinite(openM) &&
+      Number.isFinite(curH) &&
+      Number.isFinite(curM)
+    ) {
+      const deltaMinutes = openH * 60 + openM - (curH * 60 + curM);
+      alignedStart = addMinutes(alignedStart, deltaMinutes);
+      alignedStart = skipSundayIfDisallowed(alignedStart, allowSundays, timeZone);
+      alignedEnd = addMinutes(alignedStart, durationMinutes);
+    }
+  }
+
+  return { start: alignedStart, end: alignedEnd };
+}
+
 export async function checkEventConflicts(params: {
   venueId: string;
   startTime: string; // ISO string
@@ -44,6 +154,7 @@ export async function checkEventConflicts(params: {
   excludeEventId?: string;
   category?: string;
   targetAudience?: string[];
+  schedulingPolicy?: SchedulingPolicy;
 }): Promise<ConflictCheckResult> {
   const { venueId, startTime, endTime, excludeEventId } = params;
   const targetAudience =
@@ -64,6 +175,37 @@ export async function checkEventConflicts(params: {
   const diffDays = differenceInCalendarDays(start, now);
   const minRequiredDays = 7;
   const hasLeadTimeViolation = diffDays < minRequiredDays;
+
+  // 1b. Advisory Scheduling Policy (Sundays & Campus Hours — applied when schedulingPolicy is provided)
+  const policyTz = params.schedulingPolicy?.timezone || "Asia/Kolkata";
+  const allowSundays = params.schedulingPolicy?.allowSundays ?? true;
+  const campusOpenTime = params.schedulingPolicy?.campusOpenTime ?? null;
+  const campusCloseTime = params.schedulingPolicy?.campusCloseTime ?? null;
+
+  const startParts = getCampusDateParts(start, policyTz);
+  const endParts = getCampusDateParts(end, policyTz);
+
+  const hasSundayViolation = !allowSundays && startParts.isSunday;
+  let hasAfterHoursViolation = false;
+  if (campusOpenTime && campusCloseTime) {
+    const crossesMidnight = endParts.dateKey !== startParts.dateKey;
+    hasAfterHoursViolation =
+      crossesMidnight ||
+      startParts.hhmm < campusOpenTime ||
+      endParts.hhmm > campusCloseTime;
+  }
+
+  const policyWarnings: string[] = [];
+  if (hasSundayViolation) {
+    policyWarnings.push(
+      "Scheduled on a Sunday — campus policy flags Sunday events for review.",
+    );
+  }
+  if (hasAfterHoursViolation && campusOpenTime && campusCloseTime) {
+    policyWarnings.push(
+      `Scheduled outside campus hours (${campusOpenTime}–${campusCloseTime}) — flagged for review.`,
+    );
+  }
 
   // 2. Query target venue info
   const targetVenueRows = await withDbRetry((client) =>
@@ -238,54 +380,71 @@ export async function checkEventConflicts(params: {
   // 5. Generate Safe Slot Suggestions if conflict, violation, or audience overlap exists
   const safeSlots: SafeSlotSuggestion[] = [];
 
-  if (hasConflict || hasLeadTimeViolation || hasAudienceConflict) {
+  if (
+    hasConflict ||
+    hasLeadTimeViolation ||
+    hasAudienceConflict ||
+    hasSundayViolation ||
+    hasAfterHoursViolation
+  ) {
     const durationMinutes = Math.max(
       30,
       Math.round((end.getTime() - start.getTime()) / 60000),
     );
+    const isSlotCompliant = (s: Date, e: Date) =>
+      (allowSundays || !getCampusDateParts(s, policyTz).isSunday) &&
+      isSlotWithinCampusHours(s, e, campusOpenTime, campusCloseTime, policyTz);
 
     if (hasLeadTimeViolation) {
       // SCENARIO A: Lead-time policy violation (< 7 days)
       // All suggested slots MUST comply with the 7-day rule (>= 8 days in advance)
       const baseSafeDay = addDays(now, 8);
+      baseSafeDay.setHours(start.getHours(), start.getMinutes(), 0, 0);
 
-      // Option 1: Earliest Safe Date in Target Venue (Same Desired Time Window)
-      const safeStart1 = new Date(baseSafeDay);
-      safeStart1.setHours(start.getHours(), start.getMinutes(), 0, 0);
-      const safeEnd1 = addMinutes(safeStart1, durationMinutes);
-
-      const slot1Conditions = [
-        eq(events.venueId, venueId),
-        inArray(events.status, ACTIVE_BOOKING_STATUSES),
-        lt(events.startTime, safeEnd1),
-        gt(events.endTime, safeStart1),
-      ];
-      if (excludeEventId) {
-        slot1Conditions.push(ne(events.id, excludeEventId));
-      }
-
-      const slot1Clash = await withDbRetry((client) =>
-        client
-          .select({ id: events.id })
-          .from(events)
-          .where(and(...slot1Conditions))
-          .limit(1),
+      // Option 1: Earliest Safe Working Date & Hours in Target Venue
+      const { start: safeStart1, end: safeEnd1 } = alignSlotToWorkingWindow(
+        baseSafeDay,
+        durationMinutes,
+        allowSundays,
+        campusOpenTime,
+        campusCloseTime,
+        policyTz,
       );
 
-      if (slot1Clash.length === 0) {
-        safeSlots.push({
-          type: "next_day",
-          label: `Earliest Safe Date (${format(safeStart1, "EEE, MMM d")})`,
-          venue_id: venueId,
-          venue_name: targetVenue ? targetVenue.name : "Target Venue",
-          start_time: safeStart1.toISOString(),
-          end_time: safeEnd1.toISOString(),
-          reason: `Complies with 7-day campus notice policy in ${targetVenue?.name || "your venue"}.`,
-        });
+      if (isSlotCompliant(safeStart1, safeEnd1)) {
+        const slot1Conditions = [
+          eq(events.venueId, venueId),
+          inArray(events.status, ACTIVE_BOOKING_STATUSES),
+          lt(events.startTime, safeEnd1),
+          gt(events.endTime, safeStart1),
+        ];
+        if (excludeEventId) {
+          slot1Conditions.push(ne(events.id, excludeEventId));
+        }
+
+        const slot1Clash = await withDbRetry((client) =>
+          client
+            .select({ id: events.id })
+            .from(events)
+            .where(and(...slot1Conditions))
+            .limit(1),
+        );
+
+        if (slot1Clash.length === 0) {
+          safeSlots.push({
+            type: "next_day",
+            label: `Earliest Safe Date (${format(safeStart1, "EEE, MMM d")})`,
+            venue_id: venueId,
+            venue_name: targetVenue ? targetVenue.name : "Target Venue",
+            start_time: safeStart1.toISOString(),
+            end_time: safeEnd1.toISOString(),
+            reason: `Complies with 7-day notice and working hours in ${targetVenue?.name || "your venue"}.`,
+          });
+        }
       }
 
       // Option 2: Alternative Active Venue on the Earliest Safe Date
-      if (targetVenue) {
+      if (targetVenue && isSlotCompliant(safeStart1, safeEnd1)) {
         const altEventConditions = [
           eq(events.venueId, venues.id),
           inArray(events.status, ACTIVE_BOOKING_STATUSES),
@@ -337,85 +496,93 @@ export async function checkEventConflicts(params: {
         }
       }
 
-      // Option 3: Following Safe Day in Target Venue (+9 days from now)
-      const safeStart3 = addDays(safeStart1, 1);
+      // Option 3: Following Safe Working Day in Target Venue
+      const safeStart3 = skipSundayIfDisallowed(
+        addDays(safeStart1, 1),
+        allowSundays,
+        policyTz,
+      );
       const safeEnd3 = addMinutes(safeStart3, durationMinutes);
 
-      const slot3Conditions = [
-        eq(events.venueId, venueId),
-        inArray(events.status, ACTIVE_BOOKING_STATUSES),
-        lt(events.startTime, safeEnd3),
-        gt(events.endTime, safeStart3),
-      ];
-      if (excludeEventId) {
-        slot3Conditions.push(ne(events.id, excludeEventId));
-      }
+      if (isSlotCompliant(safeStart3, safeEnd3)) {
+        const slot3Conditions = [
+          eq(events.venueId, venueId),
+          inArray(events.status, ACTIVE_BOOKING_STATUSES),
+          lt(events.startTime, safeEnd3),
+          gt(events.endTime, safeStart3),
+        ];
+        if (excludeEventId) {
+          slot3Conditions.push(ne(events.id, excludeEventId));
+        }
 
-      const slot3Clash = await withDbRetry((client) =>
-        client
-          .select({ id: events.id })
-          .from(events)
-          .where(and(...slot3Conditions))
-          .limit(1),
-      );
+        const slot3Clash = await withDbRetry((client) =>
+          client
+            .select({ id: events.id })
+            .from(events)
+            .where(and(...slot3Conditions))
+            .limit(1),
+        );
 
-      if (slot3Clash.length === 0) {
-        safeSlots.push({
-          type: "next_day",
-          label: `Following Day (${format(safeStart3, "EEE, MMM d")})`,
-          venue_id: venueId,
-          venue_name: targetVenue ? targetVenue.name : "Target Venue",
-          start_time: safeStart3.toISOString(),
-          end_time: safeEnd3.toISOString(),
-          reason: `Clash-free alternative date with full 7+ days campus notice.`,
-        });
+        if (slot3Clash.length === 0) {
+          safeSlots.push({
+            type: "next_day",
+            label: `Following Day (${format(safeStart3, "EEE, MMM d")})`,
+            venue_id: venueId,
+            venue_name: targetVenue ? targetVenue.name : "Target Venue",
+            start_time: safeStart3.toISOString(),
+            end_time: safeEnd3.toISOString(),
+            reason: `Clash-free working-day date with full 7+ days campus notice.`,
+          });
+        }
       }
     } else {
-      // SCENARIO B: No lead-time violation (>= 7 days), but venue collision exists
-      // Option 1: Same Venue Later in the Day (if conflicting event ends with turnaround buffer)
+      // SCENARIO B: No lead-time violation (>= 7 days)
+      // Option 1: Same Venue Later in the Day (within campus working hours & non-Sunday)
       const eventToClear = conflictingEvent || conflictingAudienceEvent;
       if (eventToClear) {
         const clashEnd = new Date(eventToClear.end_time);
         const slot1Start = addMinutes(clashEnd, 30); // 30-min buffer
         const slot1End = addMinutes(slot1Start, durationMinutes);
 
-        const slot1Conditions = [
-          eq(events.venueId, venueId),
-          inArray(events.status, ACTIVE_BOOKING_STATUSES),
-          lt(events.startTime, slot1End),
-          gt(events.endTime, slot1Start),
-        ];
-        if (excludeEventId) {
-          slot1Conditions.push(ne(events.id, excludeEventId));
-        }
+        if (isSlotCompliant(slot1Start, slot1End)) {
+          const slot1Conditions = [
+            eq(events.venueId, venueId),
+            inArray(events.status, ACTIVE_BOOKING_STATUSES),
+            lt(events.startTime, slot1End),
+            gt(events.endTime, slot1Start),
+          ];
+          if (excludeEventId) {
+            slot1Conditions.push(ne(events.id, excludeEventId));
+          }
 
-        const slot1Clash = await withDbRetry((client) =>
-          client
-            .select({ id: events.id })
-            .from(events)
-            .where(and(...slot1Conditions))
-            .limit(1),
-        );
+          const slot1Clash = await withDbRetry((client) =>
+            client
+              .select({ id: events.id })
+              .from(events)
+              .where(and(...slot1Conditions))
+              .limit(1),
+          );
 
-        if (slot1Clash.length === 0 && slot1Start.getHours() < 22) {
-          safeSlots.push({
-            type: "same_venue_later",
-            label: `Same Day Later (${format(slot1Start, "h:mm a")})`,
-            venue_id: venueId,
-            venue_name: targetVenue ? targetVenue.name : "Target Venue",
-            start_time: slot1Start.toISOString(),
-            end_time: slot1End.toISOString(),
-            reason: `30-minute buffer after ${
-              eventToClear.community?.name ||
-              eventToClear.department?.name ||
-              "prior event"
-            } concludes.`,
-          });
+          if (slot1Clash.length === 0) {
+            safeSlots.push({
+              type: "same_venue_later",
+              label: `Same Day Later (${format(slot1Start, "h:mm a")})`,
+              venue_id: venueId,
+              venue_name: targetVenue ? targetVenue.name : "Target Venue",
+              start_time: slot1Start.toISOString(),
+              end_time: slot1End.toISOString(),
+              reason: `30-minute buffer after ${
+                eventToClear.community?.name ||
+                eventToClear.department?.name ||
+                "prior event"
+              } concludes.`,
+            });
+          }
         }
       }
 
-      // Option 2: Alternative Active Venue at the Exact Same Time (only if free of audience conflict!)
-      if (targetVenue && !hasAudienceConflict) {
+      // Option 2: Alternative Active Venue at the Exact Same Time (only if free of audience & policy flags)
+      if (targetVenue && !hasAudienceConflict && isSlotCompliant(start, end)) {
         const altEventConditions = [
           eq(events.venueId, venues.id),
           inArray(events.status, ACTIVE_BOOKING_STATUSES),
@@ -467,38 +634,50 @@ export async function checkEventConflicts(params: {
         }
       }
 
-      // Option 3: Next Day Same Time in Target Venue
-      const slot3Start = addDays(start, 1);
-      const slot3End = addMinutes(slot3Start, durationMinutes);
-
-      const slot3Conditions = [
-        eq(events.venueId, venueId),
-        inArray(events.status, ACTIVE_BOOKING_STATUSES),
-        lt(events.startTime, slot3End),
-        gt(events.endTime, slot3Start),
-      ];
-      if (excludeEventId) {
-        slot3Conditions.push(ne(events.id, excludeEventId));
-      }
-
-      const slot3Clash = await withDbRetry((client) =>
-        client
-          .select({ id: events.id })
-          .from(events)
-          .where(and(...slot3Conditions))
-          .limit(1),
+      // Option 3: Next Working Day Within Campus Hours in Target Venue
+      const nextDayCandidate =
+        hasAfterHoursViolation && !hasSundayViolation && !hasConflict && !hasAudienceConflict
+          ? start
+          : addDays(start, 1);
+      const { start: slot3Start, end: slot3End } = alignSlotToWorkingWindow(
+        nextDayCandidate,
+        durationMinutes,
+        allowSundays,
+        campusOpenTime,
+        campusCloseTime,
+        policyTz,
       );
 
-      if (slot3Clash.length === 0) {
-        safeSlots.push({
-          type: "next_day",
-          label: `Next Day Same Time (${format(slot3Start, "EEE, MMM d")})`,
-          venue_id: venueId,
-          venue_name: targetVenue ? targetVenue.name : "Target Venue",
-          start_time: slot3Start.toISOString(),
-          end_time: slot3End.toISOString(),
-          reason: "Identical time slot free of collisions the following day.",
-        });
+      if (isSlotCompliant(slot3Start, slot3End)) {
+        const slot3Conditions = [
+          eq(events.venueId, venueId),
+          inArray(events.status, ACTIVE_BOOKING_STATUSES),
+          lt(events.startTime, slot3End),
+          gt(events.endTime, slot3Start),
+        ];
+        if (excludeEventId) {
+          slot3Conditions.push(ne(events.id, excludeEventId));
+        }
+
+        const slot3Clash = await withDbRetry((client) =>
+          client
+            .select({ id: events.id })
+            .from(events)
+            .where(and(...slot3Conditions))
+            .limit(1),
+        );
+
+        if (slot3Clash.length === 0) {
+          safeSlots.push({
+            type: "next_day",
+            label: `${format(slot3Start, "EEE, MMM d")} (${format(slot3Start, "h:mm a")})`,
+            venue_id: venueId,
+            venue_name: targetVenue ? targetVenue.name : "Target Venue",
+            start_time: slot3Start.toISOString(),
+            end_time: slot3End.toISOString(),
+            reason: "Clash-free working-day slot within campus operating hours.",
+          });
+        }
       }
     }
   }
@@ -553,6 +732,9 @@ export async function checkEventConflicts(params: {
     hasVenueConflict,
     hasAudienceConflict,
     hasLeadTimeViolation,
+    hasSundayViolation,
+    hasAfterHoursViolation,
+    policyWarnings,
     leadTimeDays: diffDays,
     conflictingEvent,
     conflictingAudienceEvent,

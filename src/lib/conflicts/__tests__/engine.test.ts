@@ -366,5 +366,87 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
       expect(result.conflictingAudienceEvent).toBeNull();
       expect(result.message).toContain("verified and completely clash-free");
     });
+
+    it("flags Sunday events without blocking when allowSundays is false", async () => {
+      // 2027-01-10 is a Sunday
+      const startTime = "2027-01-10T04:30:00.000Z"; // 10:00 IST
+      const endTime = "2027-01-10T06:30:00.000Z"; // 12:00 IST
+
+      queueQueryResults([mockVenue], [], []);
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: false,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(result.hasConflict).toBe(false);
+      expect(result.hasSundayViolation).toBe(true);
+      expect(result.hasAfterHoursViolation).toBe(false);
+      expect(result.policyWarnings?.some((w) => w.includes("Sunday"))).toBe(true);
+      // Suggested safe slot should skip Sunday and land on Monday (2027-01-11)
+      expect(result.safeSlots.length).toBeGreaterThan(0);
+      for (const slot of result.safeSlots) {
+        expect(new Date(slot.start_time).toISOString().startsWith("2027-01-11")).toBe(true);
+      }
+    });
+
+    it("does not flag Sunday events when allowSundays is true", async () => {
+      const startTime = "2027-01-10T04:30:00.000Z"; // 10:00 IST
+      const endTime = "2027-01-10T06:30:00.000Z"; // 12:00 IST
+
+      queueQueryResults([mockVenue], [], []);
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: true,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(result.hasConflict).toBe(false);
+      expect(result.hasSundayViolation).toBe(false);
+      expect(result.policyWarnings).toHaveLength(0);
+    });
+
+    it("flags after-hours and overnight events without blocking", async () => {
+      // 2027-01-11 is a Monday; 21:00 - 23:00 IST
+      const startTime = "2027-01-11T15:30:00.000Z"; // 21:00 IST
+      const endTime = "2027-01-11T17:30:00.000Z"; // 23:00 IST
+
+      queueQueryResults([mockVenue], [], []);
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: false,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(result.hasConflict).toBe(false);
+      expect(result.hasSundayViolation).toBe(false);
+      expect(result.hasAfterHoursViolation).toBe(true);
+      expect(result.policyWarnings?.some((w) => w.includes("08:00–18:00"))).toBe(true);
+      // Suggested safe slot should be clamped inside working hours (08:00-10:00 IST = 02:30-04:30 UTC)
+      expect(result.safeSlots.length).toBeGreaterThan(0);
+      expect(result.safeSlots[0].start_time).toBe("2027-01-11T02:30:00.000Z");
+      expect(result.safeSlots[0].end_time).toBe("2027-01-11T04:30:00.000Z");
+    });
   });
 });
