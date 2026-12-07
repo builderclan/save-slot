@@ -75,6 +75,8 @@ graph TD
 ```mermaid
 erDiagram
     DEPARTMENTS ||--o{ USERS : assigns
+    DEPARTMENTS ||--o{ DEPARTMENT_MEMBERS : includes
+    USERS ||--o{ DEPARTMENT_MEMBERS : joins
     DEPARTMENTS ||--o{ EVENTS : owns
     COMMUNITIES ||--o{ COMMUNITY_MEMBERS : includes
     USERS ||--o{ COMMUNITY_MEMBERS : joins
@@ -90,6 +92,7 @@ erDiagram
 
 - **`college_settings` *(replaces `campuses`)***: Because each college runs on its own independent host and dedicated database, `v1.0.0` drops `campuses` and all `campus_id` foreign keys in favor of a 1-row `college_settings` config table (`college_name`, `short_code` e.g. `AISAT`, `letterhead_subtitle`, `logo_url`, `academic_year_start_month = 7`, `timezone = 'Asia/Kolkata'`).
 - **`departments` *(new)***: Holds department `code` (`CSE`, `ECE`, `EEE`, `AI`, `ME`, `CE`), `hod_user_id`, `acting_hod_user_id`, `is_acting_hod_active`, and audit fields for who toggled Acting HOD mode.
+- **`department_members` *(added in 015)***: Explicit department event team table (`role: 'coordinator' | 'staff'`, `status: 'active' | 'inactive'`) controlling which users—besides the HOD and Principal/VP—can propose official Department events.
 - **`communities` *(updated)***: Adds `scope` (`'internal' | 'external'`) and short `code` (e.g., `GDG`, `IEEE`) for reference numbering.
 - **`community_members` *(updated)***: Supports `'lead' | 'fic' | 'member'`, allowing multiple FICs per community and multiple communities per FIC.
 - **`users` *(updated)***: Roles expanded to `'admin' | 'principal' | 'vice_principal' | 'hod' | 'fic' | 'staff' | 'lead'`, plus `department_id` and `designation`.

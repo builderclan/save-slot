@@ -81,7 +81,8 @@ export function useLeadWorkspace() {
       user.isHod ||
       user.isActingHod ||
       user.isPrincipal ||
-      user.isVicePrincipal),
+      user.isVicePrincipal ||
+      (user.teamDepartments?.length ?? 0) > 0),
   );
 
   const showNotice = useCallback(
@@ -252,8 +253,12 @@ export function useLeadWorkspace() {
   }, [user, selectedCommunityId]);
 
   const assignedDepartment = useMemo(() => {
-    if (!user?.departmentId) return null;
-    return departments.find((d) => d.id === user.departmentId) || null;
+    const deptId =
+      user?.teamDepartments?.[0]?.id ||
+      user?.hodDepartments?.[0]?.id ||
+      (user?.isStaff ? user?.departmentId : null);
+    if (!deptId) return null;
+    return departments.find((d) => d.id === deptId) || null;
   }, [user, departments]);
 
   const communityEvents = useMemo(() => {

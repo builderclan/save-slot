@@ -49,6 +49,7 @@ export interface ProposeEventModalProps {
   communityName?: string;
   departmentId?: string | null;
   departments?: Department[];
+  teamDepartments?: Array<{ id: string; name: string; code: string }>;
   communities?: Community[];
   leadCommunities?: Array<{ id: string; name: string; slug: string; code?: string; scope?: string }>;
   overdueCount?: number;

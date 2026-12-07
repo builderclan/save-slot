@@ -1,8 +1,10 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 import { EventDetailModal } from "@/features/events";
+import { DepartmentTeamModal } from "@/components/department-team-modal";
+import type { Department } from "@/types/database";
 import {
   AdminSidebar,
   AdminDepartmentsView,
@@ -24,6 +26,8 @@ import {
 } from "@/features/admin";
 
 function AdminConsoleContent() {
+  const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
+
   const {
     activeTab,
     handleTabChange,
@@ -154,6 +158,7 @@ function AdminConsoleContent() {
               departments={departments}
               onAddDepartmentClick={handleOpenCreateDepartment}
               onEditDepartmentClick={handleOpenEditDepartment}
+              onManageTeamClick={setTeamDepartment}
               onToggleActingHod={handleToggleActingHod}
               onDeleteDepartmentClick={requestDeleteDepartment}
               onRefresh={() => loadData(true)}
@@ -244,6 +249,13 @@ function AdminConsoleContent() {
         department={editingDepartment}
         users={eligibleUsers}
         isSubmitting={isSubmittingModal}
+      />
+
+      <DepartmentTeamModal
+        isOpen={Boolean(teamDepartment)}
+        onClose={() => setTeamDepartment(null)}
+        department={teamDepartment}
+        onTeamChanged={(msg) => setNotice({ message: msg, type: "success" })}
       />
 
       <AdminAddCommunityModal

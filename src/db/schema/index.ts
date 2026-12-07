@@ -1,5 +1,6 @@
 export * from "./college-settings";
 export * from "./departments";
+export * from "./department-members";
 export * from "./venues";
 export * from "./communities";
 export * from "./community-members";

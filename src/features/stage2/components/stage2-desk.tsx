@@ -24,6 +24,7 @@ import {
 import { useAuth } from "@/context/auth-context";
 import type { CampusEvent, Community, Department } from "@/types/database";
 import { CategoryBadge, EventDetailModal } from "@/features/events";
+import { DepartmentTeamModal } from "@/components/department-team-modal";
 import { stage2Api } from "../api";
 
 interface Stage2DeskProps {
@@ -50,6 +51,7 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
     });
   }, []);
   const [togglingDeptId, setTogglingDeptId] = useState<string | null>(null);
+  const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
   const [rejectingEvent, setRejectingEvent] = useState<CampusEvent | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
@@ -359,29 +361,40 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
                     </p>
                   </div>
 
-                  {isPrimaryHod && dept.acting_hod_user_id ? (
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      disabled={togglingDeptId === dept.id}
-                      onClick={() => handleToggleActingHod(dept)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
-                        dept.is_acting_hod_active
-                          ? "bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100"
-                          : "bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100"
-                      }`}
+                      onClick={() => setTeamDepartment(dept)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
-                      {togglingDeptId === dept.id
-                        ? "Updating..."
-                        : dept.is_acting_hod_active
-                        ? "Resume Primary HOD"
-                        : "Enable Leave Cover"}
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Manage Team</span>
                     </button>
-                  ) : dept.is_acting_hod_active ? (
-                    <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold inline-flex items-center gap-1 self-start">
-                      <ShieldAlert className="w-3.5 h-3.5" />
-                      Acting Cover Active
-                    </span>
-                  ) : null}
+
+                    {isPrimaryHod && dept.acting_hod_user_id ? (
+                      <button
+                        type="button"
+                        disabled={togglingDeptId === dept.id}
+                        onClick={() => handleToggleActingHod(dept)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                          dept.is_acting_hod_active
+                            ? "bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100"
+                            : "bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100"
+                        }`}
+                      >
+                        {togglingDeptId === dept.id
+                          ? "Updating..."
+                          : dept.is_acting_hod_active
+                          ? "Resume Primary HOD"
+                          : "Enable Leave Cover"}
+                      </button>
+                    ) : dept.is_acting_hod_active ? (
+                      <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold inline-flex items-center gap-1 self-start">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        Acting Cover Active
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               );
             })}
@@ -768,6 +781,14 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
             </div>
           </form>
         </div>
+      )}
+      {scope === "hod" && (
+        <DepartmentTeamModal
+          isOpen={Boolean(teamDepartment)}
+          onClose={() => setTeamDepartment(null)}
+          department={teamDepartment}
+          onTeamChanged={(msg) => showNotice(msg)}
+        />
       )}
     </div>
   );
