@@ -668,15 +668,39 @@ export async function checkEventConflicts(params: {
         );
 
         if (slot3Clash.length === 0) {
-          safeSlots.push({
-            type: "next_day",
-            label: `${format(slot3Start, "EEE, MMM d")} (${format(slot3Start, "h:mm a")})`,
-            venue_id: venueId,
-            venue_name: targetVenue ? targetVenue.name : "Target Venue",
-            start_time: slot3Start.toISOString(),
-            end_time: slot3End.toISOString(),
-            reason: "Clash-free working-day slot within campus operating hours.",
-          });
+          const slot3AudienceConditions = [
+            inArray(events.status, ACTIVE_BOOKING_STATUSES),
+            lt(events.startTime, slot3End),
+            gt(events.endTime, slot3Start),
+            arrayOverlaps(events.targetAudience, potentiallyOverlappingCohorts),
+          ];
+          if (excludeEventId) {
+            slot3AudienceConditions.push(ne(events.id, excludeEventId));
+          }
+
+          const slot3AudienceRows = await withDbRetry((client) =>
+            client
+              .select({ targetAudience: events.targetAudience })
+              .from(events)
+              .where(and(...slot3AudienceConditions))
+              .limit(5),
+          );
+
+          const hasSlot3AudienceClash = slot3AudienceRows.some((row) =>
+            doAudiencesOverlap(targetAudience, row.targetAudience ?? ["All Students"]),
+          );
+
+          if (!hasSlot3AudienceClash) {
+            safeSlots.push({
+              type: "next_day",
+              label: `${format(slot3Start, "EEE, MMM d")} (${format(slot3Start, "h:mm a")})`,
+              venue_id: venueId,
+              venue_name: targetVenue ? targetVenue.name : "Target Venue",
+              start_time: slot3Start.toISOString(),
+              end_time: slot3End.toISOString(),
+              reason: "Clash-free working-day slot within campus operating hours.",
+            });
+          }
         }
       }
     }

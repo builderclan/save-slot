@@ -448,5 +448,35 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
       expect(result.safeSlots[0].start_time).toBe("2027-01-11T02:30:00.000Z");
       expect(result.safeSlots[0].end_time).toBe("2027-01-11T04:30:00.000Z");
     });
+
+    it("omits aligned slot3 safe slot when target audience overlaps at the aligned time", async () => {
+      // 2027-01-11 is a Monday; 21:00 - 23:00 IST -> aligned to 08:00 - 10:00 IST
+      const startTime = "2027-01-11T15:30:00.000Z";
+      const endTime = "2027-01-11T17:30:00.000Z";
+
+      queueQueryResults(
+        [mockVenue], // 1. target venue lookup
+        [],          // 2. target venue clash
+        [],          // 3. initial audience overlap
+        [],          // 4. slot3 venue clash (free)
+        [{ targetAudience: ["All Students"] }] // 5. slot3 audience clash
+      );
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        targetAudience: ["1st Year"],
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: false,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(result.hasAfterHoursViolation).toBe(true);
+      expect(result.safeSlots).toHaveLength(0);
+    });
   });
 });
