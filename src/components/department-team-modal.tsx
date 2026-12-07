@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Plus, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -51,25 +51,31 @@ export function DepartmentTeamModal({
   const [selectedRole, setSelectedRole] = useState<"coordinator" | "staff">(
     "coordinator",
   );
+  const loadSeqRef = useRef(0);
 
   const loadTeam = useCallback(async () => {
     if (!department) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/admin/departments/${department.id}/members`);
       const data = await res.json().catch(() => ({}));
+      if (seq !== loadSeqRef.current) return;
       if (!res.ok) {
         throw new Error(data.error || "Failed to load department team");
       }
       setMembers(data.members || []);
       setEligibleUsers(data.eligibleUsers || []);
     } catch (err: unknown) {
+      if (seq !== loadSeqRef.current) return;
       setError(
         err instanceof Error ? err.message : "Failed to load department team",
       );
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [department]);
 

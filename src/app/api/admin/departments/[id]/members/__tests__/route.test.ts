@@ -45,6 +45,15 @@ describe("Department Members API (/api/admin/departments/[id]/members)", () => {
     vi.clearAllMocks();
   });
 
+  it("returns 401 when unauthenticated", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
+
+    const res = await GET(new Request("http://localhost/api/admin/departments/" + DEPT_ID + "/members"), {
+      params: Promise.resolve({ id: DEPT_ID }),
+    });
+    expect(res.status).toBe(401);
+  });
+
   it("rejects unauthorized users (e.g. club lead or HOD of another department)", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue({
       ...baseSession,

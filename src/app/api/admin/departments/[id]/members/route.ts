@@ -9,14 +9,56 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function canManageDepartmentTeam(
-  session: AuthSession | null,
+  session: AuthSession,
   departmentId: string,
 ): boolean {
-  if (!session) return false;
   if (session.isAdmin || session.isPrincipal || session.isVicePrincipal) {
     return true;
   }
-  return session.hodDepartments.some((d) => d.id === departmentId);
+  const normalizedId = departmentId.toLowerCase();
+  return session.hodDepartments.some(
+    (d) => d.id.toLowerCase() === normalizedId,
+  );
+}
+
+async function authorizeDepartmentTeamRequest(
+  departmentId: string,
+): Promise<
+  | { ok: true; departmentId: string }
+  | { ok: false; response: NextResponse }
+> {
+  if (!UUID_REGEX.test(departmentId)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Invalid department ID" },
+        { status: 400 },
+      ),
+    };
+  }
+
+  const session = await getCurrentUser();
+  if (!session) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Authentication required" },
+        { status: 401 },
+      ),
+    };
+  }
+
+  if (!canManageDepartmentTeam(session, departmentId)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Unauthorized access" },
+        { status: 403 },
+      ),
+    };
+  }
+
+  return { ok: true, departmentId: departmentId.toLowerCase() };
 }
 
 export async function GET(
@@ -24,21 +66,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { id: departmentId } = await params;
-    if (!UUID_REGEX.test(departmentId)) {
-      return NextResponse.json(
-        { error: "Invalid department ID" },
-        { status: 400 },
-      );
-    }
-
-    const session = await getCurrentUser();
-    if (!canManageDepartmentTeam(session, departmentId)) {
-      return NextResponse.json(
-        { error: "Unauthorized access" },
-        { status: 403 },
-      );
-    }
+    const { id: rawDepartmentId } = await params;
+    const auth = await authorizeDepartmentTeamRequest(rawDepartmentId);
+    if (!auth.ok) return auth.response;
+    const { departmentId } = auth;
 
     const result = await withDbRetry(async (client) => {
       const [deptRows, memberRows, eligibleRows] = await Promise.all([
@@ -120,21 +151,10 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { id: departmentId } = await params;
-    if (!UUID_REGEX.test(departmentId)) {
-      return NextResponse.json(
-        { error: "Invalid department ID" },
-        { status: 400 },
-      );
-    }
-
-    const session = await getCurrentUser();
-    if (!canManageDepartmentTeam(session, departmentId)) {
-      return NextResponse.json(
-        { error: "Unauthorized access" },
-        { status: 403 },
-      );
-    }
+    const { id: rawDepartmentId } = await params;
+    const auth = await authorizeDepartmentTeamRequest(rawDepartmentId);
+    if (!auth.ok) return auth.response;
+    const { departmentId } = auth;
 
     const body = await request.json().catch(() => null);
     const parsed = AssignDepartmentMemberSchema.safeParse(body);
@@ -210,21 +230,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { id: departmentId } = await params;
-    if (!UUID_REGEX.test(departmentId)) {
-      return NextResponse.json(
-        { error: "Invalid department ID" },
-        { status: 400 },
-      );
-    }
-
-    const session = await getCurrentUser();
-    if (!canManageDepartmentTeam(session, departmentId)) {
-      return NextResponse.json(
-        { error: "Unauthorized access" },
-        { status: 403 },
-      );
-    }
+    const { id: rawDepartmentId } = await params;
+    const auth = await authorizeDepartmentTeamRequest(rawDepartmentId);
+    if (!auth.ok) return auth.response;
+    const { departmentId } = auth;
 
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
