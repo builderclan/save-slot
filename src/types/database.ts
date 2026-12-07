@@ -38,6 +38,9 @@ export interface CollegeSettings {
   logo_url?: string | null;
   academic_year_start_month: number;
   timezone: string;
+  allow_sundays?: boolean;
+  campus_open_time?: string | null;
+  campus_close_time?: string | null;
   updated_at?: string;
 }
 
@@ -278,6 +281,9 @@ export interface ConflictCheckResult {
   hasVenueConflict?: boolean;
   hasAudienceConflict?: boolean;
   hasLeadTimeViolation: boolean;
+  hasSundayViolation?: boolean;
+  hasAfterHoursViolation?: boolean;
+  policyWarnings?: string[];
   leadTimeDays: number;
   conflictingEvent?: CampusEvent | null;
   conflictingAudienceEvent?: CampusEvent | null;

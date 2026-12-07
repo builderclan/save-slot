@@ -405,6 +405,43 @@ describe("Zod Validation Schemas", () => {
         expect(result.data.shortCode).toBe("AISAT");
       }
     });
+
+    it("rejects college settings when campusOpenTime >= campusCloseTime or unpaired", () => {
+      const reversed = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "18:00",
+        campusCloseTime: "08:00",
+      });
+      expect(reversed.success).toBe(false);
+
+      const equal = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "09:00",
+        campusCloseTime: "09:00",
+      });
+      expect(equal.success).toBe(false);
+
+      const unpaired = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "08:00",
+        campusCloseTime: null,
+      });
+      expect(unpaired.success).toBe(false);
+
+      const omittedClose = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: null,
+      });
+      expect(omittedClose.success).toBe(false);
+
+      const validRange = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "08:00",
+        campusCloseTime: "18:00",
+      });
+      expect(validRange.success).toBe(true);
+
+      const bothCleared = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: null,
+        campusCloseTime: null,
+      });
+      expect(bothCleared.success).toBe(true);
+    });
   });
 });
 

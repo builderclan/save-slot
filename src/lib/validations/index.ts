@@ -68,6 +68,54 @@ export const UpdateCollegeSettingsSchema = z.object({
   logoUrl: SafeUrlSchema.optional().nullable().or(z.literal("")),
   academicYearStartMonth: z.coerce.number().int().min(1).max(12).optional(),
   timezone: z.string().trim().min(2).max(50).optional(),
+  allowSundays: z.boolean().optional(),
+  campusOpenTime: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm 24-hour format (e.g. 08:00)")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  campusCloseTime: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm 24-hour format (e.g. 18:00)")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+}).superRefine((data, ctx) => {
+  const hasOpenProp = data.campusOpenTime !== undefined;
+  const hasCloseProp = data.campusCloseTime !== undefined;
+  if (!hasOpenProp && !hasCloseProp) return;
+
+  if (hasOpenProp !== hasCloseProp) {
+    ctx.addIssue({
+      code: "custom",
+      path: [hasOpenProp ? "campusCloseTime" : "campusOpenTime"],
+      message: "Both campus open and close times must be provided together",
+    });
+    return;
+  }
+
+  const open = data.campusOpenTime?.trim() || null;
+  const close = data.campusCloseTime?.trim() || null;
+
+  if ((open && !close) || (!open && close)) {
+    ctx.addIssue({
+      code: "custom",
+      path: [open ? "campusCloseTime" : "campusOpenTime"],
+      message: "Both campus open and close times are required when setting operating hours",
+    });
+    return;
+  }
+
+  if (open && close && open >= close) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["campusCloseTime"],
+      message: "Campus close time must be later than campus open time",
+    });
+  }
 });
 
 export const CreateDepartmentSchema = z.object({

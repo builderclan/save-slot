@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Configurable Scheduling Policy**: Admins can now set campus open/close hours and toggle Sunday scheduling warnings under College Settings. Events proposed on Sundays or outside campus hours display an advisory notice in the schedule step without blocking submission.
 - **Department Event Teams**: Admins, Principals, and HODs can now manage an explicit event team for each department—adding faculty or student coordinators and removing members—from both the Admin Console and the HOD Approval Desk.
 
 ### Fixed

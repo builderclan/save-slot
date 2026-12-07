@@ -305,6 +305,9 @@ export function useAdminDashboard() {
       logoUrl: string;
       academicYearStartMonth: number;
       timezone: string;
+      allowSundays: boolean;
+      campusOpenTime: string | null;
+      campusCloseTime: string | null;
     }) => {
       setIsSavingSettings(true);
       try {
@@ -315,6 +318,9 @@ export function useAdminDashboard() {
           logoUrl: data.logoUrl || "",
           academicYearStartMonth: data.academicYearStartMonth,
           timezone: data.timezone,
+          allowSundays: data.allowSundays,
+          campusOpenTime: data.campusOpenTime || null,
+          campusCloseTime: data.campusCloseTime || null,
         });
         sectionEpochsRef.current.settings += 1;
         setSettings(res.settings);

@@ -77,6 +77,15 @@ export async function PATCH(request: Request) {
     if (parsed.data.timezone !== undefined) {
       updateData.timezone = parsed.data.timezone.trim();
     }
+    if (parsed.data.allowSundays !== undefined) {
+      updateData.allowSundays = parsed.data.allowSundays;
+    }
+    if (parsed.data.campusOpenTime !== undefined) {
+      updateData.campusOpenTime = parsed.data.campusOpenTime?.trim() || null;
+    }
+    if (parsed.data.campusCloseTime !== undefined) {
+      updateData.campusCloseTime = parsed.data.campusCloseTime?.trim() || null;
+    }
 
     const [updated] = await withDbRetry((client) =>
       client
