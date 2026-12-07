@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 import { departments } from "./departments";
+import { departmentMembers } from "./department-members";
 import { venues } from "./venues";
 import { communities } from "./communities";
 import { communityMembers } from "./community-members";
@@ -28,6 +29,7 @@ export const departmentsRelations = relations(departments, ({ one, many }) => ({
     relationName: "departmentActingHodToggler",
   }),
   members: many(users, { relationName: "userDepartment" }),
+  teamMembers: many(departmentMembers),
   events: many(events),
   stage2Approvals: many(eventStage2Approvals),
 }));
@@ -52,6 +54,20 @@ export const communitiesRelations = relations(communities, ({ one, many }) => ({
   stage2Approvals: many(eventStage2Approvals),
 }));
 
+export const departmentMembersRelations = relations(
+  departmentMembers,
+  ({ one }) => ({
+    department: one(departments, {
+      fields: [departmentMembers.departmentId],
+      references: [departments.id],
+    }),
+    user: one(users, {
+      fields: [departmentMembers.userId],
+      references: [users.id],
+    }),
+  }),
+);
+
 export const communityMembersRelations = relations(
   communityMembers,
   ({ one }) => ({
@@ -73,6 +89,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
     relationName: "userDepartment",
   }),
   memberships: many(communityMembers),
+  departmentMemberships: many(departmentMembers),
   createdCommunities: many(communities, { relationName: "communityCreator" }),
   reviewedCommunities: many(communities, { relationName: "communityReviewer" }),
   createdEvents: many(events, { relationName: "eventCreator" }),
