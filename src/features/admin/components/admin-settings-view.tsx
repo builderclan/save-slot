@@ -44,6 +44,7 @@ export function AdminSettingsView({
   const [allowSundays, setAllowSundays] = useState(false);
   const [campusOpenTime, setCampusOpenTime] = useState("08:00");
   const [campusCloseTime, setCampusCloseTime] = useState("18:00");
+  const [hoursError, setHoursError] = useState<string | null>(null);
 
   useEffect(() => {
     if (settings) {
@@ -54,13 +55,34 @@ export function AdminSettingsView({
       setAcademicYearStartMonth(String(settings.academic_year_start_month || 7));
       setTimezone(settings.timezone || "Asia/Kolkata");
       setAllowSundays(settings.allow_sundays ?? false);
-      setCampusOpenTime(settings.campus_open_time ?? "08:00");
-      setCampusCloseTime(settings.campus_close_time ?? "18:00");
+      setCampusOpenTime(
+        settings.campus_open_time === undefined
+          ? "08:00"
+          : settings.campus_open_time ?? ""
+      );
+      setCampusCloseTime(
+        settings.campus_close_time === undefined
+          ? "18:00"
+          : settings.campus_close_time ?? ""
+      );
+      setHoursError(null);
     }
   }, [settings]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const open = campusOpenTime.trim() || null;
+    const close = campusCloseTime.trim() || null;
+    if ((open && !close) || (!open && close)) {
+      setHoursError("Provide both campus open and close times, or clear both to disable.");
+      return;
+    }
+    if (open && close && open >= close) {
+      setHoursError("Campus close time must be later than campus open time.");
+      return;
+    }
+    setHoursError(null);
+
     await onSaveSettings({
       collegeName: collegeName.trim(),
       shortCode: shortCode.trim().toUpperCase(),
@@ -69,8 +91,8 @@ export function AdminSettingsView({
       academicYearStartMonth: parseInt(academicYearStartMonth, 10) || 7,
       timezone: timezone.trim(),
       allowSundays,
-      campusOpenTime: campusOpenTime.trim() || null,
-      campusCloseTime: campusCloseTime.trim() || null,
+      campusOpenTime: open,
+      campusCloseTime: close,
     });
   };
 
@@ -252,22 +274,49 @@ export function AdminSettingsView({
                 </div>
               </label>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <TimePicker
                   label="Campus Open Time"
                   value={campusOpenTime}
-                  onChange={setCampusOpenTime}
+                  onChange={(val) => {
+                    setCampusOpenTime(val);
+                    setHoursError(null);
+                  }}
                 />
                 <TimePicker
                   label="Campus Close Time"
                   value={campusCloseTime}
-                  onChange={setCampusCloseTime}
+                  onChange={(val) => {
+                    setCampusCloseTime(val);
+                    setHoursError(null);
+                  }}
                 />
               </div>
-              <p className="text-[11px] text-zinc-500">
-                Events starting before {campusOpenTime || "08:00"}, ending after{" "}
-                {campusCloseTime || "18:00"}, or running overnight are flagged as after-hours.
-              </p>
+              {hoursError && (
+                <p role="alert" className="text-xs font-medium text-rose-600">
+                  {hoursError}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-zinc-500">
+                  {campusOpenTime && campusCloseTime
+                    ? `Events starting before ${campusOpenTime}, ending after ${campusCloseTime}, or running overnight are flagged as after-hours.`
+                    : "Campus operating hours check is disabled when open/close times are cleared."}
+                </p>
+                {(campusOpenTime || campusCloseTime) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCampusOpenTime("");
+                      setCampusCloseTime("");
+                      setHoursError(null);
+                    }}
+                    className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 underline shrink-0 cursor-pointer"
+                  >
+                    Clear hours
+                  </button>
+                )}
+              </div>
             </div>
           </section>
         </div>

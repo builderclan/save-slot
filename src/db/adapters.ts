@@ -68,8 +68,10 @@ export function formatCollegeSettings(row: DrizzleCollegeSettingsRow): CollegeSe
     academic_year_start_month: row.academicYearStartMonth,
     timezone: row.timezone,
     allow_sundays: row.allowSundays ?? false,
-    campus_open_time: row.campusOpenTime ?? "08:00",
-    campus_close_time: row.campusCloseTime ?? "18:00",
+    campus_open_time:
+      row.campusOpenTime === undefined ? "08:00" : row.campusOpenTime,
+    campus_close_time:
+      row.campusCloseTime === undefined ? "18:00" : row.campusCloseTime,
     updated_at: toIsoString(row.updatedAt),
   };
 }

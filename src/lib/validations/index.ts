@@ -83,6 +83,39 @@ export const UpdateCollegeSettingsSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal("")),
+}).superRefine((data, ctx) => {
+  const hasOpenProp = data.campusOpenTime !== undefined;
+  const hasCloseProp = data.campusCloseTime !== undefined;
+  if (!hasOpenProp && !hasCloseProp) return;
+
+  if (hasOpenProp !== hasCloseProp) {
+    ctx.addIssue({
+      code: "custom",
+      path: [hasOpenProp ? "campusCloseTime" : "campusOpenTime"],
+      message: "Both campus open and close times must be provided together",
+    });
+    return;
+  }
+
+  const open = data.campusOpenTime?.trim() || null;
+  const close = data.campusCloseTime?.trim() || null;
+
+  if ((open && !close) || (!open && close)) {
+    ctx.addIssue({
+      code: "custom",
+      path: [open ? "campusCloseTime" : "campusOpenTime"],
+      message: "Both campus open and close times are required when setting operating hours",
+    });
+    return;
+  }
+
+  if (open && close && open >= close) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["campusCloseTime"],
+      message: "Campus close time must be later than campus open time",
+    });
+  }
 });
 
 export const CreateDepartmentSchema = z.object({
