@@ -23,7 +23,6 @@ import {
   addDays,
   addMinutes,
   differenceInCalendarDays,
-  format,
 } from "date-fns";
 import {
   doAudiencesOverlap,
@@ -36,6 +35,14 @@ export {
   getOverlappingAudience,
   getPotentiallyOverlappingCohorts,
 };
+
+const ACTIVE_BOOKING_STATUSES = [
+  "pending_stage2",
+  "pending_executive",
+  "published",
+  "pending_report_verification",
+  "completed",
+];
 
 export interface SchedulingPolicy {
   timezone?: string;
@@ -65,7 +72,7 @@ function getCampusDateParts(date: Date, timeZone: string) {
     return {
       isSunday: weekday === "Sun",
       dateKey,
-      hhmm: hhmm === "24:00" ? "00:00" : hhmm,
+      hhmm: hhmm.startsWith("24:") ? `00:${hhmm.slice(3)}` : hhmm,
     };
   } catch {
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -145,6 +152,59 @@ function alignSlotToWorkingWindow(
   }
 
   return { start: alignedStart, end: alignedEnd };
+}
+
+function formatInCampusTz(
+  date: Date,
+  timeZone: string,
+  style: "weekday_month_day" | "month_day" | "time",
+): string {
+  const options: Intl.DateTimeFormatOptions =
+    style === "weekday_month_day"
+      ? { timeZone, weekday: "short", month: "short", day: "numeric" }
+      : style === "month_day"
+      ? { timeZone, month: "short", day: "numeric" }
+      : { timeZone, hour: "numeric", minute: "2-digit", hour12: true };
+
+  try {
+    return new Intl.DateTimeFormat("en-US", options).format(date);
+  } catch {
+    const fallbackOptions = { ...options, timeZone: "UTC" };
+    return new Intl.DateTimeFormat("en-US", fallbackOptions).format(date);
+  }
+}
+
+async function hasAudienceClashAtSlot(params: {
+  slotStart: Date;
+  slotEnd: Date;
+  targetAudience: string[];
+  potentiallyOverlappingCohorts: string[];
+  excludeEventId?: string;
+}): Promise<boolean> {
+  const conditions = [
+    inArray(events.status, ACTIVE_BOOKING_STATUSES),
+    lt(events.startTime, params.slotEnd),
+    gt(events.endTime, params.slotStart),
+    arrayOverlaps(events.targetAudience, params.potentiallyOverlappingCohorts),
+  ];
+  if (params.excludeEventId) {
+    conditions.push(ne(events.id, params.excludeEventId));
+  }
+
+  const rows = await withDbRetry((client) =>
+    client
+      .select({ targetAudience: events.targetAudience })
+      .from(events)
+      .where(and(...conditions))
+      .limit(5),
+  );
+
+  return rows.some((row) =>
+    doAudiencesOverlap(
+      params.targetAudience,
+      row.targetAudience ?? ["All Students"],
+    ),
+  );
 }
 
 export async function checkEventConflicts(params: {
@@ -227,14 +287,6 @@ export async function checkEventConflicts(params: {
   const targetVenue: Venue | null = targetVenueRows[0]
     ? formatVenue(targetVenueRows[0])
     : null;
-
-  const ACTIVE_BOOKING_STATUSES = [
-    "pending_stage2",
-    "pending_executive",
-    "published",
-    "pending_report_verification",
-    "completed",
-  ];
 
   // 3. Query Colliding Events in the Same Venue (Soft + Hard Reservations)
   const clashConditions = [
@@ -398,8 +450,15 @@ export async function checkEventConflicts(params: {
     if (hasLeadTimeViolation) {
       // SCENARIO A: Lead-time policy violation (< 7 days)
       // All suggested slots MUST comply with the 7-day rule (>= 8 days in advance)
-      const baseSafeDay = addDays(now, 8);
-      baseSafeDay.setHours(start.getHours(), start.getMinutes(), 0, 0);
+      const baseSafeRaw = addDays(now, 8);
+      const baseParts = getCampusDateParts(baseSafeRaw, policyTz);
+      const [startH, startM] = startParts.hhmm.split(":").map(Number);
+      const [baseH, baseM] = baseParts.hhmm.split(":").map(Number);
+      const baseSafeDay = addMinutes(
+        baseSafeRaw,
+        startH * 60 + startM - (baseH * 60 + baseM),
+      );
+      baseSafeDay.setUTCSeconds(0, 0);
 
       // Option 1: Earliest Safe Working Date & Hours in Target Venue
       const { start: safeStart1, end: safeEnd1 } = alignSlotToWorkingWindow(
@@ -411,7 +470,18 @@ export async function checkEventConflicts(params: {
         policyTz,
       );
 
-      if (isSlotCompliant(safeStart1, safeEnd1)) {
+      const safe1Compliant = isSlotCompliant(safeStart1, safeEnd1);
+      const safe1HasAudienceClash = safe1Compliant
+        ? await hasAudienceClashAtSlot({
+            slotStart: safeStart1,
+            slotEnd: safeEnd1,
+            targetAudience,
+            potentiallyOverlappingCohorts,
+            excludeEventId,
+          })
+        : false;
+
+      if (safe1Compliant && !safe1HasAudienceClash) {
         const slot1Conditions = [
           eq(events.venueId, venueId),
           inArray(events.status, ACTIVE_BOOKING_STATUSES),
@@ -433,7 +503,7 @@ export async function checkEventConflicts(params: {
         if (slot1Clash.length === 0) {
           safeSlots.push({
             type: "next_day",
-            label: `Earliest Safe Date (${format(safeStart1, "EEE, MMM d")})`,
+            label: `Earliest Safe Date (${formatInCampusTz(safeStart1, policyTz, "weekday_month_day")})`,
             venue_id: venueId,
             venue_name: targetVenue ? targetVenue.name : "Target Venue",
             start_time: safeStart1.toISOString(),
@@ -444,7 +514,7 @@ export async function checkEventConflicts(params: {
       }
 
       // Option 2: Alternative Active Venue on the Earliest Safe Date
-      if (targetVenue && isSlotCompliant(safeStart1, safeEnd1)) {
+      if (targetVenue && safe1Compliant && !safe1HasAudienceClash) {
         const altEventConditions = [
           eq(events.venueId, venues.id),
           inArray(events.status, ACTIVE_BOOKING_STATUSES),
@@ -486,7 +556,7 @@ export async function checkEventConflicts(params: {
         for (const altV of altVenuesRes) {
           safeSlots.push({
             type: "alternative_venue",
-            label: `${altV.name} (${format(safeStart1, "MMM d")})`,
+            label: `${altV.name} (${formatInCampusTz(safeStart1, policyTz, "month_day")})`,
             venue_id: altV.id,
             venue_name: altV.name,
             start_time: safeStart1.toISOString(),
@@ -523,10 +593,21 @@ export async function checkEventConflicts(params: {
             .limit(1),
         );
 
-        if (slot3Clash.length === 0) {
+        const safe3HasAudienceClash =
+          slot3Clash.length === 0
+            ? await hasAudienceClashAtSlot({
+                slotStart: safeStart3,
+                slotEnd: safeEnd3,
+                targetAudience,
+                potentiallyOverlappingCohorts,
+                excludeEventId,
+              })
+            : false;
+
+        if (slot3Clash.length === 0 && !safe3HasAudienceClash) {
           safeSlots.push({
             type: "next_day",
-            label: `Following Day (${format(safeStart3, "EEE, MMM d")})`,
+            label: `Following Day (${formatInCampusTz(safeStart3, policyTz, "weekday_month_day")})`,
             venue_id: venueId,
             venue_name: targetVenue ? targetVenue.name : "Target Venue",
             start_time: safeStart3.toISOString(),
@@ -563,10 +644,21 @@ export async function checkEventConflicts(params: {
               .limit(1),
           );
 
-          if (slot1Clash.length === 0) {
+          const slot1HasAudienceClash =
+            slot1Clash.length === 0
+              ? await hasAudienceClashAtSlot({
+                  slotStart: slot1Start,
+                  slotEnd: slot1End,
+                  targetAudience,
+                  potentiallyOverlappingCohorts,
+                  excludeEventId,
+                })
+              : false;
+
+          if (slot1Clash.length === 0 && !slot1HasAudienceClash) {
             safeSlots.push({
               type: "same_venue_later",
-              label: `Same Day Later (${format(slot1Start, "h:mm a")})`,
+              label: `Same Day Later (${formatInCampusTz(slot1Start, policyTz, "time")})`,
               venue_id: venueId,
               venue_name: targetVenue ? targetVenue.name : "Target Venue",
               start_time: slot1Start.toISOString(),
@@ -668,32 +760,18 @@ export async function checkEventConflicts(params: {
         );
 
         if (slot3Clash.length === 0) {
-          const slot3AudienceConditions = [
-            inArray(events.status, ACTIVE_BOOKING_STATUSES),
-            lt(events.startTime, slot3End),
-            gt(events.endTime, slot3Start),
-            arrayOverlaps(events.targetAudience, potentiallyOverlappingCohorts),
-          ];
-          if (excludeEventId) {
-            slot3AudienceConditions.push(ne(events.id, excludeEventId));
-          }
-
-          const slot3AudienceRows = await withDbRetry((client) =>
-            client
-              .select({ targetAudience: events.targetAudience })
-              .from(events)
-              .where(and(...slot3AudienceConditions))
-              .limit(5),
-          );
-
-          const hasSlot3AudienceClash = slot3AudienceRows.some((row) =>
-            doAudiencesOverlap(targetAudience, row.targetAudience ?? ["All Students"]),
-          );
+          const hasSlot3AudienceClash = await hasAudienceClashAtSlot({
+            slotStart: slot3Start,
+            slotEnd: slot3End,
+            targetAudience,
+            potentiallyOverlappingCohorts,
+            excludeEventId,
+          });
 
           if (!hasSlot3AudienceClash) {
             safeSlots.push({
               type: "next_day",
-              label: `${format(slot3Start, "EEE, MMM d")} (${format(slot3Start, "h:mm a")})`,
+              label: `${formatInCampusTz(slot3Start, policyTz, "weekday_month_day")} (${formatInCampusTz(slot3Start, policyTz, "time")})`,
               venue_id: venueId,
               venue_name: targetVenue ? targetVenue.name : "Target Venue",
               start_time: slot3Start.toISOString(),
@@ -748,6 +826,10 @@ export async function checkEventConflicts(params: {
   if (messages.length > 0) {
     message =
       messages.join(" ") +
+      (safeSlots.length > 0 ? " Choose a recommended safe slot below." : "");
+  } else if (policyWarnings.length > 0) {
+    message =
+      policyWarnings.join(" ") +
       (safeSlots.length > 0 ? " Choose a recommended safe slot below." : "");
   }
 

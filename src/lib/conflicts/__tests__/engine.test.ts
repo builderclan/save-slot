@@ -478,5 +478,110 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
       expect(result.hasAfterHoursViolation).toBe(true);
       expect(result.safeSlots).toHaveLength(0);
     });
+
+    it("formats Safe-Slot labels in policyTz independently of server timezone", async () => {
+      // 2027-01-11T15:30:00Z is 21:00 IST on Mon Jan 11 (after hours in Asia/Kolkata -> aligns to 08:00 AM IST)
+      // In America/New_York (UTC-5), 2027-01-11T15:30:00Z is 10:30 AM EST on Mon Jan 11 (within 08:00-18:00)
+      const startTime = "2027-01-11T15:30:00.000Z";
+      const endTime = "2027-01-11T17:30:00.000Z";
+
+      queueQueryResults([mockVenue], [], [], [], []);
+
+      const istResult = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: false,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(istResult.hasAfterHoursViolation).toBe(true);
+      expect(istResult.safeSlots[0]?.label).toContain("8:00 AM");
+    });
+
+    it("filters Scenario A safe slots when target audience overlaps at the suggested date", async () => {
+      const tomorrow = addDays(new Date(), 1);
+      const startTime = new Date(tomorrow.setHours(10, 0, 0, 0)).toISOString();
+      const endTime = new Date(tomorrow.setHours(12, 0, 0, 0)).toISOString();
+
+      queueQueryResults(
+        [mockVenue], // 1. target venue lookup
+        [],          // 2. target venue clash
+        [],          // 3. initial audience overlap
+        [{ targetAudience: ["All Students"] }], // 4. safeStart1 audience clash
+        [],          // 5. safeStart3 venue clash (free)
+        [{ targetAudience: ["All Students"] }]  // 6. safeStart3 audience clash
+      );
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        targetAudience: ["1st Year"],
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: false,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(result.hasLeadTimeViolation).toBe(true);
+      expect(result.safeSlots).toHaveLength(0);
+    });
+
+    it("filters Scenario B same_venue_later safe slot when target audience overlaps", async () => {
+      const futureDate = addDays(new Date(), 12);
+      const startTime = new Date(futureDate.setHours(10, 0, 0, 0)).toISOString();
+      const endTime = new Date(futureDate.setHours(12, 0, 0, 0)).toISOString();
+
+      const conflictingEvent = {
+        id: "event-clash-123",
+        campus_id: "campus-uuid-1",
+        community_id: "comm-1",
+        title: "Morning Talk",
+        slug: "morning-talk",
+        description: "Talk",
+        start_time: startTime,
+        end_time: endTime,
+        location_name: "Turing Auditorium",
+        category: "Tech" as const,
+        status: "published" as const,
+        venue_id: venueId,
+        target_audience: ["Faculty & Staff"],
+        community: { id: "comm-1", campus_id: "campus-uuid-1", name: "IEEE", slug: "ieee", category: "Tech" as const },
+        venue: mockVenue,
+      };
+
+      queueQueryResults(
+        [mockVenue], // 1. target venue lookup
+        [conflictingEvent], // 2. venue clash
+        [],          // 3. initial audience overlap
+        [],          // 4. slot1 later same day venue clash (free)
+        [{ targetAudience: ["All Students"] }], // 5. slot1 audience clash
+        [],          // 6. alt venues
+        [],          // 7. slot3 next day venue clash
+        []           // 8. slot3 next day audience overlap
+      );
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        targetAudience: ["1st Year"],
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: false,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(result.safeSlots.find((s) => s.type === "same_venue_later")).toBeUndefined();
+    });
   });
 });
