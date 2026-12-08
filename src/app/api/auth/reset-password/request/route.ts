@@ -2,6 +2,22 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ForgotPasswordSchema } from "@/lib/validations";
 
+function resolveResetRedirectTo(): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    try {
+      return `${new URL(configured).origin}/auth/callback?next=/reset-password`;
+    } catch {
+      console.warn("Invalid NEXT_PUBLIC_APP_URL; falling back to safe reset redirect.");
+    }
+  }
+  if (process.env.NODE_ENV !== "production") {
+    return "http://localhost:3000/auth/callback?next=/reset-password";
+  }
+  console.warn("NEXT_PUBLIC_APP_URL is unset in production; using relative reset redirect.");
+  return "/auth/callback?next=/reset-password";
+}
+
 export async function POST(request: Request) {
   try {
     const rawBody = await request.json().catch(() => null);
@@ -13,8 +29,7 @@ export async function POST(request: Request) {
     }
 
     const { email } = parsed.data;
-    const origin = new URL(request.url).origin;
-    const redirectTo = `${origin}/auth/callback?next=/reset-password`;
+    const redirectTo = resolveResetRedirectTo();
 
     const supabase = await createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email.toLowerCase(), {

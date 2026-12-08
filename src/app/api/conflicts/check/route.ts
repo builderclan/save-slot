@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
+import { getCurrentUser } from "@/lib/auth";
 import { checkEventConflicts, type SchedulingPolicy } from "@/lib/conflicts/engine";
 import { ConflictCheckSchema } from "@/lib/validations";
 import { withDbRetry } from "@/lib/db";
@@ -7,6 +8,11 @@ import { collegeSettings } from "@/db/schema";
 
 export async function POST(request: Request) {
   try {
+    const session = await getCurrentUser();
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+
     const rawBody = await request.json().catch(() => null);
     const parsed = ConflictCheckSchema.safeParse(rawBody);
 
