@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useRef, Suspense } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
   Search,
@@ -20,10 +21,17 @@ import { SidebarCategoryFilter } from "./sidebar-category-filter";
 import { SidebarHorizonFilter } from "./sidebar-horizon-filter";
 import { SidebarOriginFilter } from "./sidebar-origin-filter";
 import { MonthView } from "./month-view";
-import { WeekView } from "./week-view";
 import { EventCard } from "./event-card";
-import { EventDetailModal } from "./event-detail-modal";
-import { ProposeEventModal } from "@/features/lead";
+
+const WeekView = dynamic(() => import("./week-view").then((m) => m.WeekView));
+const EventDetailModal = dynamic(
+  () => import("./event-detail-modal").then((m) => m.EventDetailModal),
+  { ssr: false }
+);
+const ProposeEventModal = dynamic(
+  () => import("@/features/lead/components/propose-event-modal").then((m) => m.ProposeEventModal),
+  { ssr: false }
+);
 import {
   useNoticeBoard,
   NOTICE_BOARD_CATEGORIES as CATEGORIES,
@@ -650,7 +658,7 @@ export function NoticeBoardClient({
       <Suspense fallback={null}>
         <EventDeepLinkHandler
           events={events}
-          onSelectEvent={(ev) => setSelectedEvent(ev)}
+          onSelectEvent={setSelectedEvent}
         />
       </Suspense>
 
