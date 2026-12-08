@@ -26,6 +26,7 @@ import { useAuth } from "@/context/auth-context";
 import type { CampusEvent, Community, Department } from "@/types/database";
 import { CategoryBadge } from "@/features/events/components/category-badge";
 import { Modal } from "@/components/ui/modal";
+import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
 import { stage2Api } from "../api";
 
 const EventDetailModal = dynamic(
@@ -716,51 +717,17 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
       <EventDetailModal event={previewEvent} onClose={() => setPreviewEvent(null)} />
 
       {/* Closure Report Revision Remarks Modal */}
-      <Modal
+      <RevisionRemarksModal
         isOpen={Boolean(revisingReportEvent)}
         onClose={() => setRevisingReportEvent(null)}
-        title="Request Closure Report Revision"
-        description={revisingReportEvent?.title}
-        disabled={Boolean(revisingReportEvent && busyEventIds.has(revisingReportEvent.id))}
-      >
-        <form onSubmit={handleRevisionSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="stage2-revision-remarks" className="sr-only">
-              Closure report revision remarks
-            </label>
-            <textarea
-              id="stage2-revision-remarks"
-              rows={3}
-              required
-              value={revisionRemarks}
-              onChange={(e) => setRevisionRemarks(e.target.value)}
-              placeholder="Explain what needs correction (minimum 5 characters)..."
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-            />
-          </div>
-          {revisionError && (
-            <p className="text-xs text-rose-600 font-medium">{revisionError}</p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setRevisingReportEvent(null)}
-              className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!revisingReportEvent || busyEventIds.has(revisingReportEvent.id)}
-              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-            >
-              {revisingReportEvent && busyEventIds.has(revisingReportEvent.id)
-                ? "Sending..."
-                : "Send Revision Request"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        eventTitle={revisingReportEvent?.title}
+        remarks={revisionRemarks}
+        onRemarksChange={setRevisionRemarks}
+        onSubmit={handleRevisionSubmit}
+        error={revisionError}
+        isSubmitting={Boolean(revisingReportEvent && busyEventIds.has(revisingReportEvent.id))}
+        textareaId="stage2-revision-remarks"
+      />
       {scope === "hod" && (
         <DepartmentTeamModal
           isOpen={Boolean(teamDepartment)}

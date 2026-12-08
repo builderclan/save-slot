@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
-import { Modal } from "@/components/ui/modal";
+import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
 import { principalApi } from "../api";
 
 interface PrincipalReportsViewProps {
@@ -249,51 +249,18 @@ export function PrincipalReportsView({
       )}
 
       {/* Report Revision Remarks Modal */}
-      <Modal
+      <RevisionRemarksModal
         isOpen={Boolean(revisingEvent)}
         onClose={() => setRevisingEvent(null)}
-        title="Request Closure Report Revision"
-        description={revisingEvent?.title}
-        disabled={Boolean(revisingEvent && busyIds.has(revisingEvent.id))}
-      >
-        <form onSubmit={handleRevisionSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="principal-revision-remarks" className="sr-only">
-              Closure report revision remarks
-            </label>
-            <textarea
-              id="principal-revision-remarks"
-              rows={3}
-              required
-              value={revisionRemarks}
-              onChange={(e) => setRevisionRemarks(e.target.value)}
-              placeholder="Specify what needs correction (e.g., attendance count, fund receipt, or NAAC outcomes)..."
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-            />
-          </div>
-          {revisionError && (
-            <p className="text-xs text-rose-600 font-medium">{revisionError}</p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setRevisingEvent(null)}
-              className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!revisingEvent || busyIds.has(revisingEvent.id)}
-              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-            >
-              {revisingEvent && busyIds.has(revisingEvent.id)
-                ? "Sending..."
-                : "Send Revision Request"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        eventTitle={revisingEvent?.title}
+        remarks={revisionRemarks}
+        onRemarksChange={setRevisionRemarks}
+        onSubmit={handleRevisionSubmit}
+        error={revisionError}
+        isSubmitting={Boolean(revisingEvent && busyIds.has(revisingEvent.id))}
+        placeholder="Specify what needs correction (e.g., attendance count, fund receipt, or NAAC outcomes)..."
+        textareaId="principal-revision-remarks"
+      />
     </div>
   );
 }
