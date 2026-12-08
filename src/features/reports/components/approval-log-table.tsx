@@ -40,7 +40,8 @@ export function ApprovalLogTable({ rows }: ApprovalLogTableProps) {
   }
 
   return (
-    <table className="w-full text-[11px] border-collapse">
+    <div className="overflow-x-auto">
+      <table className="w-full text-[11px] border-collapse">
       <thead>
         <tr className="bg-zinc-50 border-b border-zinc-200">
           <th className="text-left py-1.5 px-2 font-semibold text-zinc-700">Stage</th>
@@ -84,6 +85,7 @@ export function ApprovalLogTable({ rows }: ApprovalLogTableProps) {
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+    </div>
   );
 }
