@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { getCurrentUser } from "@/lib/auth";
 import { withDbRetry } from "@/lib/db";
-import { events, venues } from "@/db/schema";
+import { events } from "@/db/schema";
 import { eq, and, ne } from "drizzle-orm";
 import { formatCampusEvent } from "@/db/adapters";
 import { ProposeEventSchema } from "@/lib/validations";
-import { checkEventConflicts } from "@/lib/conflicts/engine";
+import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
+import { validateSubmissionPreconditions } from "@/server/workspace";
+import { buildStage2Entities, submitOrResubmitProposalToStage2Tx } from "@/server/workflows";
 
 export async function PUT(
   request: Request,
@@ -78,69 +80,90 @@ export async function PUT(
       externalRegistrationUrl,
     } = parsed.data;
 
-    // Retrieve venue information
-    const [venue] = await withDbRetry((client) =>
-      client
-        .select({ name: venues.name })
-        .from(venues)
-        .where(eq(venues.id, venueId))
-        .limit(1),
+    const startDate = new Date(startTime);
+    const endDate = new Date(endTime);
+
+    const precheck = await withDbRetry((client) =>
+      validateSubmissionPreconditions(client, session, startDate)
     );
-
-    if (!venue) {
-      return NextResponse.json(
-        { error: "Selected venue not found." },
-        { status: 404 },
-      );
-    }
-
-    // Server-side venue collision guard (excluding the current event)
-    const conflictCheck = await checkEventConflicts({
-      venueId,
-      startTime,
-      endTime,
-      category,
-      targetAudience: targetAudience || ["All Students"],
-      excludeEventId: id,
-    });
-
-    if (conflictCheck.hasVenueConflict) {
+    if (!precheck.ok) {
       return NextResponse.json(
         {
-          error:
-            "Conflict: This venue is already booked for the selected time slot.",
-          conflict: conflictCheck,
+          error: precheck.error,
+          code: precheck.code,
+          ...(precheck.overdueReports ? { overdueReports: precheck.overdueReports } : {}),
         },
-        { status: 409 },
+        { status: precheck.status }
       );
     }
 
-    // Resubmitting a rejected event resets status to 'pending' and clears rejection_reason
-    const [updated] = await withDbRetry((client) =>
-      client
-        .update(events)
-        .set({
-          title: title.trim(),
-          description: description.trim(),
-          category,
-          targetAudience: targetAudience || ["All Students"],
+    const result = await withDbRetry((client) =>
+      client.transaction(async (tx) => {
+        const slotCheck = await assertVenueSlotAvailableForTx(tx, {
           venueId,
-          startTime: new Date(startTime),
-          endTime: new Date(endTime),
-          locationName: venue.name,
-          coverImageUrl: coverImageUrl || null,
-          externalRegistrationUrl: externalRegistrationUrl || null,
-          status: "pending_stage2",
-          rejectionReason: null,
-          reviewedBy: null,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(events.id, id), ne(events.status, "published")))
-        .returning(),
+          startTime: startDate,
+          endTime: endDate,
+          excludeEventId: id,
+        });
+
+        if (!slotCheck.ok) {
+          if (slotCheck.reason === "venue_not_found") {
+            return { ok: false as const, status: 404, error: "Selected venue not found." };
+          }
+          if (slotCheck.reason === "venue_inactive") {
+            return { ok: false as const, status: 400, error: "Selected venue is inactive." };
+          }
+          return {
+            ok: false as const,
+            status: 409,
+            error: "Conflict: This venue is already booked for the selected time slot.",
+          };
+        }
+
+        const [updated] = await tx
+          .update(events)
+          .set({
+            title: title.trim(),
+            description: description.trim(),
+            category,
+            targetAudience: targetAudience || ["All Students"],
+            venueId,
+            startTime: startDate,
+            endTime: endDate,
+            locationName: slotCheck.venueName,
+            coverImageUrl: coverImageUrl || null,
+            externalRegistrationUrl: externalRegistrationUrl || null,
+            status: "pending_stage2",
+            rejectionReason: null,
+            reviewedBy: null,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(events.id, id), ne(events.status, "published")))
+          .returning();
+
+        if (!updated) {
+          return { ok: false as const, status: 404, error: "Event not found" };
+        }
+
+        if (updated.communityId) {
+          const stage2Entities = buildStage2Entities(
+            { entityType: "community", id: updated.communityId },
+            []
+          );
+          await submitOrResubmitProposalToStage2Tx(tx, {
+            eventId: id,
+            eventTitle: updated.title,
+            actorSession: session,
+            stage2Entities,
+          });
+        }
+
+        return { ok: true as const, event: updated };
+      })
     );
 
-    if (!updated) {
-      return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
     safeRevalidatePath("/");
@@ -149,7 +172,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      event: formatCampusEvent(updated),
+      event: formatCampusEvent(result.event),
     });
   } catch (err: unknown) {
     console.error("[PUT /api/lead/events/[id]] Error:", err);

@@ -49,6 +49,7 @@ vi.mock("@/lib/db", () => {
     },
     select: mockSelect,
     insert: mockInsert,
+    transaction: async (op: (tx: unknown) => Promise<unknown>) => op(mockDbClient),
   };
 
   return {
@@ -57,15 +58,26 @@ vi.mock("@/lib/db", () => {
   };
 });
 
-vi.mock("@/lib/conflicts/engine", () => ({
-  checkEventConflicts: vi.fn(),
+vi.mock("@/server/conflicts", () => ({
+  assertVenueSlotAvailableForTx: vi.fn(),
+}));
+
+vi.mock("@/server/workspace", () => ({
+  validateSubmissionPreconditions: vi.fn(),
+}));
+
+vi.mock("@/server/workflows", () => ({
+  buildStage2Entities: vi.fn(() => [{ entityType: "community", departmentId: null, communityId: "22222222-2222-4222-a222-222222222222", isPrimary: true }]),
+  submitOrResubmitProposalToStage2Tx: vi.fn(),
 }));
 
 import { getCurrentUser, type AuthSession } from "@/lib/auth";
-import { checkEventConflicts } from "@/lib/conflicts/engine";
+import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
+import { validateSubmissionPreconditions } from "@/server/workspace";
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
-const mockCheckEventConflicts = vi.mocked(checkEventConflicts);
+const mockAssertVenueSlot = vi.mocked(assertVenueSlotAvailableForTx);
+const mockValidatePreconditions = vi.mocked(validateSubmissionPreconditions);
 
 describe("Lead Events API - GET /api/lead/events", () => {
   beforeEach(() => {
@@ -209,14 +221,8 @@ describe("Lead Events API - POST /api/lead/events", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSelect.mockReturnValue({ from: mockSelectFrom });
-    mockCheckEventConflicts.mockResolvedValue({
-      hasConflict: false,
-      hasVenueConflict: false,
-      hasLeadTimeViolation: false,
-      leadTimeDays: 14,
-      safeSlots: [],
-      message: "Slot is available.",
-    });
+    mockValidatePreconditions.mockResolvedValue({ ok: true });
+    mockAssertVenueSlot.mockResolvedValue({ ok: true, venueName: "Tech Lab" });
   });
 
   const validPayload = {
@@ -282,7 +288,10 @@ describe("Lead Events API - POST /api/lead/events", () => {
       leadCommunities: [{ id: "22222222-2222-4222-a222-222222222222" }],
     } as unknown as AuthSession);
 
-    mockSelectLimit.mockResolvedValueOnce([]); // No venue found
+    mockAssertVenueSlot.mockResolvedValueOnce({
+      ok: false,
+      reason: "venue_not_found",
+    });
 
     const req = new Request("http://localhost/api/lead/events", {
       method: "POST",
@@ -345,15 +354,9 @@ describe("Lead Events API - POST /api/lead/events", () => {
       leadCommunities: [{ id: "22222222-2222-4222-a222-222222222222" }],
     } as unknown as AuthSession);
 
-    mockSelectLimit.mockResolvedValueOnce([{ name: "Tech Lab" }]);
-
-    mockCheckEventConflicts.mockResolvedValueOnce({
-      hasConflict: true,
-      hasVenueConflict: true,
-      hasLeadTimeViolation: false,
-      leadTimeDays: 14,
-      safeSlots: [],
-      message: "This venue is already booked for the selected time slot.",
+    mockAssertVenueSlot.mockResolvedValueOnce({
+      ok: false,
+      reason: "slot_conflict",
     });
 
     const req = new Request("http://localhost/api/lead/events", {
@@ -364,6 +367,5 @@ describe("Lead Events API - POST /api/lead/events", () => {
     expect(res.status).toBe(409);
     const data = await res.json();
     expect(data.error).toContain("Conflict: This venue is already booked");
-    expect(data.conflict.hasVenueConflict).toBe(true);
   });
 });
