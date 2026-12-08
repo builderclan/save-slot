@@ -31,7 +31,7 @@ All routes sit under `/api/*`, validate inputs with Zod, and serve a dedicated s
 
 Returns `published` and `completed` events for the student notice board.
 
-- **Query Params:** `origin_type` (`community | department | college`), `community_scope` (`internal | external`), `department_id`, `community_id`, `category`, `start`, `end`, `search`, `limit` (default `50`, max `100`), `offset`.
+- **Query Params:** `origin_type` (`community | department | college`), `community_scope` (`internal | external`), `department_id` *(UUID)*, `community_id`, `category`, `start`, `end`, `search`, `limit` (default `50`, max `100`), `offset`.
 - **Privacy:** Never returns `draft`, `pending_*`, `rejected`, `needs_reschedule`, or budget/fund fields.
 
 ### 2.2 `GET /api/departments`, `GET /api/communities`, `GET /api/venues`
@@ -47,10 +47,6 @@ Public QR verification lookup by `reference_number` (e.g. `AISAT/2026-27/CSE/014
 - **Returned:** `referenceNumber`, `title`, `originType`, `communityScope`, `hosts` (primary + co-hosts), `venue`, `startTime`, `endTime`, `status`, `isLeadTimeOverridden`, and `approvalChain` (`stage`, `action`, `actorName`, `actorRole`, `timestamp`).
 - **Hidden:** Estimated/actual funds, rejection reasons, and personal emails or phone numbers.
 
-### 2.4 `POST /api/conflicts/check`
-
-Checks soft (`pending_stage2`, `pending_executive`) and hard (`published`) venue overlaps, target audience overlaps, and the 7-day advance notice policy. Returns up to 3 `SafeSlotSuggestion` alternatives.
-
 ---
 
 ## 3. Authentication (`/api/auth/*`)
@@ -58,6 +54,7 @@ Checks soft (`pending_stage2`, `pending_executive`) and hard (`published`) venue
 - `POST /api/auth/login`: Email + password sign-in protected by `auth_rate_limits`.
 - `POST /api/auth/logout`: Clears `saveslot_session`.
 - `GET /api/auth/me`: Returns current user profile, `departmentId`, assigned `communities`, and effective permissions (`isActingHod`, `isFic`, etc.).
+- `POST /api/conflicts/check` *(Authenticated — returns `401` if signed out)*: Checks soft (`pending_stage2`, `pending_executive`) and hard (`published`) venue overlaps, target audience overlaps, and the 7-day advance notice policy. Returns up to 3 `SafeSlotSuggestion` alternatives.
 - `POST /api/auth/reset-password/request` & `POST /api/auth/reset-password/confirm`: Self-service password reset for Admin-provisioned accounts.
 
 ---

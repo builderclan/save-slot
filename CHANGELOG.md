@@ -13,10 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Configurable Scheduling Policy**: Admins can now set campus open/close hours and toggle Sunday scheduling warnings under College Settings. Events proposed on Sundays or outside campus hours display an advisory notice in the schedule step without blocking submission.
 - **Department Event Teams**: Admins, Principals, and HODs can now manage an explicit event team for each department—adding faculty or student coordinators and removing members—from both the Admin Console and the HOD Approval Desk.
 
+### Changed
+
+- **Performance & Faster Desk Loading (`#120`)**: Trimmed initial client bundle sizes by lazy-loading modals and inactive tabs across the Notice Board, Lead Workspace, Stage 2, Principal, and Admin desks, eliminated duplicate data fetching on the Principal Desk, and added loading skeletons for event dossiers and verification pages.
+- **Codebase Cleanup & Consistent Auth Responses (`#122`)**: Standardized API authentication errors (`401` when signed out, `403` when lacking role access) and consolidated duplicated revision and venue modals along with large list views.
+
 ### Fixed
 
 - **Premature Closure Reports (`#113`)**: Organizers can no longer file a post-event closure report before an event has ended—the **File Report** action is now hidden until the event's end time passes, and the API rejects early submissions.
 - **Department Event Access Control**: Club leads and students can no longer propose official department events just because a department is listed on their profile. Only HODs, Acting HODs, department staff, executives, and explicitly assigned department team members can now select a department as the primary host.
+- **Accessibility & Mobile 360px Polish (`#121`)**: Standardized modals with keyboard `Escape` closing, focus trapping, and proper screen-reader labels, added accessible labels to search controls, and fixed horizontal overflow on 360px mobile screens for the notification inbox and report tables.
+- **Error Handling & Export Safety (`#122`)**: Sanitized CSV export filenames, mapped password-reset errors to clear user messages, surfaced notification read-status errors instead of failing silently, and added a fallback when copying event links.
+
+### Security
+
+- **Conflict Check Auth, Transactional Locking & Query Bounds (`#119`)**: Required sign-in before checking slot conflicts so unpublished event schedules stay private, prevented host-header reflection in password-reset links, moved legacy event submission and status routes onto transactional workflows with venue locking, added query limits and UUID validation, and batched bulk database updates.
 
 ## [1.0.1] - 2026-12-05
 
