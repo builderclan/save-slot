@@ -247,15 +247,17 @@ export async function PATCH(
           const uniqueFics = [
             ...new Set(ficUserIds.filter((uid) => uid && uid !== effectiveLeadId)),
           ];
-          for (const ficId of uniqueFics) {
+          if (uniqueFics.length > 0) {
             await tx
               .insert(communityMembers)
-              .values({
-                communityId: id,
-                userId: ficId,
-                role: "fic",
-                status: "active",
-              })
+              .values(
+                uniqueFics.map((ficId) => ({
+                  communityId: id,
+                  userId: ficId,
+                  role: "fic",
+                  status: "active",
+                }))
+              )
               .onConflictDoUpdate({
                 target: [communityMembers.communityId, communityMembers.userId],
                 set: { role: "fic", status: "active" },

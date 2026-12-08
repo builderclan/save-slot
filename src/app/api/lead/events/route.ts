@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { getCurrentUser } from "@/lib/auth";
 import { withDbRetry } from "@/lib/db";
-import { events, venues, communityMembers } from "@/db/schema";
+import { events, communityMembers } from "@/db/schema";
 import { eq, desc, inArray } from "drizzle-orm";
 import { formatCampusEvent } from "@/db/adapters";
 import { ProposeEventSchema } from "@/lib/validations";
-import { checkEventConflicts } from "@/lib/conflicts/engine";
+import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
+import { validateSubmissionPreconditions } from "@/server/workspace";
+import { buildStage2Entities, submitOrResubmitProposalToStage2Tx } from "@/server/workflows";
 
 function slugify(text: string): string {
   return text
@@ -17,12 +19,18 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-export async function GET() {
+export async function GET(request?: Request) {
   try {
     const session = await getCurrentUser();
     if (!session || (!session.isLead && !session.isAdmin && !session.isPrincipal)) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
     }
+
+    const url = request ? new URL(request.url) : null;
+    const rawLimit = Number(url?.searchParams.get("limit"));
+    const rawOffset = Number(url?.searchParams.get("offset"));
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 500) : 100;
+    const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.floor(rawOffset) : 0;
 
     const communityIds = session.leadCommunities.map((c) => c.id);
 
@@ -39,6 +47,8 @@ export async function GET() {
       client.query.events.findMany({
         ...(whereClause ? { where: whereClause } : {}),
         orderBy: [desc(events.startTime)],
+        limit,
+        offset,
         with: {
           community: {
             columns: {
@@ -146,37 +156,20 @@ export async function POST(request: Request) {
       );
     }
 
-    // Query venue info for location_name
-    const [venue] = await withDbRetry((client) =>
-      client
-        .select({
-          name: venues.name,
-        })
-        .from(venues)
-        .where(eq(venues.id, venueId))
-        .limit(1)
+    const startDate = new Date(startTime);
+    const endDate = new Date(endTime);
+
+    const precheck = await withDbRetry((client) =>
+      validateSubmissionPreconditions(client, session, startDate)
     );
-
-    if (!venue) {
-      return NextResponse.json({ error: "Selected venue not found." }, { status: 404 });
-    }
-
-    // Server-side venue collision guard
-    const conflictCheck = await checkEventConflicts({
-      venueId,
-      startTime,
-      endTime,
-      category,
-      targetAudience: targetAudience || ["All Students"],
-    });
-
-    if (conflictCheck.hasVenueConflict) {
+    if (!precheck.ok) {
       return NextResponse.json(
         {
-          error: "Conflict: This venue is already booked for the selected time slot.",
-          conflict: conflictCheck,
+          error: precheck.error,
+          code: precheck.code,
+          ...(precheck.overdueReports ? { overdueReports: precheck.overdueReports } : {}),
         },
-        { status: 409 }
+        { status: precheck.status }
       );
     }
 
@@ -185,33 +178,72 @@ export async function POST(request: Request) {
     if (!baseSlug) baseSlug = "campus-event";
     const uniqueSlug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
 
-    const [inserted] = await withDbRetry((client) =>
-      client
-        .insert(events)
-        .values({
-          originType: "community",
-          communityId: targetCommunityId,
+    const result = await withDbRetry((client) =>
+      client.transaction(async (tx) => {
+        const slotCheck = await assertVenueSlotAvailableForTx(tx, {
           venueId,
-          createdBy: session.userId,
-          title: title.trim(),
-          slug: uniqueSlug,
-          description: description.trim(),
-          category,
-          targetAudience: targetAudience || ["All Students"],
-          startTime: new Date(startTime),
-          endTime: new Date(endTime),
-          locationName: venue.name,
-          status: "pending_stage2",
-          coverImageUrl: coverImageUrl || null,
-          externalRegistrationUrl: externalRegistrationUrl || null,
-        })
-        .returning()
+          startTime: startDate,
+          endTime: endDate,
+        });
+
+        if (!slotCheck.ok) {
+          if (slotCheck.reason === "venue_not_found") {
+            return { ok: false as const, status: 404, error: "Selected venue not found." };
+          }
+          if (slotCheck.reason === "venue_inactive") {
+            return { ok: false as const, status: 400, error: "Selected venue is inactive." };
+          }
+          return {
+            ok: false as const,
+            status: 409,
+            error: "Conflict: This venue is already booked for the selected time slot.",
+          };
+        }
+
+        const [inserted] = await tx
+          .insert(events)
+          .values({
+            originType: "community",
+            communityId: targetCommunityId,
+            venueId,
+            createdBy: session.userId,
+            title: title.trim(),
+            slug: uniqueSlug,
+            description: description.trim(),
+            category,
+            targetAudience: targetAudience || ["All Students"],
+            startTime: startDate,
+            endTime: endDate,
+            locationName: slotCheck.venueName,
+            status: "pending_stage2",
+            coverImageUrl: coverImageUrl || null,
+            externalRegistrationUrl: externalRegistrationUrl || null,
+          })
+          .returning();
+
+        const stage2Entities = buildStage2Entities(
+          { entityType: "community", id: targetCommunityId },
+          []
+        );
+        await submitOrResubmitProposalToStage2Tx(tx, {
+          eventId: inserted.id,
+          eventTitle: inserted.title,
+          actorSession: session,
+          stage2Entities,
+        });
+
+        return { ok: true as const, event: inserted };
+      })
     );
+
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
 
     safeRevalidatePath("/admin");
     safeRevalidatePath("/lead");
 
-    return NextResponse.json({ success: true, event: formatCampusEvent(inserted) });
+    return NextResponse.json({ success: true, event: formatCampusEvent(result.event) });
   } catch (err: unknown) {
     console.error("[POST /api/lead/events] Error:", err);
     return NextResponse.json({ error: "Failed to submit event proposal" }, { status: 500 });

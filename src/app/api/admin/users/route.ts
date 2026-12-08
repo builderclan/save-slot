@@ -46,7 +46,8 @@ export async function GET() {
         .from(users)
         .leftJoin(departments, eq(departments.id, users.departmentId))
         .leftJoin(memberSubquery, eq(memberSubquery.userId, users.id))
-        .orderBy(desc(users.createdAt));
+        .orderBy(desc(users.createdAt))
+        .limit(500);
     });
 
     return NextResponse.json({ users: rows.map(formatAdminUser) });

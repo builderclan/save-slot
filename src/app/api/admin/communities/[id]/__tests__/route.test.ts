@@ -273,9 +273,9 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
     );
     expect(res.status).toBe(200);
     expect(insertedValues).toHaveLength(1);
-    expect(insertedValues[0]).toEqual(
-      expect.objectContaining({ userId: ficId, role: "fic" })
-    );
+    expect(insertedValues[0]).toEqual([
+      expect.objectContaining({ userId: ficId, role: "fic" }),
+    ]);
   });
 
   it("prevents deletion when active events belong to the community", async () => {

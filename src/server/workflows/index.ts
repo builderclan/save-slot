@@ -654,43 +654,73 @@ export async function bumpCollidingEventsForCollegeTx(
     .where(inArray(events.id, params.targetEventIds))
     .for("update");
 
-  const bumpedIds: string[] = [];
+  const rowsToBump = collidingRows.filter(
+    (row) => row.originType !== "college" && row.status !== "cancelled" && row.status !== "completed"
+  );
+  if (rowsToBump.length === 0) return [];
+
+  const bumpedIds = rowsToBump.map((row) => row.id);
   const bumpMessage =
     params.reason?.trim() ||
     `Reschedule requested due to institutional College event "${params.collegeEventTitle}".`;
+  const now = new Date();
 
-  for (const row of collidingRows) {
-    if (row.originType === "college" || row.status === "cancelled" || row.status === "completed") {
-      continue;
-    }
+  await tx
+    .update(events)
+    .set({
+      status: "needs_reschedule",
+      rejectionReason: bumpMessage,
+      updatedAt: now,
+    })
+    .where(inArray(events.id, bumpedIds));
 
-    await tx
-      .update(events)
-      .set({
-        status: "needs_reschedule",
-        rejectionReason: bumpMessage,
-        updatedAt: new Date(),
-      })
-      .where(eq(events.id, row.id));
-
-    await recordApprovalAudit(tx, {
-      eventId: row.id,
+  await tx.insert(eventApprovals).values(
+    bumpedIds.map((eventId) => ({
+      eventId,
       stage: "override",
       action: "bumped",
-      actorSession: params.actorSession,
+      actorId: params.actorSession.userId,
+      actorNameSnapshot: params.actorSession.profile.full_name || params.actorSession.email,
+      actorRoleSnapshot: params.actorSession.profile.role,
       remarks: bumpMessage,
+    }))
+  );
+
+  const stage2Rows = await tx
+    .select({
+      eventId: eventStage2Approvals.eventId,
+      entityType: eventStage2Approvals.entityType,
+      departmentId: eventStage2Approvals.departmentId,
+      communityId: eventStage2Approvals.communityId,
+    })
+    .from(eventStage2Approvals)
+    .where(inArray(eventStage2Approvals.eventId, bumpedIds));
+
+  const stage2ByEventId = new Map<
+    string,
+    Array<{ entityType: "community" | "department"; departmentId: string | null; communityId: string | null }>
+  >();
+  for (const s of stage2Rows) {
+    const list = stage2ByEventId.get(s.eventId) ?? [];
+    list.push({
+      entityType: s.entityType === "community" ? "community" : "department",
+      departmentId: s.departmentId,
+      communityId: s.communityId,
     });
+    stage2ByEventId.set(s.eventId, list);
+  }
 
-    const recipients: Array<{
-      userId: string;
-      eventId: string;
-      type: string;
-      title: string;
-      message: string;
-    }> = [];
+  const allRecipients: Array<{
+    userId: string;
+    eventId: string;
+    type: string;
+    title: string;
+    message: string;
+  }> = [];
 
+  for (const row of rowsToBump) {
     if (row.createdBy) {
-      recipients.push({
+      allRecipients.push({
         userId: row.createdBy,
         eventId: row.id,
         type: "event_bumped",
@@ -699,37 +729,21 @@ export async function bumpCollidingEventsForCollegeTx(
       });
     }
 
-    const stage2Rows = await tx
-      .select({
-        entityType: eventStage2Approvals.entityType,
-        departmentId: eventStage2Approvals.departmentId,
-        communityId: eventStage2Approvals.communityId,
-      })
-      .from(eventStage2Approvals)
-      .where(eq(eventStage2Approvals.eventId, row.id));
-
-    const stage2UserIds = await getStage2NotificationUserIds(
-      tx,
-      stage2Rows.map((s) => ({
-        entityType: s.entityType === "community" ? "community" : "department",
-        departmentId: s.departmentId,
-        communityId: s.communityId,
-      }))
-    );
-
-    for (const userId of stage2UserIds) {
-      recipients.push({
-        userId,
-        eventId: row.id,
-        type: "event_bumped",
-        title: "Host Event Bumped for College Priority",
-        message: `"${row.title}" needs rescheduling due to "${params.collegeEventTitle}".`,
-      });
+    const entities = stage2ByEventId.get(row.id) ?? [];
+    if (entities.length > 0) {
+      const stage2UserIds = await getStage2NotificationUserIds(tx, entities);
+      for (const userId of stage2UserIds) {
+        allRecipients.push({
+          userId,
+          eventId: row.id,
+          type: "event_bumped",
+          title: "Host Event Bumped for College Priority",
+          message: `"${row.title}" needs rescheduling due to "${params.collegeEventTitle}".`,
+        });
+      }
     }
-
-    await dispatchNotifications(tx, recipients);
-    bumpedIds.push(row.id);
   }
 
+  await dispatchNotifications(tx, allRecipients);
   return bumpedIds;
 }

@@ -96,16 +96,18 @@ export async function POST(request: Request) {
           });
         }
 
-        for (const ficId of ficUserIds) {
-          if (ficId === leadId) continue;
+        const uniqueFics = [...new Set(ficUserIds.filter((uid) => uid && uid !== leadId))];
+        if (uniqueFics.length > 0) {
           await tx
             .insert(communityMembers)
-            .values({
-              communityId: created.id,
-              userId: ficId,
-              role: "fic",
-              status: "active",
-            })
+            .values(
+              uniqueFics.map((ficId) => ({
+                communityId: created.id,
+                userId: ficId,
+                role: "fic",
+                status: "active",
+              }))
+            )
             .onConflictDoNothing();
         }
 

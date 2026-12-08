@@ -97,4 +97,26 @@ describe("POST /api/auth/reset-password/request", () => {
     expect(data.success).toBe(true);
     expect(data.message).toContain("If an account exists with this email");
   });
+
+  it("ignores untrusted Host/origin in request.url and uses canonical origin", async () => {
+    mockResetPasswordForEmail.mockResolvedValueOnce({
+      data: {},
+      error: null,
+    });
+
+    const request = new Request("https://evil.example.com/api/auth/reset-password/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "student@campus.edu" }),
+    });
+
+    const res = await POST(request);
+    expect(res.status).toBe(200);
+    expect(mockResetPasswordForEmail).toHaveBeenCalledWith(
+      "student@campus.edu",
+      expect.objectContaining({
+        redirectTo: "http://localhost:3000/auth/callback?next=/reset-password",
+      })
+    );
+  });
 });
