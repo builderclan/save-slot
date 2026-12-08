@@ -11,7 +11,9 @@ export function NotificationBell() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const markActionSeqRef = useRef(0);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -45,6 +47,8 @@ export function NotificationBell() {
 
   const handleMarkRead = async (item: NotificationItem) => {
     if (item.is_read) return;
+    const attemptId = ++markActionSeqRef.current;
+    setActionError(null);
     try {
       await notificationsApi.markRead(item.id);
       setItems((prev) =>
@@ -52,17 +56,23 @@ export function NotificationBell() {
       );
       setUnreadCount((c) => Math.max(0, c - 1));
     } catch {
-      // Ignore error
+      if (attemptId === markActionSeqRef.current) {
+        setActionError("Could not mark notification as read. Please try again.");
+      }
     }
   };
 
   const handleMarkAllRead = async () => {
+    const attemptId = ++markActionSeqRef.current;
+    setActionError(null);
     try {
       await notificationsApi.markAllRead();
       setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
       setUnreadCount(0);
     } catch {
-      // Ignore error
+      if (attemptId === markActionSeqRef.current) {
+        setActionError("Could not mark all notifications as read. Please try again.");
+      }
     }
   };
 
@@ -103,6 +113,15 @@ export function NotificationBell() {
               </button>
             )}
           </div>
+
+          {actionError && (
+            <div
+              role="alert"
+              className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-[11px] text-rose-700"
+            >
+              {actionError}
+            </div>
+          )}
 
           <div className="max-h-80 overflow-y-auto divide-y divide-zinc-100">
             {loading && items.length === 0 ? (
