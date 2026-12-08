@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CampusEvent,
@@ -11,22 +12,38 @@ import {
   UserProfile,
   Venue,
 } from "@/types/database";
-import { EventDetailModal } from "@/features/events";
 import {
   PrincipalNavSidebar,
   PrincipalDeskTab,
 } from "./principal-nav-sidebar";
 import { PrincipalInboxView } from "./principal-inbox-view";
-import { PrincipalScheduleView } from "./principal-schedule-view";
-import { PrincipalHistoryView } from "./principal-history-view";
-import { PrincipalGovernanceView } from "./principal-governance-view";
-import { PrincipalReportsView } from "./principal-reports-view";
-import { PrincipalCollegeEventModal } from "./principal-college-event-modal";
-import {
-  PrincipalRejectionModal,
-  DEFAULT_REJECTION_PRESETS,
-} from "./principal-rejection-modal";
+import { DEFAULT_REJECTION_PRESETS } from "./principal-rejection-modal";
 import { NotificationBanner, type NotificationType } from "@/components/ui/notification-banner";
+
+const EventDetailModal = dynamic(
+  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
+  { ssr: false }
+);
+const PrincipalScheduleView = dynamic(
+  () => import("./principal-schedule-view").then((m) => m.PrincipalScheduleView)
+);
+const PrincipalHistoryView = dynamic(
+  () => import("./principal-history-view").then((m) => m.PrincipalHistoryView)
+);
+const PrincipalGovernanceView = dynamic(
+  () => import("./principal-governance-view").then((m) => m.PrincipalGovernanceView)
+);
+const PrincipalReportsView = dynamic(
+  () => import("./principal-reports-view").then((m) => m.PrincipalReportsView)
+);
+const PrincipalCollegeEventModal = dynamic(
+  () => import("./principal-college-event-modal").then((m) => m.PrincipalCollegeEventModal),
+  { ssr: false }
+);
+const PrincipalRejectionModal = dynamic(
+  () => import("./principal-rejection-modal").then((m) => m.PrincipalRejectionModal),
+  { ssr: false }
+);
 import { formatDisplayName } from "@/lib/utils";
 import PrincipalLoading from "@/app/principal/loading";
 import { principalApi } from "../api";
@@ -58,10 +75,23 @@ export interface PrincipalUserSession {
 
 export interface PrincipalClientDeskProps {
   initialEvents: CampusEvent[];
+  initialDepartments?: Department[];
+  initialCommunities?: Community[];
+  initialVenues?: Venue[];
+  initialStaffUsers?: UserProfile[];
+  hasInitialQueueData?: boolean;
   user?: PrincipalUserSession | null;
 }
 
-function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskProps) {
+function PrincipalClientDeskInner({
+  initialEvents,
+  initialDepartments = [],
+  initialCommunities = [],
+  initialVenues = [],
+  initialStaffUsers = [],
+  hasInitialQueueData = false,
+  user,
+}: PrincipalClientDeskProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -89,10 +119,10 @@ function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskPr
   );
 
   const [events, setEvents] = useState<CampusEvent[]>(initialEvents);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [communities, setCommunities] = useState<Community[]>([]);
-  const [venues, setVenues] = useState<Venue[]>([]);
-  const [staffUsers, setStaffUsers] = useState<UserProfile[]>([]);
+  const [departments, setDepartments] = useState<Department[]>(initialDepartments);
+  const [communities, setCommunities] = useState<Community[]>(initialCommunities);
+  const [venues, setVenues] = useState<Venue[]>(initialVenues);
+  const [staffUsers, setStaffUsers] = useState<UserProfile[]>(initialStaffUsers);
   const mutationVersionRef = useRef(0);
 
   const loadExecutiveQueue = useCallback(async () => {
@@ -112,8 +142,10 @@ function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskPr
   }, []);
 
   useEffect(() => {
-    loadExecutiveQueue();
-  }, [loadExecutiveQueue]);
+    if (!hasInitialQueueData) {
+      loadExecutiveQueue();
+    }
+  }, [hasInitialQueueData, loadExecutiveQueue]);
 
   // Selected event for split view
   const [selectedEventId, setSelectedEventId] = useState<string | null>(() => {

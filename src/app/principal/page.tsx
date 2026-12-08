@@ -1,11 +1,33 @@
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { withDbRetry } from "@/lib/db";
-import { events, communityMembers } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
-import { formatCampusEvent } from "@/db/adapters";
-import { CampusEvent } from "@/types/database";
-import { PrincipalClientDesk } from "@/features/principal";
+import {
+  events,
+  communityMembers,
+  communities,
+  departments,
+  users,
+  venues,
+} from "@/db/schema";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import {
+  formatCampusEvent,
+  formatCommunity,
+  formatDepartment,
+  formatUser,
+  formatVenue,
+} from "@/db/adapters";
+import type {
+  CampusEvent,
+  Community,
+  Department,
+  UserProfile,
+  Venue,
+} from "@/types/database";
+import {
+  PrincipalClientDesk,
+  type PrincipalUserSession,
+} from "@/features/principal";
 
 export default async function PrincipalDeskPage() {
   const session = await getCurrentUser();
@@ -14,66 +36,145 @@ export default async function PrincipalDeskPage() {
     return null;
   }
 
+  const principalUser: PrincipalUserSession = {
+    id: session.userId,
+    email: session.email,
+    fullName: session.profile?.full_name,
+    role: session.profile?.role,
+    isAdmin: session.isAdmin,
+    isPrincipal: session.isPrincipal,
+    isVicePrincipal: session.isVicePrincipal,
+  };
+
   let initialEvents: CampusEvent[] = [];
+  let initialDepartments: Department[] = [];
+  let initialCommunities: Community[] = [];
+  let initialVenues: Venue[] = [];
+  let initialStaffUsers: UserProfile[] = [];
+  let hasInitialQueueData = false;
+
   try {
-    const rows = await withDbRetry((client) =>
-      client.query.events.findMany({
-        orderBy: [desc(events.startTime)],
+    const eventWith = {
+      community: {
+        columns: {
+          id: true,
+          name: true,
+          slug: true,
+          code: true,
+          scope: true,
+        },
         with: {
-          community: {
-            columns: {
-              id: true,
-              name: true,
-              slug: true,
-              code: true,
-              scope: true,
-            },
+          members: {
+            where: eq(communityMembers.role, "lead"),
             with: {
-              members: {
-                where: eq(communityMembers.role, "lead"),
-                with: {
-                  user: {
-                    columns: {
-                      id: true,
-                      fullName: true,
-                      email: true,
-                    },
-                  },
+              user: {
+                columns: {
+                  id: true,
+                  fullName: true,
+                  email: true,
                 },
               },
             },
           },
-          venue: {
-            columns: {
-              id: true,
-              name: true,
-              building: true,
-              capacity: true,
-            },
-          },
-          creator: {
-            columns: {
-              id: true,
-              fullName: true,
-              email: true,
-              role: true,
-            },
-          },
-          reviewer: {
-            columns: {
-              id: true,
-              fullName: true,
-              email: true,
-              role: true,
-            },
-          },
         },
-      })
-    );
-    initialEvents = rows.map(formatCampusEvent);
+      },
+      venue: {
+        columns: {
+          id: true,
+          name: true,
+          building: true,
+          capacity: true,
+        },
+      },
+      creator: {
+        columns: {
+          id: true,
+          fullName: true,
+          email: true,
+          role: true,
+        },
+      },
+      reviewer: {
+        columns: {
+          id: true,
+          fullName: true,
+          email: true,
+          role: true,
+        },
+      },
+    } as const;
+
+    const [pendingEventRows, recentEventRows, deptRows, commRows, venueRows, staffRows] =
+      await withDbRetry((client) =>
+        Promise.all([
+          client.query.events.findMany({
+            where: eq(events.status, "pending_executive"),
+            orderBy: [desc(events.startTime)],
+            limit: 200,
+            with: eventWith,
+          }),
+          client.query.events.findMany({
+            orderBy: [desc(events.startTime)],
+            limit: 200,
+            with: eventWith,
+          }),
+          client.query.departments.findMany({
+            orderBy: [asc(departments.name)],
+            with: {
+              hod: { columns: { id: true, fullName: true, email: true } },
+              actingHod: { columns: { id: true, fullName: true, email: true } },
+            },
+          }),
+          client.select().from(communities).orderBy(asc(communities.name)),
+          client
+            .select()
+            .from(venues)
+            .where(eq(venues.isActive, true))
+            .orderBy(asc(venues.name)),
+          client
+            .select()
+            .from(users)
+            .where(
+              and(
+                inArray(users.role, [
+                  "staff",
+                  "hod",
+                  "fic",
+                  "principal",
+                  "vice_principal",
+                ]),
+                or(isNull(users.isActive), eq(users.isActive, true)),
+              ),
+            )
+            .orderBy(asc(users.fullName))
+            .limit(500),
+        ])
+      );
+    const seenEventIds = new Set<string>();
+    const mergedEventRows = [...pendingEventRows, ...recentEventRows].filter((row) => {
+      if (seenEventIds.has(row.id)) return false;
+      seenEventIds.add(row.id);
+      return true;
+    });
+    initialEvents = mergedEventRows.map(formatCampusEvent);
+    initialDepartments = deptRows.map(formatDepartment);
+    initialCommunities = commRows.map(formatCommunity);
+    initialVenues = venueRows.map(formatVenue);
+    initialStaffUsers = staffRows.map(formatUser);
+    hasInitialQueueData = true;
   } catch (err) {
     console.warn("[PrincipalDesk] Database query unavailable during server render:", err);
   }
 
-  return <PrincipalClientDesk initialEvents={initialEvents} user={session} />;
+  return (
+    <PrincipalClientDesk
+      initialEvents={initialEvents}
+      initialDepartments={initialDepartments}
+      initialCommunities={initialCommunities}
+      initialVenues={initialVenues}
+      initialStaffUsers={initialStaffUsers}
+      hasInitialQueueData={hasInitialQueueData}
+      user={principalUser}
+    />
+  );
 }
