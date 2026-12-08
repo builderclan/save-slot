@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import {
@@ -23,9 +24,17 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import type { CampusEvent, Community, Department } from "@/types/database";
-import { CategoryBadge, EventDetailModal } from "@/features/events";
-import { DepartmentTeamModal } from "@/components/department-team-modal";
+import { CategoryBadge } from "@/features/events/components/category-badge";
 import { stage2Api } from "../api";
+
+const EventDetailModal = dynamic(
+  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
+  { ssr: false }
+);
+const DepartmentTeamModal = dynamic(
+  () => import("@/components/department-team-modal").then((m) => m.DepartmentTeamModal),
+  { ssr: false }
+);
 
 interface Stage2DeskProps {
   scope: "hod" | "fic";
