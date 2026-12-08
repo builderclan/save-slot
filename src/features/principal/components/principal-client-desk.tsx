@@ -158,6 +158,10 @@ function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskPr
     return events.filter((e) => e.status === "pending_report_verification");
   }, [events]);
 
+  const completedReportEvents = useMemo(() => {
+    return events.filter((e) => e.status === "completed" && Boolean(e.report));
+  }, [events]);
+
   const [nowTimestamp, setNowTimestamp] = useState<number>(0);
   useEffect(() => {
     setNowTimestamp(Date.now());
@@ -454,6 +458,7 @@ function PrincipalClientDeskInner({ initialEvents, user }: PrincipalClientDeskPr
         {activeTab === "reports" && (
           <PrincipalReportsView
             reportEvents={reportVerificationEvents}
+            completedReportEvents={completedReportEvents}
             onRefresh={loadExecutiveQueue}
             onNotify={(msg, type) => showToast(msg, type || "success")}
             onSelectEvent={(ev) => setPreviewEvent(ev)}

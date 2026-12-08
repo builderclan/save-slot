@@ -409,7 +409,15 @@ export async function verifyClosureReport(params: {
         return { ok: false, status: 404, error: "Event not found." };
       }
 
-      if (eventRow.status !== "pending_report_verification") {
+      const canExecutiveReopen =
+        params.scope === "executive" &&
+        params.decision === "request_revision" &&
+        eventRow.status === "completed";
+
+      if (
+        eventRow.status !== "pending_report_verification" &&
+        !canExecutiveReopen
+      ) {
         return {
           ok: false,
           status: 409,
@@ -458,6 +466,18 @@ export async function verifyClosureReport(params: {
       if (params.scope === "executive") {
         if (params.decision === "request_revision") {
           const reason = params.remarks!.trim();
+          if (eventRow.status === "completed") {
+            await tx
+              .update(events)
+              .set({ status: "pending_report_verification", updatedAt: now })
+              .where(eq(events.id, params.eventId));
+
+            await tx
+              .update(eventReports)
+              .set({ updatedAt: now })
+              .where(eq(eventReports.eventId, params.eventId));
+          }
+
           await recordApprovalAudit(tx, {
             eventId: params.eventId,
             stage: "report_verify",

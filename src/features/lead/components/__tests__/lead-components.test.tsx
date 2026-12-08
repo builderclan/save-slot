@@ -262,6 +262,26 @@ describe("LeadEventsList Component", () => {
       />
     );
     expect(futureHtml).not.toContain("File Report");
+
+    const pendingReportHtml = renderToString(
+      <LeadEventsList
+        events={[
+          {
+            ...pastEvent,
+            id: "ev-pending-report",
+            status: "pending_report_verification",
+          },
+        ]}
+        hasActiveFilters={false}
+        onPreview={vi.fn()}
+        onEdit={vi.fn()}
+        onWithdraw={vi.fn()}
+        onFileReport={vi.fn()}
+        onProposeNew={vi.fn()}
+        onResetFilters={vi.fn()}
+      />
+    );
+    expect(pendingReportHtml).toContain("Update Report");
   });
 });
 
