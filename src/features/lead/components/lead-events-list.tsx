@@ -334,17 +334,20 @@ export function LeadEventsList({
                       <span>Dossier</span>
                     </Link>
                   )}
-                  {ev.status === "published" &&
-                    onFileReport &&
-                    !ev.report &&
-                    hasEventEnded(ev.end_time) && (
+                  {((ev.status === "published" && !ev.report && hasEventEnded(ev.end_time)) ||
+                    ev.status === "pending_report_verification") &&
+                    onFileReport && (
                     <button
                       type="button"
                       onClick={() => onFileReport(ev)}
                       className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.98]"
                     >
                       <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>File Report</span>
+                      <span>
+                        {ev.status === "pending_report_verification"
+                          ? "Update Report"
+                          : "File Report"}
+                      </span>
                     </button>
                   )}
                   {ev.status === "published" && (
