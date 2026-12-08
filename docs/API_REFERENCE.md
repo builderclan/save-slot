@@ -1,7 +1,7 @@
-# SaveSlot v1.0.0 — REST API Reference
+# SaveSlot — REST API Reference
 
 **System:** SaveSlot REST API  
-**Version:** `1.0.0` *(Target API Contract — Planned Rebuild from `v0.3.0` POC)*  
+**Version:** `1.0.1`  
 **Protocol:** HTTPS / JSON  
 **Auth:** HTTP-Only Cookie (`saveslot_session`)  
 **Validation:** Zod 4  
@@ -29,10 +29,10 @@ All routes sit under `/api/*`, validate inputs with Zod, and serve a dedicated s
 
 ### 2.1 `GET /api/events`
 
-Returns `published` and `completed` events for the student notice board.
+Returns public campus events (`published`, `pending_report_verification`, and `completed`; `admin` and `principal` callers may also pass `?status=...`).
 
-- **Query Params:** `origin_type` (`community | department | college`), `community_scope` (`internal | external`), `department_id` *(UUID)*, `community_id`, `category`, `start`, `end`, `search`, `limit` (default `50`, max `100`), `offset`.
-- **Privacy:** Never returns `draft`, `pending_*`, `rejected`, `needs_reschedule`, or budget/fund fields.
+- **Query Params:** `originType` (`community | department | college`), `communityScope` (`internal | external`), `departmentId` *(UUID)*, `community` *(slug)*, `status`, `category`, `search`, `limit` (default `150`, max `300`), `offset`.
+- **Privacy:** Never returns `draft`, `pending_stage2`, `pending_executive`, `rejected`, `needs_reschedule`, or budget/fund fields to unauthenticated or non-executive callers.
 
 ### 2.2 `GET /api/departments`, `GET /api/communities`, `GET /api/venues`
 
@@ -40,7 +40,7 @@ Returns `published` and `completed` events for the student notice board.
 - `GET /api/communities`: Active communities (`id`, `name`, `slug`, `code`, `scope`, `category`, `logo_url`).
 - `GET /api/venues`: Active campus venues (`id`, `name`, `building`, `capacity`).
 
-### 2.3 `GET /api/verify/[code]`
+### 2.3 `GET /api/verify/[...code]`
 
 Public QR verification lookup by `reference_number` (e.g. `AISAT/2026-27/CSE/014`, URL-encoded) or `event.id`.
 
@@ -131,20 +131,22 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 
 ## 7. Admin IT & Operations (`/api/admin/*`)
 
-*Requires `admin`. **No event approval or rejection endpoints live here.***
+*Requires `admin` (read endpoints also allow `principal`/`vice_principal` where noted). Legacy `DELETE /api/admin/events/[id]` requires `admin`; `POST /api/admin/events/[id]/status` delegates to executive approval (`principal`/`vice_principal`).*
 
-- `GET / PATCH /api/admin/settings`: Update `college_settings` (college name, `short_code` prefix, letterhead subtitle, logo URL, academic year start month).
-- `GET / POST / PATCH / DELETE /api/admin/departments`: Manage departments (`CSE`, `ECE`, `EEE`, `AI`, `ME`, `CE`), assign `hod_user_id` & `acting_hod_user_id`, and emergency `is_acting_hod_active` toggle.
+- `GET / PATCH /api/admin/settings`: Update `college_settings` (college name, `short_code` prefix, letterhead subtitle, logo URL, academic year start month, and scheduling policy settings `allow_sundays`, `campus_open_time`, `campus_close_time`).
+- `GET / POST /api/admin/departments` & `GET / PATCH / DELETE /api/admin/departments/[id]`: Manage departments (`CSE`, `ECE`, `EEE`, `AI`, `ME`, `CE`), assign `hod_user_id` & `acting_hod_user_id`, and emergency `is_acting_hod_active` toggle.
 - `GET / POST / DELETE /api/admin/departments/[id]/members`: List, add/reactivate (`coordinator` | `staff`), and remove `department_members` who are authorized to propose official events for that department (accessible to `admin`, `principal`, `vice_principal`, and the scoped `hod` / acting HOD).
-- `GET / POST / PATCH /api/admin/communities` & `POST / DELETE /api/admin/communities/[id]/members`: Manage Internal/External communities (`scope`, `code`) and link `lead` / `fic` users.
-- `GET / POST / PATCH /api/admin/venues`: Campus venue CRUD.
-- `GET / POST / PATCH / DELETE /api/admin/users`: Create and manage staff/lead/approver accounts (`role`, `department_id`, `designation`).
+- `GET / POST /api/admin/communities`, `GET / PATCH / DELETE /api/admin/communities/[id]`, & `POST / DELETE /api/admin/communities/[id]/members`: Manage Internal/External communities (`scope`, `code`) and link `lead` / `fic` users.
+- `GET / POST / PATCH /api/admin/venues` & `PATCH / DELETE /api/admin/venues/[id]`: Campus venue CRUD.
+- `GET / POST /api/admin/users` & `GET / PATCH / DELETE /api/admin/users/[id]`: Create and manage staff/lead/approver accounts (`role`, `department_id`, `designation`).
+
+*(Legacy lead endpoints `GET / POST /api/lead/events` and `PUT / DELETE /api/lead/events/[id]` remain supported and delegate to the same transactional Stage 2 workflow helpers as `/api/workspace/events`.)*
 
 ---
 
 ## 8. Reports & Notifications
 
-### 8.1 Reports & Closure (`/api/reports/*`, `/api/workspace/events/[id]/report`, `/api/verify/[code]`)
+### 8.1 Reports & Closure (`/api/reports/*`, `/api/workspace/events/[id]/report`, `/api/verify/[...code]`)
 
 *Scoped by role: P/VP (all campus), HOD (department events), FIC (assigned communities), Lead/Staff (own events).*
 
@@ -154,7 +156,7 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 - `PATCH /api/principal/events/[id]/report/verify`: Executive report verification; marks event `completed`.
 - `GET /api/reports/events/[id]`: Full dossier payload (metadata, mentors, estimated vs. actual funds, NAAC/NBA summary, chronological `event_approvals`, QR verify URL).
 - `GET /api/reports/summary`: Consolidated register filtered by `academicYear`, `startDate`, `endDate`, `originType`, `communityScope`, `departmentId`, `status`, `search`; supports `?format=csv`.
-- `GET /api/verify/[code]`: Public unauthenticated QR verification endpoint returning reference metadata & approval trail (no funds, rejection notes, or personal contacts).
+- `GET /api/verify/[...code]`: Public unauthenticated QR verification endpoint returning reference metadata & approval trail (no funds, rejection notes, or personal contacts).
 
 ### 8.2 Notifications (`/api/notifications/*`)
 
