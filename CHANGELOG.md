@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Premature Closure Reports (`#113`)**: Organizers can no longer file a post-event closure report before an event has ended—the **File Report** action is now hidden until the event's end time passes, and the API rejects early submissions.
 - **Department Event Access Control**: Club leads and students can no longer propose official department events just because a department is listed on their profile. Only HODs, Acting HODs, department staff, executives, and explicitly assigned department team members can now select a department as the primary host.
 
 ## [1.0.1] - 2026-12-05
