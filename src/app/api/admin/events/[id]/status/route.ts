@@ -14,7 +14,13 @@ export async function POST(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || !session.isPrincipal) {
+    if (!session) {
+      return NextResponse.json(
+        { error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+    if (!session.isPrincipal) {
       return NextResponse.json(
         { error: "Unauthorized access: Principal or Vice Principal approval authority required" },
         { status: 403 }

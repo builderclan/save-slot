@@ -38,10 +38,16 @@ export async function PUT(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || !hasWorkspaceAccess(session)) {
+    if (!session) {
       return NextResponse.json(
         { error: "Unauthorized access" },
         { status: 401 },
+      );
+    }
+    if (!hasWorkspaceAccess(session)) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403 },
       );
     }
 
@@ -286,10 +292,16 @@ export async function DELETE(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || !hasWorkspaceAccess(session)) {
+    if (!session) {
       return NextResponse.json(
         { error: "Unauthorized access" },
         { status: 401 },
+      );
+    }
+    if (!hasWorkspaceAccess(session)) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403 },
       );
     }
 

@@ -12,7 +12,10 @@ const actingHodUsers = aliasedTable(users, "acting_hod_users");
 export async function GET() {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isAdmin && !session.isPrincipal)) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
@@ -64,7 +67,10 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const session = await getCurrentUser();
-    if (!session || !session.isAdmin) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin) {
       return NextResponse.json({ error: "Unauthorized admin access" }, { status: 403 });
     }
 

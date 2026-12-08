@@ -92,7 +92,7 @@ describe("DELETE /api/admin/events/[id]", () => {
     mockDelete.mockReturnValue({ where: mockDeleteWhere });
   });
 
-  it("should return 403 when session is missing", async () => {
+  it("should return 401 when session is missing", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(null);
 
     const req = new Request("http://localhost/api/admin/events/event-uuid-1", {
@@ -100,9 +100,9 @@ describe("DELETE /api/admin/events/[id]", () => {
     });
 
     const res = await DELETE(req, { params: mockParams });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
     const data = await res.json();
-    expect(data.error).toBe("Unauthorized admin access");
+    expect(data.error).toBe("Authentication required");
   });
 
   it("should return 403 when user is not an admin", async () => {

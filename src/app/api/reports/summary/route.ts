@@ -45,7 +45,9 @@ export async function GET(request: Request) {
 
     if (searchParams.get("format") === "csv") {
       const csv = formatSummaryCsv(result.data.rows);
-      const filename = `saveslot-register-${filters.academicYear || "all"}.csv`;
+      const safeAcademicYear =
+        (filters.academicYear || "all").replace(/[^a-zA-Z0-9_-]/g, "") || "all";
+      const filename = `saveslot-register-${safeAcademicYear}.csv`;
       return new NextResponse(csv, {
         status: 200,
         headers: {

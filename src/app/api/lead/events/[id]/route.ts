@@ -16,10 +16,16 @@ export async function PUT(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isLead && !session.isAdmin)) {
+    if (!session) {
       return NextResponse.json(
         { error: "Unauthorized access" },
         { status: 401 },
+      );
+    }
+    if (!session.isLead && !session.isAdmin) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403 },
       );
     }
 
@@ -189,10 +195,16 @@ export async function DELETE(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isLead && !session.isAdmin)) {
+    if (!session) {
       return NextResponse.json(
         { error: "Unauthorized access" },
         { status: 401 },
+      );
+    }
+    if (!session.isLead && !session.isAdmin) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403 },
       );
     }
 

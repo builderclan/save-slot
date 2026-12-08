@@ -22,8 +22,11 @@ function slugify(text: string): string {
 export async function GET(request?: Request) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isLead && !session.isAdmin && !session.isPrincipal)) {
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+    }
+    if (!session.isLead && !session.isAdmin && !session.isPrincipal) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const url = request ? new URL(request.url) : null;
@@ -111,8 +114,11 @@ export async function GET(request?: Request) {
 export async function POST(request: Request) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isLead && !session.isAdmin)) {
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+    }
+    if (!session.isLead && !session.isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const rawBody = await request.json().catch(() => null);

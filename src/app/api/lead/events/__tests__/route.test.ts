@@ -94,7 +94,7 @@ describe("Lead Events API - GET /api/lead/events", () => {
     expect(data.error).toBe("Unauthorized access");
   });
 
-  it("returns 401 when user is a student without lead or admin role", async () => {
+  it("returns 403 when user is a student without lead or admin role", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({
       userId: "u-student",
       isLead: false,
@@ -104,7 +104,7 @@ describe("Lead Events API - GET /api/lead/events", () => {
     } as unknown as AuthSession);
 
     const res = await GET();
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(403);
   });
 
   it("returns empty events array immediately if lead has no assigned communities", async () => {

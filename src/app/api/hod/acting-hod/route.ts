@@ -16,7 +16,10 @@ const HodToggleSchema = z.object({
 export async function PATCH(request: Request) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isHod && !session.isActingHod)) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isHod && !session.isActingHod) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
