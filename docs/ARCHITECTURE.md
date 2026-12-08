@@ -1,6 +1,6 @@
-# SaveSlot v1.0.0 — System Architecture & Technical Specifications
+# SaveSlot — System Architecture & Technical Specifications
 
-**Version:** `1.0.0` *(Target Architecture — Dedicated 1-Host, 1-DB per College)*  
+**Version:** `1.0.1` *(Dedicated 1-Host, 1-DB per College)*  
 **Stack:** Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS v4, Drizzle ORM, PostgreSQL (Supabase)
 
 ---
@@ -319,20 +319,21 @@ src/
 │   └── notifications/     # NotificationDispatcher (In-App v1.0.0; WhatsApp adapter TODO)
 ├── features/              # Client UI vertical slices (Component -> Hook -> api-client.ts)
 │   ├── events/            # Public Notice Board, origin/dept filters, Internal/External badges
-│   ├── workspace/         # Unified proposer workspace (/lead & /staff), co-host picker, closure form
+│   ├── lead/              # Unified proposer workspace (/lead & /staff), ProposeEventModal, closure form
+│   ├── conflicts/         # Conflict checker client API
+│   ├── venues/            # Venue client API
 │   ├── stage2/            # /fic & /hod approval queues, Acting HOD toggle, report verification
 │   ├── principal/         # /principal executive triage, College events, overrides, Acting HOD fallback
 │   ├── admin/             # /admin IT & Ops: Settings, Depts, Communities, Venues, Users
 │   ├── reports/           # Printable A4 Event Dossier & Consolidated Register UI
-│   ├── verify/            # Public /verify/[code] read-only authenticity verification
+│   ├── verify/            # Public /verify/[...code] read-only authenticity verification
 │   ├── notifications/     # In-app notification inbox UI
 │   └── auth/              # Login & password recovery UI clients
 ├── components/
 │   ├── ui/                # Pure shared primitives (Button, Modal, StatusBadge, PrintLayout)
 │   └── layout/            # Shared Navbar + Notification Bell
 ├── db/
-│   ├── schema/            # Normalized Drizzle table definitions & relations
-│   ├── queries/           # Reused/complex Drizzle queries accepting db or tx
+│   ├── schema/            # Normalized Drizzle table definitions & relations (incl. department_members, scheduling policy)
 │   └── adapters.ts        # DB row -> API response formatters
 └── lib/                   # Isomorphic helpers safe on client + server
     ├── db.ts              # Pooled Drizzle client & transaction helpers

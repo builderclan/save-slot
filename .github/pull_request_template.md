@@ -48,6 +48,7 @@ Describe how you tested these changes.
   - [ ] `pnpm build` verified (production Next.js 16 / Turbopack build succeeds)
   - [ ] Database migrations verified (`pnpm db:migrate:check` / `pnpm db:migrate:status` if applicable)
 - [ ] Mobile responsive layout verified (tested on 360px viewport e.g. Galaxy A55)
+- [ ] Updated `CHANGELOG.md` / `docs/API_REFERENCE.md` if endpoints, env vars, or behavior changed
 - [ ] No secrets, credentials, or sensitive `.env` values committed
 
 ## Screenshots or Recordings (if UI changes)
