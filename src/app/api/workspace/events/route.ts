@@ -24,8 +24,11 @@ import {
 export async function GET() {
   try {
     const session = await getCurrentUser();
-    if (!session || !hasWorkspaceAccess(session)) {
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+    }
+    if (!hasWorkspaceAccess(session)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const [rows, overdueReports] = await withDbRetry((client) =>
@@ -51,8 +54,11 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const session = await getCurrentUser();
-    if (!session || !hasWorkspaceAccess(session)) {
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+    }
+    if (!hasWorkspaceAccess(session)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const rawBody = await request.json().catch(() => null);

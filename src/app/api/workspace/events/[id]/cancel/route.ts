@@ -17,8 +17,11 @@ export async function POST(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || !hasWorkspaceAccess(session)) {
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+    }
+    if (!hasWorkspaceAccess(session)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { id } = await params;

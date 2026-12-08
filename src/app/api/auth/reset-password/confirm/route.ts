@@ -34,10 +34,17 @@ export async function POST(request: Request) {
     });
 
     if (updateError) {
-      return NextResponse.json(
-        { error: updateError.message || "Failed to update password." },
-        { status: 400 }
-      );
+      console.warn("[POST /api/auth/reset-password/confirm] updateUser failed:", updateError.message);
+      const lower = updateError.message.toLowerCase();
+      let safeMessage = "Failed to update password. Please try again.";
+      if (lower.includes("same password") || lower.includes("different from the old")) {
+        safeMessage = "New password must be different from the old password.";
+      } else if (lower.includes("weak") || lower.includes("at least")) {
+        safeMessage = "Password does not meet minimum strength requirements.";
+      } else if (lower.includes("session") || lower.includes("expired")) {
+        safeMessage = "Password reset session has expired. Please request a new link.";
+      }
+      return NextResponse.json({ error: safeMessage }, { status: 400 });
     }
 
     // Invalidate the recovery session so the user must sign in cleanly with their new credentials
