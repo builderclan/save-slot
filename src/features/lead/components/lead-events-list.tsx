@@ -38,6 +38,10 @@ export interface LeadEventsListProps {
   onResetFilters: () => void;
 }
 
+export function hasEventEnded(endTime: string): boolean {
+  return parseISO(endTime).getTime() <= Date.now();
+}
+
 export function getRelativeDateBadge(startTime: string) {
   const date = parseISO(startTime);
   const today = new Date();
@@ -330,7 +334,10 @@ export function LeadEventsList({
                       <span>Dossier</span>
                     </Link>
                   )}
-                  {ev.status === "published" && onFileReport && !ev.report && (
+                  {ev.status === "published" &&
+                    onFileReport &&
+                    !ev.report &&
+                    hasEventEnded(ev.end_time) && (
                     <button
                       type="button"
                       onClick={() => onFileReport(ev)}

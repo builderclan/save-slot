@@ -178,6 +178,14 @@ export async function submitClosureReport(params: {
       }
 
       const now = new Date();
+      if (new Date(eventRow.endTime).getTime() > now.getTime()) {
+        return {
+          ok: false,
+          status: 409,
+          error: "Closure reports can only be filed after the event has ended.",
+        };
+      }
+
       const [existingReport] = await tx
         .select({ id: eventReports.id })
         .from(eventReports)
