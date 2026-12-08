@@ -147,7 +147,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 overflow-hidden sm:overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 overflow-hidden sm:overflow-y-auto overscroll-contain">
       {/* Backdrop (visible on sm+ screens) */}
       <div
         className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs transition-opacity hidden sm:block animate-in fade-in duration-150"
