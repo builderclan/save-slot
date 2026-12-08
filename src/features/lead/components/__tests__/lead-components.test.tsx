@@ -218,6 +218,51 @@ describe("LeadEventsList Component", () => {
     const futureDate = new Date(Date.now() + 86400000 * 4).toISOString();
     expect(getRelativeDateBadge(futureDate).label).toMatch(/In \d+ days/);
   });
+
+  it("only shows File Report for published events after end_time has passed", () => {
+    const pastEvent = {
+      ...mockEvents[0],
+      id: "ev-past",
+      status: "published" as const,
+      start_time: new Date(Date.now() - 86400000 * 2).toISOString(),
+      end_time: new Date(Date.now() - 86400000 * 2 + 3600000).toISOString(),
+    };
+    const futureEvent = {
+      ...mockEvents[0],
+      id: "ev-future",
+      status: "published" as const,
+      start_time: new Date(Date.now() + 86400000 * 2).toISOString(),
+      end_time: new Date(Date.now() + 86400000 * 2 + 3600000).toISOString(),
+    };
+
+    const pastHtml = renderToString(
+      <LeadEventsList
+        events={[pastEvent]}
+        hasActiveFilters={false}
+        onPreview={vi.fn()}
+        onEdit={vi.fn()}
+        onWithdraw={vi.fn()}
+        onFileReport={vi.fn()}
+        onProposeNew={vi.fn()}
+        onResetFilters={vi.fn()}
+      />
+    );
+    expect(pastHtml).toContain("File Report");
+
+    const futureHtml = renderToString(
+      <LeadEventsList
+        events={[futureEvent]}
+        hasActiveFilters={false}
+        onPreview={vi.fn()}
+        onEdit={vi.fn()}
+        onWithdraw={vi.fn()}
+        onFileReport={vi.fn()}
+        onProposeNew={vi.fn()}
+        onResetFilters={vi.fn()}
+      />
+    );
+    expect(futureHtml).not.toContain("File Report");
+  });
 });
 
 describe("LeadWithdrawModal Component", () => {
