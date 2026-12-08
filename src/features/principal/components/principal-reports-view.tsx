@@ -9,11 +9,11 @@ import {
   MapPin,
   Printer,
   Users,
-  X,
   XCircle,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
+import { Modal } from "@/components/ui/modal";
 import { principalApi } from "../api";
 
 interface PrincipalReportsViewProps {
@@ -249,34 +249,20 @@ export function PrincipalReportsView({
       )}
 
       {/* Report Revision Remarks Modal */}
-      {revisingEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs"
-            onClick={() => setRevisingEvent(null)}
-          />
-          <form
-            onSubmit={handleRevisionSubmit}
-            className="relative w-full max-w-md rounded-2xl border border-zinc-200 bg-white shadow-2xl p-5 sm:p-6 z-10 space-y-4"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900">
-                  Request Closure Report Revision
-                </h3>
-                <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-xs">
-                  {revisingEvent.title}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRevisingEvent(null)}
-                className="p-1 text-zinc-400 hover:text-zinc-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(revisingEvent)}
+        onClose={() => setRevisingEvent(null)}
+        title="Request Closure Report Revision"
+        description={revisingEvent?.title}
+        disabled={Boolean(revisingEvent && busyIds.has(revisingEvent.id))}
+      >
+        <form onSubmit={handleRevisionSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="principal-revision-remarks" className="sr-only">
+              Closure report revision remarks
+            </label>
             <textarea
+              id="principal-revision-remarks"
               rows={3}
               required
               value={revisionRemarks}
@@ -284,28 +270,30 @@ export function PrincipalReportsView({
               placeholder="Specify what needs correction (e.g., attendance count, fund receipt, or NAAC outcomes)..."
               className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/30"
             />
-            {revisionError && (
-              <p className="text-xs text-rose-600 font-medium">{revisionError}</p>
-            )}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRevisingEvent(null)}
-                className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busyIds.has(revisingEvent.id)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-              >
-                {busyIds.has(revisingEvent.id) ? "Sending..." : "Send Revision Request"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+          {revisionError && (
+            <p className="text-xs text-rose-600 font-medium">{revisionError}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRevisingEvent(null)}
+              className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!revisingEvent || busyIds.has(revisingEvent.id)}
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            >
+              {revisingEvent && busyIds.has(revisingEvent.id)
+                ? "Sending..."
+                : "Send Revision Request"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

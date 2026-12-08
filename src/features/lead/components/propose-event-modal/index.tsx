@@ -365,11 +365,26 @@ export function ProposeEventModal({
     return comm ? `${comm.name} (${comm.scope || "internal"})` : communityName || "Community Event";
   }, [originType, departments, hostDepartmentId, leadCommunities, communities, hostCommunityId, communityName]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto">
-      <div className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs" onClick={onClose} />
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, submitting]);
 
-      <div className="relative w-full max-w-2xl rounded-2xl border border-zinc-200/90 bg-white text-zinc-900 shadow-2xl overflow-hidden z-10 my-auto flex flex-col max-h-[94vh] sm:max-h-[92vh]">
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto overscroll-contain">
+      <div className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs" onClick={onClose} aria-hidden="true" />
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="propose-event-modal-title"
+        className="relative w-full max-w-2xl rounded-2xl border border-zinc-200/90 bg-white text-zinc-900 shadow-2xl overflow-hidden z-10 my-auto flex flex-col max-h-[94vh] sm:max-h-[92vh]"
+      >
         {/* Header */}
         <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-zinc-100 flex items-center justify-between gap-2.5 bg-white shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -378,7 +393,7 @@ export function ProposeEventModal({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <h2 className="text-sm sm:text-base font-semibold text-zinc-900 tracking-tight truncate">
+                <h2 id="propose-event-modal-title" className="text-sm sm:text-base font-semibold text-zinc-900 tracking-tight truncate">
                   {isEditMode
                     ? initialEvent?.status === "needs_reschedule"
                       ? "Reschedule & Resubmit"

@@ -19,6 +19,7 @@ import {
 import { PrincipalInboxView } from "./principal-inbox-view";
 import { DEFAULT_REJECTION_PRESETS } from "./principal-rejection-modal";
 import { NotificationBanner, type NotificationType } from "@/components/ui/notification-banner";
+import { Modal } from "@/components/ui/modal";
 
 const EventDetailModal = dynamic(
   () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
@@ -542,50 +543,52 @@ function PrincipalClientDeskInner({
       )}
 
       {/* 7-DAY ADVANCE NOTICE OVERRIDE MODAL */}
-      {leadOverrideTargetId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs"
-            onClick={() => setLeadOverrideTargetId(null)}
+      <Modal
+        isOpen={Boolean(leadOverrideTargetId)}
+        onClose={() => setLeadOverrideTargetId(null)}
+        title="Confirm 7-Day Notice Policy Override"
+        disabled={Boolean(leadOverrideTargetId && actionInProgress === leadOverrideTargetId)}
+        className="border-amber-200"
+      >
+        <p className="text-xs text-zinc-600 leading-relaxed">
+          You are overriding the 7-day advance notice policy. This executive override and your reason will be logged in the audit trail and printable report.
+        </p>
+        <div>
+          <label htmlFor="lead-override-reason" className="sr-only">
+            Executive override note
+          </label>
+          <input
+            id="lead-override-reason"
+            type="text"
+            value={leadOverrideReason}
+            onChange={(e) => setLeadOverrideReason(e.target.value)}
+            placeholder="Optional executive override note..."
+            className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs"
           />
-          <div className="relative w-full max-w-md rounded-2xl border border-amber-200 bg-white shadow-2xl p-5 sm:p-6 z-10 space-y-4">
-            <h3 className="text-sm font-bold text-zinc-900">
-              Confirm 7-Day Notice Policy Override
-            </h3>
-            <p className="text-xs text-zinc-600 leading-relaxed">
-              You are overriding the 7-day advance notice policy. This executive override and your reason will be logged in the audit trail and printable report.
-            </p>
-            <input
-              type="text"
-              value={leadOverrideReason}
-              onChange={(e) => setLeadOverrideReason(e.target.value)}
-              placeholder="Optional executive override note..."
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setLeadOverrideTargetId(null)}
-                className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={actionInProgress === leadOverrideTargetId}
-                onClick={() =>
-                  executeApprove(leadOverrideTargetId, true, leadOverrideReason.trim())
-                }
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-              >
-                {actionInProgress === leadOverrideTargetId
-                  ? "Publishing..."
-                  : "Override & Publish"}
-              </button>
-            </div>
-          </div>
         </div>
-      )}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setLeadOverrideTargetId(null)}
+            className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!leadOverrideTargetId || actionInProgress === leadOverrideTargetId}
+            onClick={() =>
+              leadOverrideTargetId &&
+              executeApprove(leadOverrideTargetId, true, leadOverrideReason.trim())
+            }
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+          >
+            {leadOverrideTargetId && actionInProgress === leadOverrideTargetId
+              ? "Publishing..."
+              : "Override & Publish"}
+          </button>
+        </div>
+      </Modal>
 
       {/* STUDENT DETAIL PREVIEW MODAL */}
       {previewEvent && (

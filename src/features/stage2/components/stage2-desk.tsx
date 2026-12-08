@@ -25,6 +25,7 @@ import {
 import { useAuth } from "@/context/auth-context";
 import type { CampusEvent, Community, Department } from "@/types/database";
 import { CategoryBadge } from "@/features/events/components/category-badge";
+import { Modal } from "@/components/ui/modal";
 import { stage2Api } from "../api";
 
 const EventDetailModal = dynamic(
@@ -659,109 +660,76 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
       </div>
 
       {/* Mandatory Rejection Reason Modal */}
-      {rejectingEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs"
-            onClick={() => setRejectingEvent(null)}
-          />
-          <form
-            onSubmit={handleRejectSubmit}
-            className="relative w-full max-w-md rounded-2xl border border-zinc-200 bg-white shadow-2xl p-5 sm:p-6 z-10 space-y-4"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900">Return Proposal for Revision</h3>
-                <p className="text-xs text-zinc-500 mt-0.5 line-clamp-1">{rejectingEvent.title}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRejectingEvent(null)}
-                className="p-1 text-zinc-400 hover:text-zinc-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      <Modal
+        isOpen={Boolean(rejectingEvent)}
+        onClose={() => setRejectingEvent(null)}
+        title="Return Proposal for Revision"
+        description={rejectingEvent?.title}
+        disabled={Boolean(rejectingEvent && busyEventIds.has(rejectingEvent.id))}
+      >
+        <form onSubmit={handleRejectSubmit} className="space-y-4">
+          {rejectError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+              {rejectError}
             </div>
+          )}
 
-            {rejectError && (
-              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                {rejectError}
-              </div>
-            )}
+          <div>
+            <label
+              htmlFor="stage2-rejection-remarks"
+              className="block text-xs font-semibold text-zinc-900 mb-1.5"
+            >
+              Rejection Remarks <span className="text-rose-500">*</span>
+            </label>
+            <textarea
+              id="stage2-rejection-remarks"
+              rows={3}
+              required
+              value={rejectionReason}
+              onChange={(e) => setRejectionReason(e.target.value)}
+              placeholder="Explain what the organizer should revise before resubmitting..."
+              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+            />
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-zinc-900 mb-1.5">
-                Rejection Remarks <span className="text-rose-500">*</span>
-              </label>
-              <textarea
-                rows={3}
-                required
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="Explain what the organizer should revise before resubmitting..."
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRejectingEvent(null)}
-                className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busyEventIds.has(rejectingEvent.id)}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-              >
-                {busyEventIds.has(rejectingEvent.id) ? "Returning..." : "Confirm Rejection"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRejectingEvent(null)}
+              className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!rejectingEvent || busyEventIds.has(rejectingEvent.id)}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            >
+              {rejectingEvent && busyEventIds.has(rejectingEvent.id)
+                ? "Returning..."
+                : "Confirm Rejection"}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <EventDetailModal event={previewEvent} onClose={() => setPreviewEvent(null)} />
 
       {/* Closure Report Revision Remarks Modal */}
-      {revisingReportEvent && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="stage2-revision-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-        >
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs"
-            onClick={() => setRevisingReportEvent(null)}
-          />
-          <form
-            onSubmit={handleRevisionSubmit}
-            className="relative w-full max-w-md rounded-2xl border border-zinc-200 bg-white shadow-2xl p-5 sm:p-6 z-10 space-y-4"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3
-                  id="stage2-revision-dialog-title"
-                  className="text-sm font-bold text-zinc-900"
-                >
-                  Request Closure Report Revision
-                </h3>
-                <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-xs">
-                  {revisingReportEvent.title}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRevisingReportEvent(null)}
-                className="p-1 text-zinc-400 hover:text-zinc-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(revisingReportEvent)}
+        onClose={() => setRevisingReportEvent(null)}
+        title="Request Closure Report Revision"
+        description={revisingReportEvent?.title}
+        disabled={Boolean(revisingReportEvent && busyEventIds.has(revisingReportEvent.id))}
+      >
+        <form onSubmit={handleRevisionSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="stage2-revision-remarks" className="sr-only">
+              Closure report revision remarks
+            </label>
             <textarea
+              id="stage2-revision-remarks"
               rows={3}
               required
               value={revisionRemarks}
@@ -769,28 +737,30 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
               placeholder="Explain what needs correction (minimum 5 characters)..."
               className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/30"
             />
-            {revisionError && (
-              <p className="text-xs text-rose-600 font-medium">{revisionError}</p>
-            )}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRevisingReportEvent(null)}
-                className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busyEventIds.has(revisingReportEvent.id)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-              >
-                {busyEventIds.has(revisingReportEvent.id) ? "Sending..." : "Send Revision Request"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+          {revisionError && (
+            <p className="text-xs text-rose-600 font-medium">{revisionError}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRevisingReportEvent(null)}
+              className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!revisingReportEvent || busyEventIds.has(revisingReportEvent.id)}
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            >
+              {revisingReportEvent && busyEventIds.has(revisingReportEvent.id)
+                ? "Sending..."
+                : "Send Revision Request"}
+            </button>
+          </div>
+        </form>
+      </Modal>
       {scope === "hod" && (
         <DepartmentTeamModal
           isOpen={Boolean(teamDepartment)}

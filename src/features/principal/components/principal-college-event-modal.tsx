@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { addDays, format } from "date-fns";
-import { AlertTriangle, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Sparkles } from "lucide-react";
 import { Select } from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
 import { CATEGORIES, PRESET_COVERS } from "@/features/lead/components/propose-event-modal/types";
 import { EventCategory, UserProfile, Venue } from "@/types/database";
 import { CollegeCollisionItem, principalApi } from "../api";
@@ -103,35 +104,21 @@ export function PrincipalCollegeEventModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs" onClick={onClose} />
-
-      <form
-        onSubmit={(e) => handleSubmit(e)}
-        className="relative w-full max-w-xl rounded-2xl border border-zinc-200 bg-white shadow-2xl overflow-hidden z-10 my-auto flex flex-col max-h-[92vh]"
-      >
-        <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900">Schedule Institutional College Event</h2>
-              <p className="text-[11px] text-zinc-500">
-                Auto-publishes immediately with atomic College reference code
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-zinc-400 hover:text-zinc-700 rounded-lg cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Schedule Institutional College Event"
+      description="Auto-publishes immediately with atomic College reference code"
+      maxWidth="xl"
+      disabled={submitting}
+      icon={
+        <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700">
+          <Sparkles className="w-4 h-4" />
         </div>
-
-        <div className="p-5 overflow-y-auto space-y-4 text-xs">
+      }
+    >
+      <form onSubmit={(e) => handleSubmit(e)} className="space-y-4">
+        <div className="max-h-[65vh] overflow-y-auto pr-1 space-y-4 text-xs">
           {error && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -275,7 +262,7 @@ export function PrincipalCollegeEventModal({
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-zinc-100 bg-zinc-50 flex items-center justify-end gap-2">
+        <div className="pt-3 border-t border-zinc-100 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -296,6 +283,6 @@ export function PrincipalCollegeEventModal({
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
