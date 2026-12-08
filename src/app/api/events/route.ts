@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { withDbRetry } from "@/lib/db";
 import {
   events,
@@ -84,6 +85,9 @@ export async function GET(request: Request) {
     }
 
     if (departmentId && departmentId !== "all") {
+      if (!z.string().uuid().safeParse(departmentId).success) {
+        return NextResponse.json({ error: "Invalid departmentId" }, { status: 400 });
+      }
       conditions.push(eq(events.departmentId, departmentId));
     }
 

@@ -115,7 +115,8 @@ export async function GET(
               notInArray(users.role, ["admin", "principal", "vice_principal"]),
             ),
           )
-          .orderBy(asc(users.fullName)),
+          .orderBy(asc(users.fullName))
+          .limit(500),
       ]);
 
       return {

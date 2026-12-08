@@ -84,7 +84,9 @@ describe("Department Members API (/api/admin/departments/[id]/members)", () => {
           from: () => ({
             where: () => ({
               limit: vi.fn().mockResolvedValue([{ id: DEPT_ID, name: "CSE", code: "CSE" }]),
-              orderBy: vi.fn().mockResolvedValue([]),
+              orderBy: () => ({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
             }),
             innerJoin: () => ({
               where: () => ({
