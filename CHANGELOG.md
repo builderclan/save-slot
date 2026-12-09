@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Multi-Community User Assignments (`#128`)**: Admins can now assign multiple communities with independent per-community roles (`lead`, `fic`, `member`) to teachers and student leads in `/admin` User Accounts, and edit or remove individual community memberships without wiping other assigned roles.
 - **Premature Closure Reports (`#113`)**: Organizers can no longer file a post-event closure report before an event has ended—the **File Report** action is now hidden until the event's end time passes, and the API rejects early submissions.
 - **Department Event Access Control**: Club leads and students can no longer propose official department events just because a department is listed on their profile. Only HODs, Acting HODs, department staff, executives, and explicitly assigned department team members can now select a department as the primary host.
 - **Accessibility & Mobile 360px Polish (`#121`)**: Standardized modals with keyboard `Escape` closing, focus trapping, and proper screen-reader labels, added accessible labels to search controls, and fixed horizontal overflow on 360px mobile screens for the notification inbox and report tables.
