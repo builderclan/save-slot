@@ -153,6 +153,31 @@ describe("Admin Modular Components & Modals (v1.0.0)", () => {
       expect(html).toContain("elena@aisat.ac.in");
       expect(html).toContain("Elena Rostova");
       expect(html).toContain("Account Active");
+      expect(html).toContain("1 selected");
+    });
+
+    it("renders multiple assigned communities from community_memberships", () => {
+      const multiCommUser: AdminUserRow = {
+        ...mockUserRow,
+        community_memberships: [
+          { community_id: "comm-1", community_name: "Coding Club", community_code: "CC", role: "fic" },
+          { community_id: "comm-2", community_name: "IEEE Student Branch", community_code: "IEEE", role: "member" },
+        ],
+      };
+      const html = renderToString(
+        <AdminEditUserModal
+          isOpen={true}
+          onClose={vi.fn()}
+          onSubmit={vi.fn()}
+          user={multiCommUser}
+          communities={dummyCommunities}
+          departments={dummyDepartments}
+        />
+      );
+      expect(html).toContain("2 selected");
+      expect(html).toContain("Clear all");
+      expect(html).toContain("Coding Club");
+      expect(html).toContain("IEEE Student Branch");
     });
   });
 

@@ -124,12 +124,20 @@ export interface UserProfile {
   created_at?: string;
 }
 
+export interface UserCommunityAssignment {
+  community_id: string;
+  community_name: string;
+  community_code?: string | null;
+  role: "lead" | "fic" | "member";
+}
+
 export interface AdminUserRow extends UserProfile {
   department_name?: string | null;
   department_code?: string | null;
   community_id?: string | null;
   community_name?: string | null;
   community_member_role?: "lead" | "fic" | "member" | null;
+  community_memberships?: UserCommunityAssignment[];
 }
 
 export type TargetAudience =

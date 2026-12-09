@@ -434,10 +434,7 @@ export function useAdminDashboard() {
           role: data.role,
           designation: data.designation || null,
           departmentId: data.departmentId || null,
-          communityId: data.communityId || null,
-          communityMemberRole: data.communityId
-            ? data.communityMemberRole
-            : undefined,
+          communityAssignments: data.communityAssignments,
         });
         const refreshed = await loadData(true);
         setShowAddUserModal(false);
@@ -471,10 +468,7 @@ export function useAdminDashboard() {
           role: data.role,
           designation: data.designation || null,
           departmentId: data.departmentId || null,
-          communityId: data.communityId || null,
-          communityMemberRole: data.communityId
-            ? data.communityMemberRole
-            : undefined,
+          communityAssignments: data.communityAssignments,
           isActive: data.isActive,
         });
         const refreshed = await loadData(true);
