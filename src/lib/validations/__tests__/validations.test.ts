@@ -128,6 +128,17 @@ describe("Zod Validation Schemas", () => {
       }
     });
 
+    it("accepts uppercase department codes in targetAudience", () => {
+      const result = ProposeEventSchema.safeParse({
+        ...validProposal,
+        targetAudience: ["CSE", "ECE"],
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.targetAudience).toEqual(["CSE", "ECE"]);
+      }
+    });
+
     it("rejects javascript: and non-http(s) URLs in externalRegistrationUrl (SEC-03 Stored XSS defense)", () => {
       const result = ProposeEventSchema.safeParse({
         ...validProposal,

@@ -5,6 +5,7 @@ import { withDbRetry } from "@/lib/db";
 import { eventMentors, eventStage2Approvals, events } from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
 import { WorkspaceEventSchema } from "@/lib/validations";
+import { validateTargetAudienceAgainstDb } from "@/lib/validations/validate-audience";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import {
@@ -110,6 +111,16 @@ export async function PUT(
       data.originType === "community"
         ? { entityType: "community" as const, id: primaryCommunityId! }
         : { entityType: "department" as const, id: primaryDepartmentId! };
+
+    const audienceCheck = await validateTargetAudienceAgainstDb(data.targetAudience);
+    if (!audienceCheck.valid) {
+      return NextResponse.json(
+        {
+          error: `Unknown or inactive department code(s) in target audience: ${audienceCheck.invalidCodes.join(", ")}`,
+        },
+        { status: 400 },
+      );
+    }
 
     const result = await withDbRetry((client) =>
       client.transaction(async (tx) => {
