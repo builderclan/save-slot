@@ -11,7 +11,7 @@ import type {
 import type { StatusFilter, SortOption } from "../components";
 import { workspaceApi, type OverdueReportNotice } from "@/features/events/api";
 import { venuesApi } from "@/features/venues/api";
-import { useAuth } from "@/context/auth-context";
+import { useAuth, type AuthUser } from "@/context/auth-context";
 
 const isValidStatus = (s: string | null): s is StatusFilter =>
   s === "published" || s === "pending" || s === "rejected" || s === "all";
@@ -25,6 +25,35 @@ const isValidSort = (s: string | null): s is SortOption =>
 export interface ActionNotice {
   type: "success" | "error";
   message: string;
+}
+
+/**
+ * Scopes workspace events to the active community tab when a lead manages multiple communities.
+ * Non-community events (department or standalone) remain visible without leaking other clubs' events.
+ */
+export function filterWorkspaceCommunityEvents(
+  events: CampusEvent[],
+  user: Pick<AuthUser, "id" | "departmentId" | "leadCommunities"> | null,
+  assignedCommunity: { id: string } | null,
+): CampusEvent[] {
+  if (!user) return events;
+  if (
+    user.leadCommunities &&
+    user.leadCommunities.length > 1 &&
+    assignedCommunity
+  ) {
+    return events.filter((e) => {
+      if (e.community_id) {
+        return e.community_id === assignedCommunity.id;
+      }
+      return (
+        (e.origin_type === "department" &&
+          e.department_id === user.departmentId) ||
+        e.created_by === user.id
+      );
+    });
+  }
+  return events;
 }
 
 export function useLeadWorkspace() {
@@ -261,23 +290,10 @@ export function useLeadWorkspace() {
     return departments.find((d) => d.id === deptId) || null;
   }, [user, departments]);
 
-  const communityEvents = useMemo(() => {
-    if (!user) return events;
-    if (
-      user.leadCommunities &&
-      user.leadCommunities.length > 1 &&
-      assignedCommunity
-    ) {
-      return events.filter(
-        (e) =>
-          e.community_id === assignedCommunity.id ||
-          (e.origin_type === "department" &&
-            e.department_id === user.departmentId) ||
-          e.created_by === user.id,
-      );
-    }
-    return events;
-  }, [events, user, assignedCommunity]);
+  const communityEvents = useMemo(
+    () => filterWorkspaceCommunityEvents(events, user, assignedCommunity),
+    [events, user, assignedCommunity],
+  );
 
   const filteredEvents = useMemo(() => {
     let result = [...communityEvents];
