@@ -78,6 +78,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   * **Always present PR title, description, and target branch before creating a PR.**
   * Never force-push without explicit permission.
 
+## Communication & Explanation Style
+
+* **Humanized & Understandable (With Technical Precision)**: When explaining issues, root causes, system behavior, or writing PR descriptions/messages, write in a clear, natural, human-readable style (plain language, clear cause-and-effect, and concrete examples) while keeping exact technical details (file paths, symbol names, endpoints, schemas, and queries). For PRs, apply this style within the repository's PR template (if one exists).
+
 ## Completion Checklist
 
 Before declaring a task done:
@@ -86,3 +90,11 @@ Before declaring a task done:
 2. Verify visual appearance across viewports (mobile 360px & desktop 1280px).
 3. Review `git diff` and `git status`.
 4. Report changes clearly and ask before committing or pushing.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

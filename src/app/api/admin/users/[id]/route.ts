@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
-import { formatAdminUser } from "@/db/adapters";
+import { formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
 import { UpdateUserSchema } from "@/lib/validations";
 import { eq, sql } from "drizzle-orm";
 
@@ -28,6 +28,7 @@ export async function GET(
           communityId: sql<string>`(ARRAY_AGG(${communityMembers.communityId} ORDER BY ${communityMembers.createdAt} ASC))[1]`.as("community_id"),
           communityName: sql<string>`string_agg(${communities.name}, ', ' ORDER BY ${communities.name})`.as("community_name"),
           communityMemberRole: sql<string>`(ARRAY_AGG(${communityMembers.role} ORDER BY ${communityMembers.createdAt} ASC))[1]`.as("community_member_role"),
+          communityMemberships: sql<unknown>`COALESCE(json_agg(json_build_object('community_id', ${communityMembers.communityId}, 'community_name', ${communities.name}, 'community_code', ${communities.code}, 'role', ${communityMembers.role}) ORDER BY ${communities.name} ASC), '[]'::json)`.as("community_memberships"),
         })
         .from(communityMembers)
         .innerJoin(communities, eq(communities.id, communityMembers.communityId))
@@ -50,6 +51,7 @@ export async function GET(
           communityId: memberSubquery.communityId,
           communityName: memberSubquery.communityName,
           communityMemberRole: memberSubquery.communityMemberRole,
+          communityMemberships: memberSubquery.communityMemberships,
         })
         .from(users)
         .leftJoin(departments, eq(departments.id, users.departmentId))
@@ -100,6 +102,7 @@ export async function PATCH(
       departmentId,
       communityId,
       communityMemberRole,
+      communityAssignments,
       isActive,
     } = parsed.data;
 
@@ -148,22 +151,26 @@ export async function PATCH(
         }
 
         const effectiveRole = role ?? existingUser.role;
-        if (communityId !== undefined) {
+        const resolvedAssignments = resolveCommunityAssignments(
+          communityAssignments,
+          communityId,
+          communityMemberRole,
+          effectiveRole
+        );
+        if (resolvedAssignments !== undefined) {
           await tx.delete(communityMembers).where(eq(communityMembers.userId, id));
-          if (communityId && communityId.trim() !== "") {
-            const memberRole =
-              communityMemberRole || (effectiveRole === "fic" ? "fic" : "lead");
+          for (const assignment of resolvedAssignments) {
             await tx
               .insert(communityMembers)
               .values({
-                communityId: communityId.trim(),
+                communityId: assignment.communityId,
                 userId: id,
-                role: memberRole,
+                role: assignment.role,
                 status: "active",
               })
               .onConflictDoUpdate({
                 target: [communityMembers.communityId, communityMembers.userId],
-                set: { role: memberRole, status: "active" },
+                set: { role: assignment.role, status: "active" },
               });
           }
         }

@@ -4,14 +4,20 @@ import { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, AdminUserRow, Department, UserRole } from "@/types/database";
+import {
+  CommunityAssignmentsSelector,
+  assignmentsMapToArray,
+  getDefaultCommunityRole,
+  type CommunityAssignmentPayload,
+  type CommunityAssignmentsMap,
+} from "./community-assignments-selector";
 
 export interface EditUserData {
   fullName: string;
   role: UserRole;
   designation: string;
   departmentId: string;
-  communityId: string;
-  communityMemberRole: "lead" | "fic" | "member";
+  communityAssignments: CommunityAssignmentPayload[];
   isActive: boolean;
 }
 
@@ -35,6 +41,24 @@ const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
   { value: "admin", label: "IT / Ops Administrator" },
 ];
 
+function buildInitialAssignmentsMap(user: AdminUserRow | null): CommunityAssignmentsMap {
+  if (!user) return {};
+  if (user.community_memberships && user.community_memberships.length > 0) {
+    const map: CommunityAssignmentsMap = {};
+    for (const m of user.community_memberships) {
+      map[m.community_id] = m.role;
+    }
+    return map;
+  }
+  if (user.community_id) {
+    return {
+      [user.community_id]:
+        user.community_member_role || getDefaultCommunityRole(user.role),
+    };
+  }
+  return {};
+}
+
 export function AdminEditUserModal({
   isOpen,
   onClose,
@@ -48,9 +72,8 @@ export function AdminEditUserModal({
   const [role, setRole] = useState<UserRole>(user?.role || "staff");
   const [designation, setDesignation] = useState(user?.designation || "");
   const [departmentId, setDepartmentId] = useState(user?.department_id || "");
-  const [communityId, setCommunityId] = useState(user?.community_id || "");
-  const [communityMemberRole, setCommunityMemberRole] = useState<"lead" | "fic" | "member">(
-    user?.community_member_role || "member"
+  const [communityAssignments, setCommunityAssignments] = useState<CommunityAssignmentsMap>(() =>
+    buildInitialAssignmentsMap(user)
   );
   const [isActive, setIsActive] = useState(user?.is_active ?? true);
 
@@ -60,11 +83,7 @@ export function AdminEditUserModal({
       setRole(user.role || "staff");
       setDesignation(user.designation || "");
       setDepartmentId(user.department_id || "");
-      setCommunityId(user.community_id || "");
-      setCommunityMemberRole(
-        user.community_member_role ||
-          (user.role === "lead" ? "lead" : user.role === "fic" ? "fic" : "member")
-      );
+      setCommunityAssignments(buildInitialAssignmentsMap(user));
       setIsActive(user.is_active ?? true);
     }
   }, [isOpen, user]);
@@ -77,14 +96,6 @@ export function AdminEditUserModal({
     [departments]
   );
 
-  const communityOptions = useMemo(
-    () => [
-      { value: "", label: "No Community Linked" },
-      ...communities.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` })),
-    ],
-    [communities]
-  );
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -93,8 +104,7 @@ export function AdminEditUserModal({
       role,
       designation,
       departmentId,
-      communityId,
-      communityMemberRole,
+      communityAssignments: assignmentsMapToArray(communityAssignments),
       isActive,
     });
   };
@@ -163,31 +173,14 @@ export function AdminEditUserModal({
           />
         </div>
 
-        {showCommunityLink && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1 border-t border-zinc-100">
-            <div className="sm:col-span-2">
-              <Select
-                label="Linked Community"
-                value={communityId}
-                onChange={setCommunityId}
-                options={communityOptions}
-              />
-            </div>
-            <div>
-              <Select
-                label="Community Role"
-                value={communityMemberRole}
-                onChange={(val) => setCommunityMemberRole(val as "lead" | "fic" | "member")}
-                disabled={!communityId}
-                options={[
-                  { value: "lead", label: "Student Lead" },
-                  { value: "fic", label: "Faculty-in-Charge (FIC)" },
-                  { value: "member", label: "Member" },
-                ]}
-              />
-            </div>
-          </div>
-        )}
+        {showCommunityLink ? (
+          <CommunityAssignmentsSelector
+            communities={communities}
+            assignments={communityAssignments}
+            onChange={setCommunityAssignments}
+            defaultRole={getDefaultCommunityRole(role)}
+          />
+        ) : null}
 
         <label className="flex items-center justify-between p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 cursor-pointer">
           <div>

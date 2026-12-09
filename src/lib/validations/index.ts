@@ -247,6 +247,11 @@ export const ConflictCheckSchema = z.object({
   excludeEventId: z.string().uuid().optional(),
 });
 
+export const CommunityAssignmentItemSchema = z.object({
+  communityId: z.string().uuid("Invalid community ID"),
+  role: z.enum(["lead", "fic", "member"]),
+});
+
 export const CreateUserSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
   email: z.string().trim().email("Please enter a valid college email address"),
@@ -272,6 +277,7 @@ export const CreateUserSchema = z.object({
     .nullable()
     .or(z.literal("")),
   communityMemberRole: z.enum(["lead", "fic", "member"]).optional(),
+  communityAssignments: z.array(CommunityAssignmentItemSchema).optional(),
 });
 
 export const UpdateUserSchema = z.object({
@@ -301,6 +307,7 @@ export const UpdateUserSchema = z.object({
     .nullable()
     .or(z.literal("")),
   communityMemberRole: z.enum(["lead", "fic", "member"]).optional(),
+  communityAssignments: z.array(CommunityAssignmentItemSchema).optional(),
   isActive: z.boolean().optional(),
 });
 
