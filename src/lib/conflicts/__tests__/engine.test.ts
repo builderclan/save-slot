@@ -367,6 +367,79 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
       expect(result.message).toContain("verified and completely clash-free");
     });
 
+    it("treats distinct department codes (CSE vs ECE) as disjoint", async () => {
+      const futureDate = addDays(new Date(), 10);
+      const startTime = new Date(futureDate.setHours(14, 0, 0, 0)).toISOString();
+      const endTime = new Date(futureDate.setHours(17, 0, 0, 0)).toISOString();
+
+      const eceEvent = {
+        id: "ece-event-1",
+        campus_id: "campus-uuid-1",
+        community_id: "comm-4",
+        title: "ECE Embedded Workshop",
+        slug: "ece-embedded-workshop",
+        description: "Embedded systems session",
+        start_time: startTime,
+        end_time: endTime,
+        location_name: "ECE Seminar Hall",
+        category: "Tech" as const,
+        status: "published" as const,
+        venue_id: "diff-venue-3",
+        target_audience: ["ECE"],
+        community: { id: "comm-4", campus_id: "campus-uuid-1", name: "ECE Society", slug: "ece-soc", category: "Tech" as const },
+        venue: { id: "diff-venue-3", name: "ECE Seminar Hall", capacity: 60 },
+      };
+
+      queueQueryResults([mockVenue], [], [eceEvent]);
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        targetAudience: ["CSE"],
+      });
+
+      expect(result.hasVenueConflict).toBe(false);
+      expect(result.hasAudienceConflict).toBe(false);
+    });
+
+    it("flags audience conflict when All Students overlaps a department-specific event", async () => {
+      const futureDate = addDays(new Date(), 10);
+      const startTime = new Date(futureDate.setHours(14, 0, 0, 0)).toISOString();
+      const endTime = new Date(futureDate.setHours(17, 0, 0, 0)).toISOString();
+
+      const cseEvent = {
+        id: "cse-event-1",
+        campus_id: "campus-uuid-1",
+        community_id: "comm-5",
+        title: "CSE Systems Talk",
+        slug: "cse-systems-talk",
+        description: "Department seminar",
+        start_time: startTime,
+        end_time: endTime,
+        location_name: "CSE Lab",
+        category: "Tech" as const,
+        status: "published" as const,
+        venue_id: "diff-venue-4",
+        target_audience: ["CSE"],
+        community: { id: "comm-5", campus_id: "campus-uuid-1", name: "CSE Club", slug: "cse-club", category: "Tech" as const },
+        venue: { id: "diff-venue-4", name: "CSE Lab", capacity: 60 },
+      };
+
+      queueQueryResults([mockVenue], [], [cseEvent], [], []);
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        targetAudience: ["All Students"],
+      });
+
+      expect(result.hasVenueConflict).toBe(false);
+      expect(result.hasAudienceConflict).toBe(true);
+      expect(result.overlappingAudience).toContain("CSE");
+    });
+
     it("flags Sunday events without blocking when allowSundays is false", async () => {
       // 2027-01-10 is a Sunday
       const startTime = "2027-01-10T04:30:00.000Z"; // 10:00 IST

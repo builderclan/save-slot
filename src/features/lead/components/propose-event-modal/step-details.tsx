@@ -57,6 +57,7 @@ export function StepDetails({
   setDescription,
   onFieldChange,
 }: StepDetailsProps) {
+  const activeDepartments = departments.filter((d) => d.is_active);
   const coHostDeptOptions = departments.filter(
     (d) => !(originType === "department" && d.id === hostDepartmentId)
   );
@@ -244,7 +245,7 @@ export function StepDetails({
             <span className="text-[11px] text-zinc-400 font-medium">
               {targetAudience.includes("All Students")
                 ? "Campus-Wide"
-                : `${targetAudience.length} cohort${targetAudience.length === 1 ? "" : "s"}`}
+                : `${targetAudience.length} selected`}
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -254,6 +255,7 @@ export function StepDetails({
                 <button
                   key={aud}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => toggleAudience(aud)}
                   className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
                     isSelected
@@ -267,6 +269,35 @@ export function StepDetails({
               );
             })}
           </div>
+          {activeDepartments.length > 0 && (
+            <div className="mt-2.5 pt-2.5 border-t border-zinc-100">
+              <span className="block text-[11px] font-medium text-zinc-500 mb-1.5">
+                Departments
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {activeDepartments.map((dept) => {
+                  const isSelected = targetAudience.includes(dept.code);
+                  return (
+                    <button
+                      key={dept.id}
+                      type="button"
+                      title={dept.name}
+                      aria-pressed={isSelected}
+                      onClick={() => toggleAudience(dept.code)}
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
+                        isSelected
+                          ? "bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold shadow-2xs"
+                          : "bg-white text-zinc-600 border border-zinc-200/90 hover:border-zinc-300 hover:bg-zinc-50"
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3 h-3 text-indigo-600 stroke-[2.5]" />}
+                      <span>{dept.code}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

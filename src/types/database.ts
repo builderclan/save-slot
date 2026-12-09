@@ -140,7 +140,7 @@ export interface AdminUserRow extends UserProfile {
   community_memberships?: UserCommunityAssignment[];
 }
 
-export type TargetAudience =
+export type TargetAudienceCohort =
   | "All Students"
   | "1st Year"
   | "2nd Year"
@@ -148,6 +148,8 @@ export type TargetAudience =
   | "Final Year"
   | "Postgraduate"
   | "Faculty & Staff";
+
+export type TargetAudience = TargetAudienceCohort | (string & {});
 
 export interface EventStage2Approval {
   id: string;

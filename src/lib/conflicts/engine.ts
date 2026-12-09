@@ -174,6 +174,20 @@ function formatInCampusTz(
   }
 }
 
+function buildAudienceOverlapFilter(
+  targetAudience: string[],
+  potentiallyOverlappingCohorts: string[],
+) {
+  if (targetAudience.includes("All Students")) {
+    // "All Students" overlaps every cohort (including dynamic department codes)
+    // except events targeting strictly ["Faculty & Staff"].
+    return targetAudience.includes("Faculty & Staff")
+      ? undefined
+      : ne(events.targetAudience, ["Faculty & Staff"]);
+  }
+  return arrayOverlaps(events.targetAudience, potentiallyOverlappingCohorts);
+}
+
 async function hasAudienceClashAtSlot(params: {
   slotStart: Date;
   slotEnd: Date;
@@ -181,11 +195,15 @@ async function hasAudienceClashAtSlot(params: {
   potentiallyOverlappingCohorts: string[];
   excludeEventId?: string;
 }): Promise<boolean> {
+  const audienceFilter = buildAudienceOverlapFilter(
+    params.targetAudience,
+    params.potentiallyOverlappingCohorts,
+  );
   const conditions = [
     inArray(events.status, ACTIVE_BOOKING_STATUSES),
     lt(events.startTime, params.slotEnd),
     gt(events.endTime, params.slotStart),
-    arrayOverlaps(events.targetAudience, params.potentiallyOverlappingCohorts),
+    ...(audienceFilter ? [audienceFilter] : []),
   ];
   if (params.excludeEventId) {
     conditions.push(ne(events.id, params.excludeEventId));
@@ -346,11 +364,15 @@ export async function checkEventConflicts(params: {
   // 4. Query Concurrent Active Events for Audience Overlap Protection
   const potentiallyOverlappingCohorts =
     getPotentiallyOverlappingCohorts(targetAudience);
+  const audienceFilter = buildAudienceOverlapFilter(
+    targetAudience,
+    potentiallyOverlappingCohorts,
+  );
   const audienceConditions = [
     inArray(events.status, ACTIVE_BOOKING_STATUSES),
     lt(events.startTime, end),
     gt(events.endTime, start),
-    arrayOverlaps(events.targetAudience, potentiallyOverlappingCohorts),
+    ...(audienceFilter ? [audienceFilter] : []),
   ];
   if (excludeEventId) {
     audienceConditions.push(ne(events.id, excludeEventId));

@@ -6,6 +6,7 @@ import { events } from "@/db/schema";
 import { eq, and, ne } from "drizzle-orm";
 import { formatCampusEvent } from "@/db/adapters";
 import { ProposeEventSchema } from "@/lib/validations";
+import { validateTargetAudienceAgainstDb } from "@/lib/validations/validate-audience";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import { validateSubmissionPreconditions } from "@/server/workspace";
 import { buildStage2Entities, submitOrResubmitProposalToStage2Tx } from "@/server/workflows";
@@ -88,6 +89,16 @@ export async function PUT(
 
     const startDate = new Date(startTime);
     const endDate = new Date(endTime);
+
+    const audienceCheck = await validateTargetAudienceAgainstDb(targetAudience);
+    if (!audienceCheck.valid) {
+      return NextResponse.json(
+        {
+          error: `Unknown or inactive department code(s) in target audience: ${audienceCheck.invalidCodes.join(", ")}`,
+        },
+        { status: 400 },
+      );
+    }
 
     const precheck = await withDbRetry((client) =>
       validateSubmissionPreconditions(client, session, startDate)

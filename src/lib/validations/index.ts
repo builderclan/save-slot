@@ -40,6 +40,17 @@ export const TARGET_AUDIENCE_OPTIONS = [
 
 export const TargetAudienceEnum = z.enum(TARGET_AUDIENCE_OPTIONS);
 
+export const TargetAudienceItemSchema = z.union([
+  TargetAudienceEnum,
+  z
+    .string()
+    .trim()
+    .regex(
+      /^[A-Z0-9-]{2,20}$/,
+      "Audience must be a valid cohort or department code (e.g. CSE, ECE)",
+    ),
+]);
+
 export const SafeUrlSchema = z
   .string()
   .trim()
@@ -184,7 +195,7 @@ export const ProposeEventSchema = z
       .max(150, "Title cannot exceed 150 characters"),
     category: EventCategoryEnum,
     targetAudience: z
-      .array(TargetAudienceEnum)
+      .array(TargetAudienceItemSchema)
       .min(1, "Select at least one target audience")
       .default(["All Students"]),
     venueId: z.string().uuid("Invalid venue selection"),
@@ -243,7 +254,7 @@ export const ConflictCheckSchema = z.object({
     message: "Invalid end time ISO format",
   }),
   category: z.string().optional(),
-  targetAudience: z.array(TargetAudienceEnum).optional(),
+  targetAudience: z.array(TargetAudienceItemSchema).optional(),
   excludeEventId: z.string().uuid().optional(),
 });
 
@@ -473,7 +484,7 @@ export const WorkspaceEventSchema = z
       .max(150, "Title cannot exceed 150 characters"),
     category: EventCategoryEnum,
     targetAudience: z
-      .array(TargetAudienceEnum)
+      .array(TargetAudienceItemSchema)
       .min(1, "Select at least one target audience")
       .default(["All Students"]),
     venueId: z.string().uuid("Invalid venue selection"),
@@ -552,7 +563,7 @@ export const CollegeEventCreateSchema = z
       .max(150, "Title cannot exceed 150 characters"),
     category: EventCategoryEnum,
     targetAudience: z
-      .array(TargetAudienceEnum)
+      .array(TargetAudienceItemSchema)
       .min(1, "Select at least one target audience")
       .default(["All Students"]),
     venueId: z.string().uuid("Invalid venue selection"),

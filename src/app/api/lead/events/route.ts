@@ -6,6 +6,7 @@ import { events, communityMembers } from "@/db/schema";
 import { eq, desc, inArray } from "drizzle-orm";
 import { formatCampusEvent } from "@/db/adapters";
 import { ProposeEventSchema } from "@/lib/validations";
+import { validateTargetAudienceAgainstDb } from "@/lib/validations/validate-audience";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import { validateSubmissionPreconditions } from "@/server/workspace";
 import { buildStage2Entities, submitOrResubmitProposalToStage2Tx } from "@/server/workflows";
@@ -159,6 +160,16 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "No community assigned to this lead." },
         { status: 400 }
+      );
+    }
+
+    const audienceCheck = await validateTargetAudienceAgainstDb(targetAudience);
+    if (!audienceCheck.valid) {
+      return NextResponse.json(
+        {
+          error: `Unknown or inactive department code(s) in target audience: ${audienceCheck.invalidCodes.join(", ")}`,
+        },
+        { status: 400 },
       );
     }
 
