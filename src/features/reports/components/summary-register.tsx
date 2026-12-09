@@ -169,7 +169,7 @@ export function SummaryRegister() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
-  const rows = data?.rows ?? [];
+  const rows = useMemo(() => data?.rows ?? [], [data?.rows]);
   const hasFilters = Boolean(
     filters.academicYear ||
       filters.originType ||
