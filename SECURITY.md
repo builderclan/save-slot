@@ -2,24 +2,57 @@
 
 ## Supported Versions
 
-Security updates are actively applied to the following release branches:
+Security fixes are released on `main` for the latest minor version line. Pre-release work on `develop` also receives patches ahead of releases.
 
-| Version | Supported          |
-| :---    | :---:              |
-| 0.3.x   | :white_check_mark: (In Development) |
-| 0.2.x   | :white_check_mark: |
-| < 0.2   | :x:                |
+| Version | Supported |
+| :--- | :---: |
+| `1.0.x` (Latest) | :white_check_mark: |
+| `< 1.0` (`0.3.x`, `0.2.x`) | :x: |
 
 ---
 
 ## Reporting a Vulnerability
 
-The SaveSlot team takes security vulnerabilities seriously. If you discover a security vulnerability in this project, please report it responsibly:
+**Please do not report security vulnerabilities through public GitHub issues, discussions, or pull requests.**
 
-1. **Do not** file a public GitHub issue for security vulnerabilities.
-2. Please send an email to **[winterx64.work@gmail.com](mailto:winterx64.work@gmail.com)** (or open a private GitHub Security Advisory) with:
-   - A description of the vulnerability and its potential impact.
-   - Steps to reproduce or a proof of concept (PoC).
-   - Your name/handle for public acknowledgement (if desired).
-3. We will acknowledge receipt of your vulnerability report within 48 hours and provide a timeline for triage and remediation.
-4. Once a fix is verified and released, we will publicly credit the finder in our release notes.
+Instead, report them privately using one of the following channels:
+
+1. **GitHub Security Advisories (Preferred):** Submit a private report via [Security Advisories](https://github.com/builderclan/save-slot/security/advisories/new).
+2. **Email:** Send details to **[winterx64.work@gmail.com](mailto:winterx64.work@gmail.com)** with `[SECURITY]` in the subject line.
+
+Please include enough information to reproduce and assess the issue:
+
+* Affected route, API endpoint, component, or database policy.
+* Clear step-by-step reproduction instructions or a minimal proof of concept (PoC).
+* Potential impact (e.g., privilege escalation, RLS bypass, data exposure).
+* Your GitHub handle or name if you would like credit in the release notes.
+
+---
+
+## Scope
+
+### In Scope
+
+* Authentication, session handling, or Supabase Row-Level Security (RLS) bypasses.
+* Role/permission escalation (e.g., `lead` → `hod`, `principal`, or `admin`).
+* Injection flaws (SQLi, XSS, SSRF, command injection) or CSRF.
+* Exposure of secrets, credentials, or private user/event data.
+
+### Out of Scope
+
+* Fixed demo/local credentials in `scripts/seed.js` (designed strictly for local development).
+* Self-XSS or issues requiring physical access to an unlocked device.
+* Automated scanner reports without a verified, reproducible PoC.
+* Denial-of-service / volumetric load testing against hosted instances.
+
+---
+
+## Response & Disclosure Policy
+
+* **Acknowledgment:** Within **48 hours** of receipt.
+* **Triage & Remediation:** We aim to validate and ship a fix on `main` within **90 days** (sooner for critical vulnerabilities).
+* **Coordinated Disclosure:** We ask that you keep vulnerability details confidential until a fix is released or 90 days have elapsed, whichever comes first.
+
+## Safe Harbor
+
+We support good-faith security research. Please test only against your own local or self-hosted instance—never against live campus deployments or other users' data—and avoid destructive actions or data exfiltration.
