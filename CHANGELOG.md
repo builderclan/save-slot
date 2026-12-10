@@ -16,11 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **4-Step Propose Event Modal**: Split the proposal wizard's overloaded first step into **Basics** (title, category, compact primary host, description) and **Audience & Co-Hosts** (target audience cohorts, collapsible department filters, and collapsible searchable joint co-hosts), and enabled **Save Draft** from Step 2 onward.
 - **Performance & Faster Desk Loading (`#120`)**: Trimmed initial client bundle sizes by lazy-loading modals and inactive tabs across the Notice Board, Lead Workspace, Stage 2, Principal, and Admin desks, eliminated duplicate data fetching on the Principal Desk, and added loading skeletons for event dossiers and verification pages.
 - **Codebase Cleanup & Consistent Auth Responses (`#122`)**: Standardized API authentication errors (`401` when signed out, `403` when lacking role access) and consolidated duplicated revision and venue modals along with large list views.
 
 ### Fixed
 
+- **Propose Event Modal UX & Accessibility**: Hid **Estimated Budget (INR)** when **Planned Funding Source** is `"No Cost"`, disabled **Continue** on Step 3 while schedule blockers or invalid durations are active (eliminating duplicate error banners), fixed mentor row keys, and added `:focus-visible` rings, `aria-live` alerts, and an unsaved-changes discard confirmation on close.
 - **Transient DB Connection Timeouts & False 401s**: Fixed database retry detection so Drizzle-wrapped connection timeouts and socket errors are properly retried instead of failing immediately and returning false `401 Unauthorized` responses during concurrent page loads, and raised the default pool connection timeout from 5s to 10s.
 - **Multi-Community User Assignments (`#128`)**: Admins can now assign multiple communities with independent per-community roles (`lead`, `fic`, `member`) to teachers and student leads in `/admin` User Accounts, and edit or remove individual community memberships without wiping other assigned roles.
 - **Premature Closure Reports (`#113`)**: Organizers can no longer file a post-event closure report before an event has ended—the **File Report** action is now hidden until the event's end time passes, and the API rejects early submissions.

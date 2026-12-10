@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
-  Sparkles,
 } from "lucide-react";
 import { format, addDays, parseISO } from "date-fns";
 import {
@@ -24,9 +23,17 @@ import {
   PRESET_COVERS,
   ProposeEventModalProps,
 } from "./types";
-import { StepDetails } from "./step-details";
+import { StepBasics } from "./step-basics";
+import { StepAudience } from "./step-audience";
 import { StepSchedule } from "./step-schedule";
 import { StepPoster } from "./step-poster";
+
+const STEP_LABELS = [
+  "Basics",
+  "Audience & Co-Hosts",
+  "Schedule & Venue",
+  "Budget & Poster",
+] as const;
 
 export { type ProposeEventModalProps } from "./types";
 
@@ -46,7 +53,9 @@ export function ProposeEventModal({
   onSuccess,
 }: ProposeEventModalProps) {
   const isEditMode = mode === "edit" || !!initialEvent;
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
+  const [isDirty, setIsDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const canChooseCommunity = leadCommunities.length > 0 || Boolean(communityId);
   const canChooseDepartment = teamDepartments.length > 0 || Boolean(departmentId);
@@ -240,10 +249,6 @@ export function ProposeEventModal({
       setStepError("Please provide an event title (minimum 3 characters).");
       return;
     }
-    if (targetAudience.length === 0) {
-      setStepError("Please select at least one target audience cohort.");
-      return;
-    }
     if (description.trim().length < 10) {
       setStepError("Please provide an event description (minimum 10 characters).");
       return;
@@ -253,25 +258,31 @@ export function ProposeEventModal({
   };
 
   const handleNextFromStep2 = () => {
-    if (!venueId || !dateStr || !startTimeStr || !endTimeStr) {
-      setStepError("Please specify a venue, date, and valid times.");
+    if (targetAudience.length === 0) {
+      setStepError("Please select at least one target audience cohort.");
       return;
     }
-    if (startTimeStr === endTimeStr) {
-      setStepError("End time cannot be identical to start time (minimum 30 minutes duration).");
-      return;
-    }
-    if (conflictResult?.hasConflict) {
-      setStepError("This venue has an active booking conflict during this time. Please select an alternate Safe Slot below.");
-      return;
-    }
-    if (conflictResult?.hasLeadTimeViolation) {
-      setStepError("Campus policy requires at least 7 days advance notice. Please select a recommended Safe Slot below.");
+    setStepError(null);
+    setCurrentStep(3);
+  };
+
+  const hasScheduleBlocker =
+    !venueId ||
+    !dateStr ||
+    !startTimeStr ||
+    !endTimeStr ||
+    startTimeStr === endTimeStr ||
+    checkingConflict ||
+    Boolean(conflictResult?.hasConflict) ||
+    Boolean(conflictResult?.hasLeadTimeViolation);
+
+  const handleNextFromStep3 = () => {
+    if (hasScheduleBlocker) {
       return;
     }
     setStepError(null);
     setSubmitError(null);
-    setCurrentStep(3);
+    setCurrentStep(4);
   };
 
   const submitProposal = async (action: "draft" | "submit") => {
@@ -332,7 +343,7 @@ export function ProposeEventModal({
         description: description.trim(),
         coverImageUrl: coverImageUrl || null,
         externalRegistrationUrl: registrationUrl || null,
-        estimatedBudget: Number(estimatedBudget) || 0,
+        estimatedBudget: fundingSource === "No Cost" ? 0 : Number(estimatedBudget) || 0,
         fundingSource: fundingSource || "No Cost",
         mentors: cleanedMentors,
         action,
@@ -365,19 +376,28 @@ export function ProposeEventModal({
     return comm ? `${comm.name} (${comm.scope || "internal"})` : communityName || "Community Event";
   }, [originType, departments, hostDepartmentId, leadCommunities, communities, hostCommunityId, communityName]);
 
+  const requestClose = useCallback(() => {
+    if (submitting) return;
+    if (isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  }, [submitting, isDirty, onClose]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !submitting) {
-        onClose();
+        requestClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, submitting]);
+  }, [requestClose, submitting]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto overscroll-contain">
-      <div className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs" onClick={requestClose} aria-hidden="true" />
 
       <div
         role="dialog"
@@ -387,53 +407,77 @@ export function ProposeEventModal({
       >
         {/* Header */}
         <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-zinc-100 flex items-center justify-between gap-2.5 bg-white shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100/80 flex items-center justify-center text-indigo-600 shrink-0">
-              <Sparkles className="w-4 h-4" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h2 id="propose-event-modal-title" className="text-sm sm:text-base font-semibold text-zinc-900 tracking-tight truncate">
+                {isEditMode
+                  ? initialEvent?.status === "needs_reschedule"
+                    ? "Reschedule & Resubmit"
+                    : initialEvent?.status === "rejected"
+                    ? "Revise Proposal"
+                    : "Edit Proposal"
+                  : "Propose Event"}
+              </h2>
+              <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/60 truncate shrink-0">
+                {originLabel}
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <h2 id="propose-event-modal-title" className="text-sm sm:text-base font-semibold text-zinc-900 tracking-tight truncate">
-                  {isEditMode
-                    ? initialEvent?.status === "needs_reschedule"
-                      ? "Reschedule & Resubmit"
-                      : initialEvent?.status === "rejected"
-                      ? "Revise Proposal"
-                      : "Edit Proposal"
-                    : "Propose Event"}
-                </h2>
-                <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/60 truncate shrink-0">
-                  {originLabel}
-                </span>
-              </div>
-              <p className="text-[10px] sm:text-[11px] text-zinc-400 mt-0.5 truncate">
-                Safe-Slot Active · Step {currentStep} of 3
-              </p>
-            </div>
+            <p className="text-[11px] text-zinc-500 mt-0.5 truncate tabular-nums">
+              Step {currentStep} of 4 — {STEP_LABELS[currentStep - 1]}
+            </p>
           </div>
 
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0"
+            onClick={requestClose}
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
             aria-label="Close dialog"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Progress Bar */}
-        <div className="h-1 w-full bg-zinc-100 shrink-0 overflow-hidden">
+        <div className="h-1 w-full bg-zinc-100 shrink-0 overflow-hidden" aria-hidden="true">
           <div
-            className="h-full bg-indigo-600 transition-all duration-300 ease-out"
-            style={{ width: currentStep === 1 ? "33.3%" : currentStep === 2 ? "66.6%" : "100%" }}
+            className="h-full bg-indigo-600 transition-[width] duration-300 ease-out motion-reduce:transition-none"
+            style={{ width: `${(currentStep / 4) * 100}%` }}
           />
         </div>
 
+        {/* Unsaved Changes Confirmation */}
+        {confirmDiscard && (
+          <div
+            role="alert"
+            className="mx-4 sm:mx-6 mt-3 p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2 shrink-0"
+          >
+            <span className="font-medium">Discard unsaved changes?</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="px-2.5 py-1 rounded-lg border border-amber-300/80 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                disabled={submitting !== null}
+                onClick={() => {
+                  if (!submitting) onClose();
+                }}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-xs font-medium text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Feedback Banner */}
         {initialEvent?.rejection_reason && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-rose-50/90 border border-rose-200/90 text-xs text-rose-950 flex items-start gap-2.5 shrink-0">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-xl bg-rose-50/90 border border-rose-200/90 text-xs text-rose-950 flex items-start gap-2.5 shrink-0">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-0.5">
               <strong className="font-semibold text-rose-900 block">
                 {initialEvent.status === "needs_reschedule"
@@ -445,9 +489,9 @@ export function ProposeEventModal({
           </div>
         )}
 
-        {overdueCount > 0 && currentStep === 3 && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2 shrink-0">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        {overdueCount > 0 && currentStep === 4 && (
+          <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2 shrink-0">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               You have {overdueCount} overdue closure report{overdueCount === 1 ? "" : "s"}. You may save as draft, but Stage 2 submission is blocked until closure reports are filed.
             </span>
@@ -455,23 +499,31 @@ export function ProposeEventModal({
         )}
 
         {stepError && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs flex items-start gap-2.5 shrink-0">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs flex items-start gap-2.5 shrink-0"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
             <span>{stepError}</span>
           </div>
         )}
 
         {submitError && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs flex items-start gap-2.5 shrink-0">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs flex items-start gap-2.5 shrink-0"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
             <span>{submitError}</span>
           </div>
         )}
 
         {/* Step Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
           {currentStep === 1 && (
-            <StepDetails
+            <StepBasics
               originType={originType}
               setOriginType={setOriginType}
               canChooseCommunity={canChooseCommunity}
@@ -483,38 +535,78 @@ export function ProposeEventModal({
               leadCommunities={leadCommunities}
               teamDepartments={teamDepartments}
               departments={departments}
-              allCommunities={communities}
-              coHosts={coHosts}
-              onToggleCoHost={handleToggleCoHost}
+              originLabel={originLabel}
               title={title}
               setTitle={setTitle}
               category={category}
               setCategory={setCategory}
-              targetAudience={targetAudience}
-              toggleAudience={toggleAudience}
               description={description}
               setDescription={setDescription}
               onFieldChange={() => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
                 if (stepError) setStepError(null);
               }}
             />
           )}
 
           {currentStep === 2 && (
+            <StepAudience
+              originType={originType}
+              hostCommunityId={hostCommunityId}
+              hostDepartmentId={hostDepartmentId}
+              departments={departments}
+              allCommunities={communities}
+              targetAudience={targetAudience}
+              toggleAudience={(aud) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                toggleAudience(aud);
+              }}
+              coHosts={coHosts}
+              onToggleCoHost={(entity) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                handleToggleCoHost(entity);
+              }}
+            />
+          )}
+
+          {currentStep === 3 && (
             <StepSchedule
               venues={venues}
               venueId={venueId}
-              setVenueId={setVenueId}
+              setVenueId={(id) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setVenueId(id);
+              }}
               dateStr={dateStr}
-              setDateStr={setDateStr}
+              setDateStr={(d) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setDateStr(d);
+              }}
               startTimeStr={startTimeStr}
-              setStartTimeStr={setStartTimeStr}
+              setStartTimeStr={(t) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setStartTimeStr(t);
+              }}
               endTimeStr={endTimeStr}
-              setEndTimeStr={setEndTimeStr}
+              setEndTimeStr={(t) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setEndTimeStr(t);
+              }}
               isOvernight={isOvernight}
               checkingConflict={checkingConflict}
               conflictResult={conflictResult}
-              onApplySafeSlot={applySafeSlot}
+              onApplySafeSlot={(slot) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                applySafeSlot(slot);
+              }}
               onClearErrors={() => {
                 setStepError(null);
                 setSubmitError(null);
@@ -522,7 +614,7 @@ export function ProposeEventModal({
             />
           )}
 
-          {currentStep === 3 && (
+          {currentStep === 4 && (
             <StepPoster
               title={title}
               description={description}
@@ -530,20 +622,41 @@ export function ProposeEventModal({
               dateStr={dateStr}
               startTimeStr={startTimeStr}
               endTimeStr={endTimeStr}
+              isOvernight={isOvernight}
               selectedVenue={selectedVenue}
               targetAudience={targetAudience}
               originLabel={originLabel}
               coHostCount={coHosts.length}
               estimatedBudget={estimatedBudget}
-              setEstimatedBudget={setEstimatedBudget}
+              setEstimatedBudget={(val) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setEstimatedBudget(val);
+              }}
               fundingSource={fundingSource}
-              setFundingSource={setFundingSource}
+              setFundingSource={(val) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setFundingSource(val);
+              }}
               mentors={mentors}
-              setMentors={setMentors}
+              setMentors={(m) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setMentors(m);
+              }}
               coverImageUrl={coverImageUrl}
-              setCoverImageUrl={setCoverImageUrl}
+              setCoverImageUrl={(url) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setCoverImageUrl(url);
+              }}
               registrationUrl={registrationUrl}
-              setRegistrationUrl={setRegistrationUrl}
+              setRegistrationUrl={(url) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setRegistrationUrl(url);
+              }}
             />
           )}
         </div>
@@ -553,8 +666,8 @@ export function ProposeEventModal({
           {currentStep === 1 ? (
             <button
               type="button"
-              onClick={onClose}
-              className="px-3.5 sm:px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
+              onClick={requestClose}
+              className="px-3.5 sm:px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
             >
               Cancel
             </button>
@@ -563,24 +676,24 @@ export function ProposeEventModal({
               type="button"
               onClick={() => {
                 setStepError(null);
-                setCurrentStep((prev) => (prev > 1 ? ((prev - 1) as 1 | 2 | 3) : 1));
+                setCurrentStep((prev) => (prev > 1 ? ((prev - 1) as 1 | 2 | 3 | 4) : 1));
               }}
-              className="px-3.5 sm:px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3.5 sm:px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-zinc-500" />
+              <ArrowLeft className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
               <span>Back</span>
             </button>
           )}
 
           <div className="flex items-center gap-2">
-            {currentStep === 3 && (
+            {currentStep >= 2 && (
               <button
                 type="button"
                 disabled={submitting !== null}
                 onClick={() => submitProposal("draft")}
-                className="px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
               >
-                {submitting === "draft" ? "Saving..." : "Save Draft"}
+                {submitting === "draft" ? "Saving…" : "Save Draft"}
               </button>
             )}
 
@@ -591,19 +704,27 @@ export function ProposeEventModal({
                   ? handleNextFromStep1
                   : currentStep === 2
                   ? handleNextFromStep2
+                  : currentStep === 3
+                  ? handleNextFromStep3
                   : () => submitProposal("submit")
               }
-              disabled={submitting !== null || (currentStep === 3 && overdueCount > 0)}
-              className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-medium text-xs transition-all flex items-center gap-1.5 sm:gap-2 shadow-2xs cursor-pointer active:scale-[0.98] whitespace-nowrap"
+              disabled={
+                submitting !== null ||
+                (currentStep === 3 && hasScheduleBlocker) ||
+                (currentStep === 4 && overdueCount > 0)
+              }
+              className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-medium text-xs transition-colors flex items-center gap-1.5 sm:gap-2 shadow-2xs cursor-pointer active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
             >
               {submitting === "submit" ? (
-                <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" aria-hidden="true" />
               ) : (
                 <>
                   <span className="hidden sm:inline">
                     {currentStep === 1
-                      ? "Continue to Schedule"
+                      ? "Continue to Audience"
                       : currentStep === 2
+                      ? "Continue to Schedule"
+                      : currentStep === 3
                       ? "Continue to Budget & Poster"
                       : isEditMode
                       ? "Resubmit for Stage 2"
@@ -611,17 +732,19 @@ export function ProposeEventModal({
                   </span>
                   <span className="sm:hidden">
                     {currentStep === 1
-                      ? "Next: Schedule"
+                      ? "Next: Audience"
                       : currentStep === 2
+                      ? "Next: Schedule"
+                      : currentStep === 3
                       ? "Next: Poster"
                       : isEditMode
                       ? "Resubmit"
                       : "Submit"}
                   </span>
-                  {currentStep === 3 ? (
-                    <Check className="w-3.5 h-3.5" />
+                  {currentStep === 4 ? (
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   ) : (
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                 </>
               )}
