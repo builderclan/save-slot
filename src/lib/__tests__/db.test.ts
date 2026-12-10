@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { getDatabaseConnectionString, getDbPool, resetDbPool } from "../db";
+import {
+  getDatabaseConnectionString,
+  getDbPool,
+  isTransientConnectionError,
+  resetDbPool,
+  withDbRetry,
+} from "../db";
 import { Pool, type PoolConfig } from "pg";
 
 // Mock pg.Pool to inspect constructor arguments
@@ -37,6 +43,7 @@ describe("Database Configuration & Hybrid Resolution", () => {
     delete process.env.DB_PASSWORD;
     delete process.env.DB_password;
     delete process.env.DB_NAME;
+    delete process.env.DB_CONNECTION_TIMEOUT_MS;
   });
 
   afterEach(() => {
@@ -123,6 +130,85 @@ describe("Database Configuration & Hybrid Resolution", () => {
       expect(() => getDbPool()).toThrowError(
         /Missing required database credentials/i
       );
+    });
+
+    it("defaults connectionTimeoutMillis to 10000 and respects DB_CONNECTION_TIMEOUT_MS", () => {
+      process.env.DATABASE_URL = "postgresql://unified:url@remote:6543/prod";
+
+      getDbPool();
+      expect(Pool).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionTimeoutMillis: 10000,
+        })
+      );
+
+      resetDbPool();
+      process.env.DB_CONNECTION_TIMEOUT_MS = "15000";
+      getDbPool();
+      expect(Pool).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionTimeoutMillis: 15000,
+        })
+      );
+    });
+  });
+
+  describe("isTransientConnectionError()", () => {
+    it("detects direct transient connection errors", () => {
+      expect(
+        isTransientConnectionError(new Error("timeout exceeded when trying to connect"))
+      ).toBe(true);
+      expect(
+        isTransientConnectionError(Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }))
+      ).toBe(true);
+    });
+
+    it("detects Drizzle-wrapped transient errors via err.cause", () => {
+      const wrapped = new Error(
+        'Failed query: select "id" from "departments"',
+        { cause: new Error("timeout exceeded when trying to connect") }
+      );
+      expect(isTransientConnectionError(wrapped)).toBe(true);
+
+      const nestedCode = new Error("Failed query", {
+        cause: Object.assign(new Error("terminated"), { code: "57P01" }),
+      });
+      expect(isTransientConnectionError(nestedCode)).toBe(true);
+    });
+
+    it("returns false for non-transient errors and handles circular causes safely", () => {
+      expect(isTransientConnectionError(new Error("duplicate key value violates unique constraint"))).toBe(false);
+
+      const circular: Error & { cause?: unknown } = new Error("application error");
+      circular.cause = circular;
+      expect(isTransientConnectionError(circular)).toBe(false);
+
+      const nonStringCause = new Error("validation failed", {
+        cause: { message: 503 },
+      });
+      expect(isTransientConnectionError(nonStringCause)).toBe(false);
+    });
+  });
+
+  describe("withDbRetry()", () => {
+    it("retries when a Drizzle-wrapped transient connection error is thrown", async () => {
+      process.env.DATABASE_URL = "postgresql://unified:url@remote:6543/prod";
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      let attempts = 0;
+      const result = await withDbRetry(async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new Error('Failed query: select "id" from "departments"', {
+            cause: new Error("timeout exceeded when trying to connect"),
+          });
+        }
+        return "ok";
+      });
+
+      expect(result).toBe("ok");
+      expect(attempts).toBe(2);
+      warnSpy.mockRestore();
     });
   });
 });
