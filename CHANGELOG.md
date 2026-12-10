@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Transient DB Connection Timeouts & False 401s**: Fixed database retry detection so Drizzle-wrapped connection timeouts and socket errors are properly retried instead of failing immediately and returning false `401 Unauthorized` responses during concurrent page loads, and raised the default pool connection timeout from 5s to 10s.
 - **Multi-Community User Assignments (`#128`)**: Admins can now assign multiple communities with independent per-community roles (`lead`, `fic`, `member`) to teachers and student leads in `/admin` User Accounts, and edit or remove individual community memberships without wiping other assigned roles.
 - **Premature Closure Reports (`#113`)**: Organizers can no longer file a post-event closure report before an event has ended—the **File Report** action is now hidden until the event's end time passes, and the API rejects early submissions.
 - **Department Event Access Control**: Club leads and students can no longer propose official department events just because a department is listed on their profile. Only HODs, Acting HODs, department staff, executives, and explicitly assigned department team members can now select a department as the primary host.
