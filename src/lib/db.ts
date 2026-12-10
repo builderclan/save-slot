@@ -95,7 +95,7 @@ export function getDbPool(): Pool {
   if (!globalForDb.pgPool) {
     const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
     const connectionTimeoutMillis = parseInt(
-      process.env.DB_CONNECTION_TIMEOUT_MS || "5000",
+      process.env.DB_CONNECTION_TIMEOUT_MS || "10000",
       10
     );
 
@@ -157,31 +157,44 @@ export function getDbPool(): Pool {
 }
 
 export function isTransientConnectionError(err: unknown): boolean {
-  if (!err) return false;
-  const errorMsg = ((err as Error)?.message || "").toLowerCase();
-  const errorCode = (err as { code?: string })?.code;
+  const seen = new Set<unknown>();
+  let current: unknown = err;
 
-  return (
-    errorMsg.includes("timeout exceeded") ||
-    errorMsg.includes("connection timeout") ||
-    errorMsg.includes("connection terminated") ||
-    errorMsg.includes("terminating connection") ||
-    errorMsg.includes("econnreset") ||
-    errorMsg.includes("etimedout") ||
-    errorMsg.includes("enotfound") ||
-    errorMsg.includes("eai_again") ||
-    errorMsg.includes("after calling end") ||
-    errorMsg.includes("pool has ended") ||
-    errorMsg.includes("closed pool") ||
-    errorCode === "ECONNRESET" ||
-    errorCode === "ETIMEDOUT" ||
-    errorCode === "ENOTFOUND" ||
-    errorCode === "EAI_AGAIN" ||
-    errorCode === "57P01" ||
-    errorCode === "08006" ||
-    errorCode === "08001" ||
-    errorCode === "08004"
-  );
+  for (let depth = 0; current && depth < 5 && !seen.has(current); depth++) {
+    seen.add(current);
+    const rawMessage = (current as { message?: unknown })?.message;
+    const errorMsg =
+      typeof rawMessage === "string" ? rawMessage.toLowerCase() : "";
+    const errorCode = (current as { code?: string })?.code;
+
+    if (
+      errorMsg.includes("timeout exceeded") ||
+      errorMsg.includes("connection timeout") ||
+      errorMsg.includes("connection terminated") ||
+      errorMsg.includes("terminating connection") ||
+      errorMsg.includes("econnreset") ||
+      errorMsg.includes("etimedout") ||
+      errorMsg.includes("enotfound") ||
+      errorMsg.includes("eai_again") ||
+      errorMsg.includes("after calling end") ||
+      errorMsg.includes("pool has ended") ||
+      errorMsg.includes("closed pool") ||
+      errorCode === "ECONNRESET" ||
+      errorCode === "ETIMEDOUT" ||
+      errorCode === "ENOTFOUND" ||
+      errorCode === "EAI_AGAIN" ||
+      errorCode === "57P01" ||
+      errorCode === "08006" ||
+      errorCode === "08001" ||
+      errorCode === "08004"
+    ) {
+      return true;
+    }
+
+    current = (current as { cause?: unknown })?.cause;
+  }
+
+  return false;
 }
 
 /**
