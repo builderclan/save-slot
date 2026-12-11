@@ -140,8 +140,6 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 - `GET / POST / PATCH /api/admin/venues` & `PATCH / DELETE /api/admin/venues/[id]`: Campus venue CRUD.
 - `GET / POST /api/admin/users` & `GET / PATCH / DELETE /api/admin/users/[id]`: Create and manage staff/lead/approver accounts (`role`, `department_id`, `designation`).
 
-*(Legacy lead endpoints `GET / POST /api/lead/events` and `PUT / DELETE /api/lead/events/[id]` remain supported and delegate to the same transactional Stage 2 workflow helpers as `/api/workspace/events`.)*
-
 ---
 
 ## 8. Reports & Notifications
