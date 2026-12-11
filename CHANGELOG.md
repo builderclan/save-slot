@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Conflict Check Auth, Transactional Locking & Query Bounds (`#119`)**: Required sign-in before checking slot conflicts so unpublished event schedules stay private, prevented host-header reflection in password-reset links, moved legacy event submission and status routes onto transactional workflows with venue locking, added query limits and UUID validation, and batched bulk database updates.
 
+### Removed
+
+- **Unused Legacy Helpers (`db.ts`, `eventsApi`)**: Dropped the old raw-SQL `query()` and `withTransaction()` helpers from `src/lib/db.ts` (everything now runs on Drizzle ORM) along with the unused `eventsApi` methods (`getLeadEvents`, `propose`, `update`, `withdraw`, `updateEventStatus`) that were replaced by `workspaceApi` and `adminApi`.
+
 ## [1.0.1] - 2026-12-05
 
 ### Changed
