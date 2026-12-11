@@ -1,7 +1,7 @@
 # SaveSlot — REST API Reference
 
 **System:** SaveSlot REST API  
-**Version:** `1.0.1`  
+**Version:** `1.1.0`  
 **Protocol:** HTTPS / JSON  
 **Auth:** HTTP-Only Cookie (`saveslot_session`)  
 **Validation:** Zod 4  

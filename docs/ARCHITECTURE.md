@@ -1,6 +1,6 @@
 # SaveSlot — System Architecture & Technical Specifications
 
-**Version:** `1.0.1` *(Dedicated 1-Host, 1-DB per College)*  
+**Version:** `1.1.0` *(Dedicated 1-Host, 1-DB per College)*  
 **Stack:** Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS v4, Drizzle ORM, PostgreSQL (Supabase)
 
 ---
