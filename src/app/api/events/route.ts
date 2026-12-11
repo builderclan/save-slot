@@ -10,7 +10,7 @@ import {
   communityMembers,
 } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { formatCampusEvent } from "@/db/adapters";
+import { formatCampusEvent, formatPublicCampusEvent } from "@/db/adapters";
 import {
   eq,
   and,
@@ -159,7 +159,10 @@ export async function GET(request: Request) {
         .offset(offset),
     );
 
-    const formattedEvents = rows.map(formatCampusEvent);
+    const isPublicRequest = effectiveStatus === "published";
+    const formattedEvents = rows.map(
+      isPublicRequest ? formatPublicCampusEvent : formatCampusEvent,
+    );
 
     const headers: Record<string, string> = {};
     if (requestedStatus === "published") {
