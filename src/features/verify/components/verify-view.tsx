@@ -105,7 +105,7 @@ export function VerifyView({ data }: VerifyViewProps) {
             <div>
               <h3 className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                Approval Trail
+                Approved By
               </h3>
               <div className="divide-y divide-zinc-100 border border-zinc-200 rounded-xl overflow-hidden">
                 {data.approval_chain.map((step) => (
