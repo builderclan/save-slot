@@ -1,4 +1,4 @@
-import { Pool, PoolClient, QueryResult, QueryResultRow } from "pg";
+import { Pool } from "pg";
 import { drizzle, NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@/db/schema";
 
@@ -195,71 +195,4 @@ export function isTransientConnectionError(err: unknown): boolean {
   }
 
   return false;
-}
-
-/**
- * @deprecated - Legacy raw SQL helper preserved for backward compatibility (# BACKWARD COMPATIBILITY).
- * 100% of application code uses Drizzle ORM (`db` or `withDbRetry`).
- */
-export async function query<T extends QueryResultRow = QueryResultRow>(
-  text: string,
-  params?: unknown[]
-): Promise<QueryResult<T>> {
-  const maxAttempts = 3;
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const db = getDbPool();
-    try {
-      return await db.query<T>(text, params);
-    } catch (err: unknown) {
-      lastError = err;
-      if (isTransientConnectionError(err) && attempt < maxAttempts) {
-        console.warn(
-          `Database connection issue encountered (attempt ${attempt}/${maxAttempts}); refreshing connection pool and retrying in ${attempt * 150}ms...`
-        );
-        resetDbPool();
-        await new Promise((resolve) => setTimeout(resolve, attempt * 150));
-        continue;
-      }
-      throw err;
-    }
-  }
-
-  throw lastError;
-}
-
-/**
- * @deprecated - Legacy raw connection transaction helper preserved for backward compatibility (# BACKWARD COMPATIBILITY).
- * 100% of application code uses Drizzle ORM (`db.transaction` or `withDbRetry`).
- */
-export async function withTransaction<T>(
-  callback: (client: PoolClient) => Promise<T>
-): Promise<T> {
-  const pool = getDbPool();
-  let client: PoolClient;
-
-  try {
-    client = await pool.connect();
-  } catch (err) {
-    if (isTransientConnectionError(err)) {
-      console.warn("Database connection issue during withTransaction connect; resetting pool and retrying...");
-      resetDbPool();
-      client = await getDbPool().connect();
-    } else {
-      throw err;
-    }
-  }
-
-  try {
-    await client.query("BEGIN");
-    const result = await callback(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
 }
