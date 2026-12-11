@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Public Event Payload & Verification Privacy**: Stripped budget, funding source, override/rejection/cancellation reasons, and internal user IDs from public `GET /api/events` responses and the Notice Board SSR payload, and limited public `/verify/[...code]` responses to approved Lead, FIC/HOD, and Executive signatories from the current submission cycle.
 - **Conflict Check Auth, Transactional Locking & Query Bounds (`#119`)**: Required sign-in before checking slot conflicts so unpublished event schedules stay private, prevented host-header reflection in password-reset links, moved legacy event submission and status routes onto transactional workflows with venue locking, added query limits and UUID validation, and batched bulk database updates.
 
 ### Removed
