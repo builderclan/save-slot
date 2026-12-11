@@ -298,7 +298,13 @@ export function useLeadWorkspace() {
   const filteredEvents = useMemo(() => {
     let result = [...communityEvents];
 
-    if (statusFilter !== "all") {
+    if (statusFilter === "pending") {
+      result = result.filter((e) => e.status === "pending_stage2" || 
+      e.status === "pending_executive" || 
+      e.status === "needs_reschedule",
+    );
+    
+    } else if (statusFilter !== "all") {
       result = result.filter((e) => e.status === statusFilter);
     }
 
