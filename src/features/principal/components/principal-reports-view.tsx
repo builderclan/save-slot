@@ -9,15 +9,16 @@ import {
   MapPin,
   Printer,
   Users,
-  X,
   XCircle,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
+import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
 import { principalApi } from "../api";
 
 interface PrincipalReportsViewProps {
   reportEvents: CampusEvent[];
+  completedReportEvents?: CampusEvent[];
   onRefresh: () => Promise<void> | void;
   onNotify: (msg: string, type?: "success" | "error") => void;
   onSelectEvent: (ev: CampusEvent) => void;
@@ -25,10 +26,12 @@ interface PrincipalReportsViewProps {
 
 export function PrincipalReportsView({
   reportEvents,
+  completedReportEvents = [],
   onRefresh,
   onNotify,
   onSelectEvent,
 }: PrincipalReportsViewProps) {
+  const [reportFilter, setReportFilter] = useState<"pending" | "completed">("pending");
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
   const [revisingEvent, setRevisingEvent] = useState<CampusEvent | null>(null);
   const [revisionRemarks, setRevisionRemarks] = useState("");
@@ -91,30 +94,63 @@ export function PrincipalReportsView({
     await handleVerify(revisingEvent, "request_revision", trimmed);
   };
 
+  const visibleEvents = reportFilter === "pending" ? reportEvents : completedReportEvents;
+
   return (
     <div className="flex-1 p-4 sm:p-6 lg:p-8 space-y-5 overflow-y-auto">
-      <div className="pb-4 border-b border-zinc-200/80">
-        <h2 className="text-lg sm:text-xl font-bold text-zinc-900 tracking-tight">
-          Post-Event Closure Reports
-        </h2>
-        <p className="text-xs text-zinc-500 mt-0.5">
-          Verify final NAAC/NBA closure reports and mark events completed.
-        </p>
+      <div className="pb-4 border-b border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold text-zinc-900 tracking-tight">
+            Post-Event Closure Reports
+          </h2>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Verify pending NAAC/NBA closure reports or revisit completed reports for corrections.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1 text-xs shrink-0 self-start">
+          <button
+            type="button"
+            onClick={() => setReportFilter("pending")}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              reportFilter === "pending"
+                ? "bg-white text-zinc-900 shadow-2xs"
+                : "text-zinc-500 hover:text-zinc-800"
+            }`}
+          >
+            Pending ({reportEvents.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setReportFilter("completed")}
+            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              reportFilter === "completed"
+                ? "bg-white text-zinc-900 shadow-2xs"
+                : "text-zinc-500 hover:text-zinc-800"
+            }`}
+          >
+            Completed ({completedReportEvents.length})
+          </button>
+        </div>
       </div>
 
-      {reportEvents.length === 0 ? (
+      {visibleEvents.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200/90 bg-white p-12 text-center space-y-2">
           <FileCheck2 className="w-8 h-8 text-zinc-300 mx-auto" />
           <p className="text-sm font-semibold text-zinc-800">
-            No closure reports pending executive verification
+            {reportFilter === "pending"
+              ? "No closure reports pending executive verification"
+              : "No completed closure reports yet"}
           </p>
           <p className="text-xs text-zinc-500">
-            Reports verified by HOD/FIC or submitted directly will appear here.
+            {reportFilter === "pending"
+              ? "Reports verified by HOD/FIC or submitted directly will appear here."
+              : "Verified closure reports appear here so you can revisit or reopen them later."}
           </p>
         </div>
       ) : (
         <div className="rounded-2xl border border-zinc-200/90 bg-white divide-y divide-zinc-100 overflow-hidden">
-          {reportEvents.map((ev) => {
+          {visibleEvents.map((ev) => {
             const isBusy = busyIds.has(ev.id);
             const totalParticipants = ev.report
               ? (ev.report.student_count ?? 0) +
@@ -134,8 +170,16 @@ export function PrincipalReportsView({
                         {ev.reference_number}
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-medium">
-                      Pending Report Verification
+                    <span
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${
+                        ev.status === "completed"
+                          ? "bg-teal-50 border-teal-200 text-teal-800"
+                          : "bg-indigo-50 border-indigo-200 text-indigo-800"
+                      }`}
+                    >
+                      {ev.status === "completed"
+                        ? "Completed & Filed"
+                        : "Pending Report Verification"}
                     </span>
                   </div>
                   <h3
@@ -182,17 +226,21 @@ export function PrincipalReportsView({
                     className="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <XCircle className="w-3.5 h-3.5" />
-                    <span>Request Revision</span>
+                    <span>
+                      {ev.status === "completed" ? "Reopen for Revision" : "Request Revision"}
+                    </span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleVerify(ev, "verify")}
-                    className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <FileCheck2 className="w-3.5 h-3.5" />
-                    <span>{isBusy ? "Saving..." : "Verify & Complete"}</span>
-                  </button>
+                  {ev.status === "pending_report_verification" && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleVerify(ev, "verify")}
+                      className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      <span>{isBusy ? "Saving..." : "Verify & Complete"}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -201,63 +249,18 @@ export function PrincipalReportsView({
       )}
 
       {/* Report Revision Remarks Modal */}
-      {revisingEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs"
-            onClick={() => setRevisingEvent(null)}
-          />
-          <form
-            onSubmit={handleRevisionSubmit}
-            className="relative w-full max-w-md rounded-2xl border border-zinc-200 bg-white shadow-2xl p-5 sm:p-6 z-10 space-y-4"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900">
-                  Request Closure Report Revision
-                </h3>
-                <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-xs">
-                  {revisingEvent.title}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRevisingEvent(null)}
-                className="p-1 text-zinc-400 hover:text-zinc-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <textarea
-              rows={3}
-              required
-              value={revisionRemarks}
-              onChange={(e) => setRevisionRemarks(e.target.value)}
-              placeholder="Specify what needs correction (e.g., attendance count, fund receipt, or NAAC outcomes)..."
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-            />
-            {revisionError && (
-              <p className="text-xs text-rose-600 font-medium">{revisionError}</p>
-            )}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRevisingEvent(null)}
-                className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busyIds.has(revisingEvent.id)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-              >
-                {busyIds.has(revisingEvent.id) ? "Sending..." : "Send Revision Request"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <RevisionRemarksModal
+        isOpen={Boolean(revisingEvent)}
+        onClose={() => setRevisingEvent(null)}
+        eventTitle={revisingEvent?.title}
+        remarks={revisionRemarks}
+        onRemarksChange={setRevisionRemarks}
+        onSubmit={handleRevisionSubmit}
+        error={revisionError}
+        isSubmitting={Boolean(revisingEvent && busyIds.has(revisingEvent.id))}
+        placeholder="Specify what needs correction (e.g., attendance count, fund receipt, or NAAC outcomes)..."
+        textareaId="principal-revision-remarks"
+      />
     </div>
   );
 }

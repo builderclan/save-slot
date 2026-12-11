@@ -178,6 +178,14 @@ export async function submitClosureReport(params: {
       }
 
       const now = new Date();
+      if (new Date(eventRow.endTime).getTime() > now.getTime()) {
+        return {
+          ok: false,
+          status: 409,
+          error: "Closure reports can only be filed after the event has ended.",
+        };
+      }
+
       const [existingReport] = await tx
         .select({ id: eventReports.id })
         .from(eventReports)
@@ -401,7 +409,15 @@ export async function verifyClosureReport(params: {
         return { ok: false, status: 404, error: "Event not found." };
       }
 
-      if (eventRow.status !== "pending_report_verification") {
+      const canExecutiveReopen =
+        params.scope === "executive" &&
+        params.decision === "request_revision" &&
+        eventRow.status === "completed";
+
+      if (
+        eventRow.status !== "pending_report_verification" &&
+        !canExecutiveReopen
+      ) {
         return {
           ok: false,
           status: 409,
@@ -450,6 +466,18 @@ export async function verifyClosureReport(params: {
       if (params.scope === "executive") {
         if (params.decision === "request_revision") {
           const reason = params.remarks!.trim();
+          if (eventRow.status === "completed") {
+            await tx
+              .update(events)
+              .set({ status: "pending_report_verification", updatedAt: now })
+              .where(eq(events.id, params.eventId));
+
+            await tx
+              .update(eventReports)
+              .set({ updatedAt: now })
+              .where(eq(eventReports.eventId, params.eventId));
+          }
+
           await recordApprovalAudit(tx, {
             eventId: params.eventId,
             stage: "report_verify",
@@ -1295,6 +1323,42 @@ export async function getPublicVerifyPayload(
         ? eventRow.department?.code || null
         : eventRow.community?.code || null;
 
+    const approvals = eventRow.approvals || [];
+    const latestSubmissionIndex = approvals.reduce(
+      (lastIdx, a, idx) => (a.stage === "submission" ? idx : lastIdx),
+      -1,
+    );
+    const latestLead =
+      latestSubmissionIndex >= 0 ? approvals[latestSubmissionIndex] : undefined;
+    const currentCycleApprovals =
+      latestSubmissionIndex >= 0
+        ? approvals.slice(latestSubmissionIndex + 1)
+        : approvals;
+
+    const latestFic = [...currentCycleApprovals]
+      .reverse()
+      .find((a) => a.stage === "fic" && a.action === "approved");
+    const latestHod = [...currentCycleApprovals]
+      .reverse()
+      .find((a) => a.stage === "hod" && a.action === "approved");
+    const latestExecutive = [...currentCycleApprovals]
+      .reverse()
+      .find((a) => a.stage === "executive" && a.action === "approved");
+
+    const approvedSigners = [latestLead, latestFic, latestHod, latestExecutive]
+      .filter((a): a is NonNullable<typeof a> => Boolean(a))
+      .map((a) => ({
+        id: a.id,
+        stage: a.stage,
+        action: a.action,
+        actor_name_snapshot: a.actorNameSnapshot,
+        actor_role_snapshot: a.actorRoleSnapshot,
+        created_at:
+          a.createdAt instanceof Date
+            ? a.createdAt.toISOString()
+            : String(a.createdAt),
+      }));
+
     return {
       ok: true,
       data: {
@@ -1329,17 +1393,7 @@ export async function getPublicVerifyPayload(
             name: s.department?.name || s.community?.name || "Co-host",
             code: s.department?.code || s.community?.code || null,
           })),
-        approval_chain: (eventRow.approvals || []).map((a) => ({
-          id: a.id,
-          stage: a.stage,
-          action: a.action,
-          actor_name_snapshot: a.actorNameSnapshot,
-          actor_role_snapshot: a.actorRoleSnapshot,
-          created_at:
-            a.createdAt instanceof Date
-              ? a.createdAt.toISOString()
-              : String(a.createdAt),
-        })),
+        approval_chain: approvedSigners,
       },
     };
   });

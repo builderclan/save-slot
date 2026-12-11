@@ -38,6 +38,9 @@ export interface CollegeSettings {
   logo_url?: string | null;
   academic_year_start_month: number;
   timezone: string;
+  allow_sundays?: boolean;
+  campus_open_time?: string | null;
+  campus_close_time?: string | null;
   updated_at?: string;
 }
 
@@ -121,15 +124,23 @@ export interface UserProfile {
   created_at?: string;
 }
 
+export interface UserCommunityAssignment {
+  community_id: string;
+  community_name: string;
+  community_code?: string | null;
+  role: "lead" | "fic" | "member";
+}
+
 export interface AdminUserRow extends UserProfile {
   department_name?: string | null;
   department_code?: string | null;
   community_id?: string | null;
   community_name?: string | null;
   community_member_role?: "lead" | "fic" | "member" | null;
+  community_memberships?: UserCommunityAssignment[];
 }
 
-export type TargetAudience =
+export type TargetAudienceCohort =
   | "All Students"
   | "1st Year"
   | "2nd Year"
@@ -137,6 +148,8 @@ export type TargetAudience =
   | "Final Year"
   | "Postgraduate"
   | "Faculty & Staff";
+
+export type TargetAudience = TargetAudienceCohort | (string & {});
 
 export interface EventStage2Approval {
   id: string;
@@ -278,6 +291,9 @@ export interface ConflictCheckResult {
   hasVenueConflict?: boolean;
   hasAudienceConflict?: boolean;
   hasLeadTimeViolation: boolean;
+  hasSundayViolation?: boolean;
+  hasAfterHoursViolation?: boolean;
+  policyWarnings?: string[];
   leadTimeDays: number;
   conflictingEvent?: CampusEvent | null;
   conflictingAudienceEvent?: CampusEvent | null;

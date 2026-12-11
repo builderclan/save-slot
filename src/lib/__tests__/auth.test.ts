@@ -42,14 +42,17 @@ describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
     profileRow,
     memberRows = [],
     deptRows = [],
+    deptTeamRows = [],
   }: {
     profileRow: Record<string, unknown> | null;
     memberRows?: Array<Record<string, unknown>>;
     deptRows?: Array<Record<string, unknown>>;
+    deptTeamRows?: Array<Record<string, unknown>>;
   }) {
     // Call 1: users profile (.where().limit(1))
     // Call 2: communityMembers innerJoin community (.where())
     // Call 3: departments (.where())
+    // Call 4: departmentMembers innerJoin departments (.where())
     let callIdx = 0;
     mockSelect.mockImplementation(() => {
       callIdx++;
@@ -71,9 +74,18 @@ describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
           }),
         };
       }
+      if (callIdx === 3) {
+        return {
+          from: () => ({
+            where: vi.fn().mockResolvedValue(deptRows),
+          }),
+        };
+      }
       return {
         from: () => ({
-          where: vi.fn().mockResolvedValue(deptRows),
+          innerJoin: () => ({
+            where: vi.fn().mockResolvedValue(deptTeamRows),
+          }),
         }),
       };
     });

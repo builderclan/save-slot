@@ -136,18 +136,34 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
   const leadName = event.community?.lead_name;
 
   const handleCopyLink = async () => {
+    const url = `${window.location.origin}/?event=${event.id}`;
     try {
-      const url = `${window.location.origin}/?event=${event.id}`;
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(textarea);
+        if (ok) {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }
+      } catch (err) {
+        console.warn("Unable to copy event link to clipboard:", err);
+      }
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 overflow-hidden sm:overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 overflow-hidden sm:overflow-y-auto overscroll-contain">
       {/* Backdrop (visible on sm+ screens) */}
       <div
         className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs transition-opacity hidden sm:block animate-in fade-in duration-150"

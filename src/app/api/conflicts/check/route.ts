@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
-import { checkEventConflicts } from "@/lib/conflicts/engine";
+import { eq } from "drizzle-orm";
+import { getCurrentUser } from "@/lib/auth";
+import { checkEventConflicts, type SchedulingPolicy } from "@/lib/conflicts/engine";
 import { ConflictCheckSchema } from "@/lib/validations";
+import { withDbRetry } from "@/lib/db";
+import { collegeSettings } from "@/db/schema";
 
 export async function POST(request: Request) {
   try {
+    const session = await getCurrentUser();
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+
     const rawBody = await request.json().catch(() => null);
     const parsed = ConflictCheckSchema.safeParse(rawBody);
 
@@ -14,6 +23,32 @@ export async function POST(request: Request) {
 
     const { venueId, startTime, endTime, category, targetAudience, excludeEventId } = parsed.data;
 
+    let schedulingPolicy: SchedulingPolicy = {
+      timezone: "Asia/Kolkata",
+      allowSundays: false,
+      campusOpenTime: "08:00",
+      campusCloseTime: "18:00",
+    };
+    try {
+      const rows = await withDbRetry((client) =>
+        client
+          .select({
+            timezone: collegeSettings.timezone,
+            allowSundays: collegeSettings.allowSundays,
+            campusOpenTime: collegeSettings.campusOpenTime,
+            campusCloseTime: collegeSettings.campusCloseTime,
+          })
+          .from(collegeSettings)
+          .where(eq(collegeSettings.id, 1))
+          .limit(1)
+      );
+      if (rows?.[0]) {
+        schedulingPolicy = rows[0];
+      }
+    } catch {
+      // Fall back to default scheduling policy if settings cannot be queried
+    }
+
     const result = await checkEventConflicts({
       venueId,
       startTime,
@@ -21,6 +56,7 @@ export async function POST(request: Request) {
       category,
       targetAudience,
       excludeEventId,
+      schedulingPolicy,
     });
 
     return NextResponse.json(result);

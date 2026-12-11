@@ -22,7 +22,8 @@ export function MentorTable({ mentors }: MentorTableProps) {
           <h4 className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mb-1.5">
             Confirmed Mentors / Coordinators
           </h4>
-          <table className="w-full text-[11px] border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px] border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b border-zinc-200">
                 <th className="text-left py-1.5 px-2 font-semibold text-zinc-700">Name</th>
@@ -49,7 +50,8 @@ export function MentorTable({ mentors }: MentorTableProps) {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       )}
 
@@ -58,7 +60,8 @@ export function MentorTable({ mentors }: MentorTableProps) {
           <h4 className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mb-1.5">
             Planned Mentors (Proposed)
           </h4>
-          <table className="w-full text-[11px] border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px] border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b border-zinc-200">
                 <th className="text-left py-1.5 px-2 font-semibold text-zinc-700">Name</th>
@@ -75,7 +78,8 @@ export function MentorTable({ mentors }: MentorTableProps) {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       )}
 

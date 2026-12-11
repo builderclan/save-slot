@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getCurrentUser } from "@/server/auth";
 import {
   formatSummaryCsv,
@@ -16,6 +17,11 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const originParam = searchParams.get("originType");
     const scopeParam = searchParams.get("communityScope");
+    const departmentIdParam = searchParams.get("departmentId") || undefined;
+
+    if (departmentIdParam && !z.string().uuid().safeParse(departmentIdParam).success) {
+      return NextResponse.json({ error: "Invalid departmentId" }, { status: 400 });
+    }
 
     const filters: SummaryRegisterFilters = {
       academicYear: searchParams.get("academicYear") || undefined,
@@ -27,7 +33,7 @@ export async function GET(request: Request) {
           : undefined,
       communityScope:
         scopeParam === "internal" || scopeParam === "external" ? scopeParam : undefined,
-      departmentId: searchParams.get("departmentId") || undefined,
+      departmentId: departmentIdParam,
       status: searchParams.get("status") || undefined,
       search: searchParams.get("search") || undefined,
     };
@@ -39,7 +45,9 @@ export async function GET(request: Request) {
 
     if (searchParams.get("format") === "csv") {
       const csv = formatSummaryCsv(result.data.rows);
-      const filename = `saveslot-register-${filters.academicYear || "all"}.csv`;
+      const safeAcademicYear =
+        (filters.academicYear || "all").replace(/[^a-zA-Z0-9_-]/g, "") || "all";
+      const filename = `saveslot-register-${safeAcademicYear}.csv`;
       return new NextResponse(csv, {
         status: 200,
         headers: {

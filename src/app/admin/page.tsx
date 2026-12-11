@@ -1,29 +1,75 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
+import dynamic from "next/dynamic";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
-import { EventDetailModal } from "@/features/events";
-import {
-  AdminSidebar,
-  AdminDepartmentsView,
-  AdminCommunitiesView,
-  AdminUsersView,
-  AdminVenuesView,
-  AdminSettingsView,
-  AdminEventsView,
-  AdminArchiveView,
-  AdminDepartmentModal,
-  AdminAddCommunityModal,
-  AdminEditCommunityModal,
-  AdminAddUserModal,
-  AdminEditUserModal,
-  AdminAddVenueModal,
-  AdminEditVenueModal,
-  AdminConfirmDeleteModal,
-  useAdminDashboard,
-} from "@/features/admin";
+import type { Department } from "@/types/database";
+import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
+import { AdminEventsView } from "@/features/admin/components/admin-events-view";
+import { useAdminDashboard } from "@/features/admin/hooks/use-admin-dashboard";
+
+const EventDetailModal = dynamic(
+  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
+  { ssr: false }
+);
+const DepartmentTeamModal = dynamic(
+  () => import("@/components/department-team-modal").then((m) => m.DepartmentTeamModal),
+  { ssr: false }
+);
+const AdminDepartmentsView = dynamic(
+  () => import("@/features/admin/components/admin-departments-view").then((m) => m.AdminDepartmentsView)
+);
+const AdminCommunitiesView = dynamic(
+  () => import("@/features/admin/components/admin-communities-view").then((m) => m.AdminCommunitiesView)
+);
+const AdminUsersView = dynamic(
+  () => import("@/features/admin/components/admin-users-view").then((m) => m.AdminUsersView)
+);
+const AdminVenuesView = dynamic(
+  () => import("@/features/admin/components/admin-venues-view").then((m) => m.AdminVenuesView)
+);
+const AdminSettingsView = dynamic(
+  () => import("@/features/admin/components/admin-settings-view").then((m) => m.AdminSettingsView)
+);
+const AdminArchiveView = dynamic(
+  () => import("@/features/admin/components/admin-archive-view").then((m) => m.AdminArchiveView)
+);
+const AdminDepartmentModal = dynamic(
+  () => import("@/features/admin/components/admin-department-modal").then((m) => m.AdminDepartmentModal),
+  { ssr: false }
+);
+const AdminAddCommunityModal = dynamic(
+  () => import("@/features/admin/components/admin-add-community-modal").then((m) => m.AdminAddCommunityModal),
+  { ssr: false }
+);
+const AdminEditCommunityModal = dynamic(
+  () => import("@/features/admin/components/admin-edit-community-modal").then((m) => m.AdminEditCommunityModal),
+  { ssr: false }
+);
+const AdminAddUserModal = dynamic(
+  () => import("@/features/admin/components/admin-add-user-modal").then((m) => m.AdminAddUserModal),
+  { ssr: false }
+);
+const AdminEditUserModal = dynamic(
+  () => import("@/features/admin/components/admin-edit-user-modal").then((m) => m.AdminEditUserModal),
+  { ssr: false }
+);
+const AdminAddVenueModal = dynamic(
+  () => import("@/features/admin/components/admin-add-venue-modal").then((m) => m.AdminAddVenueModal),
+  { ssr: false }
+);
+const AdminEditVenueModal = dynamic(
+  () => import("@/features/admin/components/admin-edit-venue-modal").then((m) => m.AdminEditVenueModal),
+  { ssr: false }
+);
+const AdminConfirmDeleteModal = dynamic(
+  () => import("@/features/admin/components/admin-confirm-delete-modal").then((m) => m.AdminConfirmDeleteModal),
+  { ssr: false }
+);
 
 function AdminConsoleContent() {
+  const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
+
   const {
     activeTab,
     handleTabChange,
@@ -154,6 +200,7 @@ function AdminConsoleContent() {
               departments={departments}
               onAddDepartmentClick={handleOpenCreateDepartment}
               onEditDepartmentClick={handleOpenEditDepartment}
+              onManageTeamClick={setTeamDepartment}
               onToggleActingHod={handleToggleActingHod}
               onDeleteDepartmentClick={requestDeleteDepartment}
               onRefresh={() => loadData(true)}
@@ -244,6 +291,13 @@ function AdminConsoleContent() {
         department={editingDepartment}
         users={eligibleUsers}
         isSubmitting={isSubmittingModal}
+      />
+
+      <DepartmentTeamModal
+        isOpen={Boolean(teamDepartment)}
+        onClose={() => setTeamDepartment(null)}
+        department={teamDepartment}
+        onTeamChanged={(msg) => setNotice({ message: msg, type: "success" })}
       />
 
       <AdminAddCommunityModal

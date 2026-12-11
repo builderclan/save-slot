@@ -2,6 +2,18 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
+vi.mock("next/dynamic", () => ({
+  default: (loader: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
+    let Loaded: React.ComponentType<Record<string, unknown>> | null = null;
+    void loader().then((mod) => {
+      Loaded = mod;
+    });
+    return function DynamicMock(props: Record<string, unknown>) {
+      return Loaded ? React.createElement(Loaded, props) : null;
+    };
+  },
+}));
+
 // Mock next/navigation
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
@@ -48,7 +60,23 @@ vi.mock("@/lib/db", () => ({
         events: {
           findMany: vi.fn(() => Promise.resolve([])),
         },
+        departments: {
+          findMany: vi.fn(() => Promise.resolve([])),
+        },
       },
+      select: vi.fn(() => ({
+        from: vi.fn(() => ({
+          orderBy: vi.fn(() => Promise.resolve([])),
+          where: vi.fn(() => ({
+            orderBy: vi.fn(() => {
+              const arr: unknown[] = [];
+              return Object.assign(Promise.resolve(arr), {
+                limit: vi.fn(() => Promise.resolve([])),
+              });
+            }),
+          })),
+        })),
+      })),
     })
   ),
 }));
@@ -70,6 +98,18 @@ vi.mock("@/features/principal/components/principal-schedule-view", () => ({
 
 vi.mock("@/features/principal/components/principal-history-view", () => ({
   PrincipalHistoryView: () => <div data-testid="history-view">History View</div>,
+}));
+
+vi.mock("@/features/principal/components/principal-governance-view", () => ({
+  PrincipalGovernanceView: () => <div data-testid="governance-view">Governance View</div>,
+}));
+
+vi.mock("@/features/principal/components/principal-reports-view", () => ({
+  PrincipalReportsView: () => <div data-testid="reports-view">Reports View</div>,
+}));
+
+vi.mock("@/features/principal/components/principal-college-event-modal", () => ({
+  PrincipalCollegeEventModal: () => null,
 }));
 
 vi.mock("@/features/principal/components/principal-rejection-modal", () => ({

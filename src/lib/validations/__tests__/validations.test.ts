@@ -128,6 +128,17 @@ describe("Zod Validation Schemas", () => {
       }
     });
 
+    it("accepts uppercase department codes in targetAudience", () => {
+      const result = ProposeEventSchema.safeParse({
+        ...validProposal,
+        targetAudience: ["CSE", "ECE"],
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.targetAudience).toEqual(["CSE", "ECE"]);
+      }
+    });
+
     it("rejects javascript: and non-http(s) URLs in externalRegistrationUrl (SEC-03 Stored XSS defense)", () => {
       const result = ProposeEventSchema.safeParse({
         ...validProposal,
@@ -404,6 +415,43 @@ describe("Zod Validation Schemas", () => {
       if (result.success) {
         expect(result.data.shortCode).toBe("AISAT");
       }
+    });
+
+    it("rejects college settings when campusOpenTime >= campusCloseTime or unpaired", () => {
+      const reversed = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "18:00",
+        campusCloseTime: "08:00",
+      });
+      expect(reversed.success).toBe(false);
+
+      const equal = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "09:00",
+        campusCloseTime: "09:00",
+      });
+      expect(equal.success).toBe(false);
+
+      const unpaired = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "08:00",
+        campusCloseTime: null,
+      });
+      expect(unpaired.success).toBe(false);
+
+      const omittedClose = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: null,
+      });
+      expect(omittedClose.success).toBe(false);
+
+      const validRange = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: "08:00",
+        campusCloseTime: "18:00",
+      });
+      expect(validRange.success).toBe(true);
+
+      const bothCleared = UpdateCollegeSettingsSchema.safeParse({
+        campusOpenTime: null,
+        campusCloseTime: null,
+      });
+      expect(bothCleared.success).toBe(true);
     });
   });
 });

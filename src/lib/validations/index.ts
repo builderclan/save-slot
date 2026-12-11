@@ -40,6 +40,17 @@ export const TARGET_AUDIENCE_OPTIONS = [
 
 export const TargetAudienceEnum = z.enum(TARGET_AUDIENCE_OPTIONS);
 
+export const TargetAudienceItemSchema = z.union([
+  TargetAudienceEnum,
+  z
+    .string()
+    .trim()
+    .regex(
+      /^[A-Z0-9-]{2,20}$/,
+      "Audience must be a valid cohort or department code (e.g. CSE, ECE)",
+    ),
+]);
+
 export const SafeUrlSchema = z
   .string()
   .trim()
@@ -68,6 +79,54 @@ export const UpdateCollegeSettingsSchema = z.object({
   logoUrl: SafeUrlSchema.optional().nullable().or(z.literal("")),
   academicYearStartMonth: z.coerce.number().int().min(1).max(12).optional(),
   timezone: z.string().trim().min(2).max(50).optional(),
+  allowSundays: z.boolean().optional(),
+  campusOpenTime: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm 24-hour format (e.g. 08:00)")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  campusCloseTime: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm 24-hour format (e.g. 18:00)")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+}).superRefine((data, ctx) => {
+  const hasOpenProp = data.campusOpenTime !== undefined;
+  const hasCloseProp = data.campusCloseTime !== undefined;
+  if (!hasOpenProp && !hasCloseProp) return;
+
+  if (hasOpenProp !== hasCloseProp) {
+    ctx.addIssue({
+      code: "custom",
+      path: [hasOpenProp ? "campusCloseTime" : "campusOpenTime"],
+      message: "Both campus open and close times must be provided together",
+    });
+    return;
+  }
+
+  const open = data.campusOpenTime?.trim() || null;
+  const close = data.campusCloseTime?.trim() || null;
+
+  if ((open && !close) || (!open && close)) {
+    ctx.addIssue({
+      code: "custom",
+      path: [open ? "campusCloseTime" : "campusOpenTime"],
+      message: "Both campus open and close times are required when setting operating hours",
+    });
+    return;
+  }
+
+  if (open && close && open >= close) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["campusCloseTime"],
+      message: "Campus close time must be later than campus open time",
+    });
+  }
 });
 
 export const CreateDepartmentSchema = z.object({
@@ -136,7 +195,7 @@ export const ProposeEventSchema = z
       .max(150, "Title cannot exceed 150 characters"),
     category: EventCategoryEnum,
     targetAudience: z
-      .array(TargetAudienceEnum)
+      .array(TargetAudienceItemSchema)
       .min(1, "Select at least one target audience")
       .default(["All Students"]),
     venueId: z.string().uuid("Invalid venue selection"),
@@ -195,8 +254,13 @@ export const ConflictCheckSchema = z.object({
     message: "Invalid end time ISO format",
   }),
   category: z.string().optional(),
-  targetAudience: z.array(TargetAudienceEnum).optional(),
+  targetAudience: z.array(TargetAudienceItemSchema).optional(),
   excludeEventId: z.string().uuid().optional(),
+});
+
+export const CommunityAssignmentItemSchema = z.object({
+  communityId: z.string().uuid("Invalid community ID"),
+  role: z.enum(["lead", "fic", "member"]),
 });
 
 export const CreateUserSchema = z.object({
@@ -224,6 +288,7 @@ export const CreateUserSchema = z.object({
     .nullable()
     .or(z.literal("")),
   communityMemberRole: z.enum(["lead", "fic", "member"]).optional(),
+  communityAssignments: z.array(CommunityAssignmentItemSchema).optional(),
 });
 
 export const UpdateUserSchema = z.object({
@@ -253,6 +318,7 @@ export const UpdateUserSchema = z.object({
     .nullable()
     .or(z.literal("")),
   communityMemberRole: z.enum(["lead", "fic", "member"]).optional(),
+  communityAssignments: z.array(CommunityAssignmentItemSchema).optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -364,6 +430,11 @@ export const AssignCommunityMemberSchema = z.object({
   role: z.enum(["lead", "fic", "member"]),
 });
 
+export const AssignDepartmentMemberSchema = z.object({
+  userId: z.string().uuid("Invalid user ID"),
+  role: z.enum(["coordinator", "staff"]),
+});
+
 export const FundingSourceEnum = z.enum([
   "No Cost",
   "College Fund",
@@ -413,7 +484,7 @@ export const WorkspaceEventSchema = z
       .max(150, "Title cannot exceed 150 characters"),
     category: EventCategoryEnum,
     targetAudience: z
-      .array(TargetAudienceEnum)
+      .array(TargetAudienceItemSchema)
       .min(1, "Select at least one target audience")
       .default(["All Students"]),
     venueId: z.string().uuid("Invalid venue selection"),
@@ -492,7 +563,7 @@ export const CollegeEventCreateSchema = z
       .max(150, "Title cannot exceed 150 characters"),
     category: EventCategoryEnum,
     targetAudience: z
-      .array(TargetAudienceEnum)
+      .array(TargetAudienceItemSchema)
       .min(1, "Select at least one target audience")
       .default(["All Students"]),
     venueId: z.string().uuid("Invalid venue selection"),
@@ -596,7 +667,6 @@ export type CreateDepartmentInput = z.infer<typeof CreateDepartmentSchema>;
 export type UpdateDepartmentInput = z.infer<typeof UpdateDepartmentSchema>;
 
 export type ProposeEventInput = z.infer<typeof ProposeEventSchema>;
-export type UpdateEventStatusInput = z.infer<typeof UpdateEventStatusSchema>;
 export type ConflictCheckInput = z.infer<typeof ConflictCheckSchema>;
 
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;

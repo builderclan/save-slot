@@ -10,7 +10,13 @@ export async function POST(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isPrincipal && !session.isVicePrincipal)) {
+    if (!session) {
+      return NextResponse.json(
+        { error: "Authentication required" },
+        { status: 401 },
+      );
+    }
+    if (!session.isPrincipal && !session.isVicePrincipal) {
       return NextResponse.json(
         { error: "Unauthorized executive access" },
         { status: 403 },

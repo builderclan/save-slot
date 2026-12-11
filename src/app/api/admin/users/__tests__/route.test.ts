@@ -80,20 +80,22 @@ describe("Admin Users API (/api/admin/users)", () => {
         from: () => ({
           leftJoin: () => ({
             leftJoin: () => ({
-              orderBy: vi.fn().mockResolvedValue([
-                {
-                  id: "u-hod-1",
-                  email: "hod.cse@aisat.ac.in",
-                  fullName: "Dr. Anitha S.",
-                  role: "hod",
-                  designation: "Professor & HOD, CSE",
-                  departmentId: "dept-cse",
-                  departmentName: "Computer Science",
-                  departmentCode: "CSE",
-                  isActive: true,
-                  createdAt: new Date("2026-10-01T00:00:00Z"),
-                },
-              ]),
+              orderBy: () => ({
+                limit: vi.fn().mockResolvedValue([
+                  {
+                    id: "u-hod-1",
+                    email: "hod.cse@aisat.ac.in",
+                    fullName: "Dr. Anitha S.",
+                    role: "hod",
+                    designation: "Professor & HOD, CSE",
+                    departmentId: "dept-cse",
+                    departmentName: "Computer Science",
+                    departmentCode: "CSE",
+                    isActive: true,
+                    createdAt: new Date("2026-10-01T00:00:00Z"),
+                  },
+                ]),
+              }),
             }),
           }),
         }),

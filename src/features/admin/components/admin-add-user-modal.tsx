@@ -4,6 +4,13 @@ import { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, Department, UserRole } from "@/types/database";
+import {
+  CommunityAssignmentsSelector,
+  assignmentsMapToArray,
+  getDefaultCommunityRole,
+  type CommunityAssignmentPayload,
+  type CommunityAssignmentsMap,
+} from "./community-assignments-selector";
 
 export interface NewUserData {
   fullName: string;
@@ -12,8 +19,7 @@ export interface NewUserData {
   role: UserRole;
   designation: string;
   departmentId: string;
-  communityId: string;
-  communityMemberRole: "lead" | "fic" | "member";
+  communityAssignments: CommunityAssignmentPayload[];
 }
 
 interface AdminAddUserModalProps {
@@ -49,8 +55,7 @@ export function AdminAddUserModal({
   const [role, setRole] = useState<UserRole>("staff");
   const [designation, setDesignation] = useState("");
   const [departmentId, setDepartmentId] = useState("");
-  const [communityId, setCommunityId] = useState("");
-  const [communityMemberRole, setCommunityMemberRole] = useState<"lead" | "fic" | "member">("member");
+  const [communityAssignments, setCommunityAssignments] = useState<CommunityAssignmentsMap>({});
 
   useEffect(() => {
     if (isOpen) {
@@ -60,20 +65,9 @@ export function AdminAddUserModal({
       setRole("staff");
       setDesignation("");
       setDepartmentId("");
-      setCommunityId("");
-      setCommunityMemberRole("member");
+      setCommunityAssignments({});
     }
   }, [isOpen]);
-
-  useEffect(() => {
-    if (role === "lead") {
-      setCommunityMemberRole("lead");
-    } else if (role === "fic") {
-      setCommunityMemberRole("fic");
-    } else {
-      setCommunityMemberRole("member");
-    }
-  }, [role]);
 
   const departmentOptions = useMemo(
     () => [
@@ -81,14 +75,6 @@ export function AdminAddUserModal({
       ...departments.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` })),
     ],
     [departments]
-  );
-
-  const communityOptions = useMemo(
-    () => [
-      { value: "", label: "No Community Linked" },
-      ...communities.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` })),
-    ],
-    [communities]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -100,8 +86,7 @@ export function AdminAddUserModal({
       role,
       designation,
       departmentId,
-      communityId,
-      communityMemberRole,
+      communityAssignments: assignmentsMapToArray(communityAssignments),
     });
   };
 
@@ -206,31 +191,15 @@ export function AdminAddUserModal({
           />
         </div>
 
-        {showCommunityLink && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1 border-t border-zinc-100">
-            <div className="sm:col-span-2">
-              <Select
-                label="Link Community (Optional)"
-                value={communityId}
-                onChange={setCommunityId}
-                options={communityOptions}
-              />
-            </div>
-            <div>
-              <Select
-                label="Community Role"
-                value={communityMemberRole}
-                onChange={(val) => setCommunityMemberRole(val as "lead" | "fic" | "member")}
-                disabled={!communityId}
-                options={[
-                  { value: "lead", label: "Student Lead" },
-                  { value: "fic", label: "Faculty-in-Charge (FIC)" },
-                  { value: "member", label: "Member" },
-                ]}
-              />
-            </div>
-          </div>
-        )}
+        {showCommunityLink ? (
+          <CommunityAssignmentsSelector
+            communities={communities}
+            assignments={communityAssignments}
+            onChange={setCommunityAssignments}
+            defaultRole={getDefaultCommunityRole(role)}
+            label="Link Communities (Optional)"
+          />
+        ) : null}
 
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-zinc-100">
           <button

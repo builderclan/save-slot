@@ -3,6 +3,7 @@ import {
   integer,
   varchar,
   text,
+  boolean,
   timestamp,
 } from "drizzle-orm/pg-core";
 
@@ -22,6 +23,9 @@ export const collegeSettings = pgTable("college_settings", {
   timezone: varchar("timezone", { length: 50 })
     .notNull()
     .default("Asia/Kolkata"),
+  allowSundays: boolean("allow_sundays").notNull().default(false),
+  campusOpenTime: varchar("campus_open_time", { length: 5 }).default("08:00"),
+  campusCloseTime: varchar("campus_close_time", { length: 5 }).default("18:00"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .notNull(),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import type { SummaryRegisterFilters, SummaryRegisterPayload } from "@/server/reports";
 
 const DEFAULT_FILTERS: SummaryRegisterFilters = {};
@@ -11,6 +11,7 @@ export function useSummaryRegister() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const buildQueryString = useCallback(
     (f: SummaryRegisterFilters, fmt?: string) => {
@@ -32,26 +33,45 @@ export function useSummaryRegister() {
   const loadRegister = useCallback(
     async (nextFilters?: SummaryRegisterFilters) => {
       const active = nextFilters ?? filters;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setLoading(true);
       setError(null);
       try {
         const qs = buildQueryString(active);
-        const res = await fetch(`/api/reports/summary?${qs}`);
+        const res = await fetch(`/api/reports/summary?${qs}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           throw new Error(body.error ?? `Request failed (${res.status})`);
         }
         const payload: SummaryRegisterPayload = await res.json();
-        setData(payload);
-        setInitialized(true);
+        if (!controller.signal.aborted) {
+          setData(payload);
+          setInitialized(true);
+        }
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to load register");
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Failed to load register");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     },
     [filters, buildQueryString]
   );
+
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, []);
 
   const downloadCsv = useCallback(
     (currentFilters?: SummaryRegisterFilters) => {

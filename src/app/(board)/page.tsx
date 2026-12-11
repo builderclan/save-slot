@@ -1,7 +1,7 @@
 import { withDbRetry } from "@/lib/db";
 import { events, communities, departments, venues, users, communityMembers } from "@/db/schema";
 import { eq, asc, getTableColumns, aliasedTable, sql, inArray } from "drizzle-orm";
-import { formatCampusEvent, formatDepartment, formatVenue } from "@/db/adapters";
+import { formatPublicCampusEvent, formatDepartment, formatVenue } from "@/db/adapters";
 import { CampusEvent, Department, Venue } from "@/types/database";
 import { NoticeBoardClient } from "@/features/events";
 
@@ -94,7 +94,7 @@ export default async function StudentNoticeBoardPage() {
       ),
     ]);
 
-    initialEvents = eventsRows.map(formatCampusEvent);
+    initialEvents = eventsRows.map(formatPublicCampusEvent);
     initialVenues = venuesRows.map(formatVenue);
     initialDepartments = deptRows.map(formatDepartment);
   } catch (err) {

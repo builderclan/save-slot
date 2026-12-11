@@ -22,7 +22,7 @@ export async function DossierQR({ url, label }: DossierQRProps) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={dataUrl} alt="QR Code" width={112} height={112} className="border border-zinc-200 rounded-sm" />
       {label && (
-        <p className="text-[9px] text-zinc-500 font-mono text-center max-w-[112px] leading-tight break-all">
+        <p className="text-[8.5px] text-zinc-500 font-mono text-center max-w-[132px] leading-tight whitespace-nowrap">
           {label}
         </p>
       )}

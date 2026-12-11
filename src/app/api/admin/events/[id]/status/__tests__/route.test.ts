@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "../route";
-import type { CampusEvent } from "@/types/database";
 import type { AuthSession } from "@/lib/auth";
 
 vi.mock("@/lib/auth", () => ({
@@ -70,15 +69,15 @@ vi.mock("@/lib/db", () => {
   };
 });
 
-vi.mock("@/lib/conflicts/engine", () => ({
-  checkEventConflicts: vi.fn(),
+vi.mock("@/server/workflows", () => ({
+  decideExecutiveEvent: vi.fn(),
 }));
 
 import { getCurrentUser } from "@/lib/auth";
-import { checkEventConflicts } from "@/lib/conflicts/engine";
+import { decideExecutiveEvent } from "@/server/workflows";
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
-const mockCheckEventConflicts = vi.mocked(checkEventConflicts);
+const mockDecideExecutiveEvent = vi.mocked(decideExecutiveEvent);
 
 function makeSession(role: AuthSession["profile"]["role"]): AuthSession {
   return {
@@ -112,14 +111,6 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
   const principalSession = makeSession("principal");
   const vicePrincipalSession = makeSession("vice_principal");
   const leadSession = makeSession("lead");
-
-  const sampleTargetEvent = {
-    id: eventId,
-    venueId: venueId,
-    startTime: new Date("2026-10-25T14:00:00.000Z"),
-    endTime: new Date("2026-10-25T17:00:00.000Z"),
-    title: "Design Summit 2026",
-  };
 
   const sampleUpdatedEvent = {
     id: eventId,
@@ -207,7 +198,11 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
 
   it("returns 404 Not Found when event does not exist", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(principalSession);
-    mockSelectLimit.mockResolvedValueOnce([]);
+    mockDecideExecutiveEvent.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      error: "Event not found.",
+    });
 
     const req = new Request(`http://localhost/api/admin/events/${eventId}/status`, {
       method: "POST",
@@ -221,20 +216,10 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
 
   it("returns 409 Conflict when publishing an event that collides with another booked event", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(principalSession);
-    mockSelectLimit.mockResolvedValueOnce([sampleTargetEvent]);
-
-    mockCheckEventConflicts.mockResolvedValueOnce({
-      hasConflict: true,
-      hasLeadTimeViolation: false,
-      leadTimeDays: 14,
-      conflictingEvent: {
-        id: "clashing-event-uuid",
-        title: "Robotics Workshop",
-        start_time: "2026-10-25T13:00:00.000Z",
-        end_time: "2026-10-25T16:00:00.000Z",
-      } as unknown as CampusEvent,
-      message: "Venue collision: Main Auditorium is already booked.",
-      safeSlots: [],
+    mockDecideExecutiveEvent.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      error: "Venue collision detected.",
     });
 
     const req = new Request(`http://localhost/api/admin/events/${eventId}/status`, {
@@ -245,22 +230,19 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
 
     const res = await POST(req, { params: Promise.resolve({ id: eventId }) });
     expect(res.status).toBe(409);
-    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("approves event as Principal and returns 200 when clash check passes cleanly", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(principalSession);
-    mockSelectLimit.mockResolvedValueOnce([sampleTargetEvent]);
-    mockUpdateReturning.mockResolvedValueOnce([sampleUpdatedEvent]);
-
-    mockCheckEventConflicts.mockResolvedValueOnce({
-      hasConflict: false,
-      hasLeadTimeViolation: false,
-      leadTimeDays: 14,
-      conflictingEvent: null,
-      message: "Slot is verified clash-free.",
-      safeSlots: [],
+    mockDecideExecutiveEvent.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        status: "published",
+        referenceNumber: "AISAT/2026-27/CC/001",
+        academicYear: "2026-27",
+      },
     });
+    mockSelectLimit.mockResolvedValueOnce([sampleUpdatedEvent]);
 
     const req = new Request(`http://localhost/api/admin/events/${eventId}/status`, {
       method: "POST",
@@ -273,25 +255,21 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.event.status).toBe("published");
-    expect(mockTransaction).toHaveBeenCalledTimes(1);
-    expect(mockSelectFor).toHaveBeenCalledTimes(2);
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockDecideExecutiveEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId,
+        actorSession: principalSession,
+        decision: "approve",
+      })
+    );
   });
 
   it("returns 409 Conflict when concurrent transaction locks a colliding event right before update", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(principalSession);
-    mockSelectLimit.mockResolvedValueOnce([sampleTargetEvent]);
-    mockSelectFor
-      .mockResolvedValueOnce([{ id: venueId }])
-      .mockResolvedValueOnce([{ id: "concurrent-event", title: "Concurrent Workshop" }]);
-
-    mockCheckEventConflicts.mockResolvedValueOnce({
-      hasConflict: false,
-      hasLeadTimeViolation: false,
-      leadTimeDays: 14,
-      conflictingEvent: null,
-      message: "Slot is verified clash-free.",
-      safeSlots: [],
+    mockDecideExecutiveEvent.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      error: "Cannot publish event: Concurrent approval clash detected.",
     });
 
     const req = new Request(`http://localhost/api/admin/events/${eventId}/status`, {
@@ -304,7 +282,6 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
     expect(res.status).toBe(409);
     const data = await res.json();
     expect(data.error).toContain("Concurrent approval clash detected");
-    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("updates status to rejected with reason without executing conflict check", async () => {
@@ -315,8 +292,11 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
       rejectionReason: "Faculty advisor signature missing.",
     };
 
-    mockSelectLimit.mockResolvedValueOnce([sampleTargetEvent]);
-    mockUpdateReturning.mockResolvedValueOnce([rejectedEvent]);
+    mockDecideExecutiveEvent.mockResolvedValueOnce({
+      ok: true,
+      data: { status: "rejected" },
+    });
+    mockSelectLimit.mockResolvedValueOnce([rejectedEvent]);
 
     const req = new Request(`http://localhost/api/admin/events/${eventId}/status`, {
       method: "POST",
@@ -332,27 +312,27 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.event.rejection_reason).toBe("Faculty advisor signature missing.");
-    expect(mockCheckEventConflicts).not.toHaveBeenCalled();
+    expect(mockDecideExecutiveEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId,
+        decision: "reject",
+        remarks: "Faculty advisor signature missing.",
+      })
+    );
   });
 
   it("authorizes Vice Principal to approve events with identical executive authority", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(vicePrincipalSession);
-    mockSelectLimit.mockResolvedValueOnce([sampleTargetEvent]);
-    mockUpdateReturning.mockResolvedValueOnce([
+    mockDecideExecutiveEvent.mockResolvedValueOnce({
+      ok: true,
+      data: { status: "published" },
+    });
+    mockSelectLimit.mockResolvedValueOnce([
       {
         ...sampleUpdatedEvent,
         reviewedBy: vicePrincipalSession.userId,
       },
     ]);
-
-    mockCheckEventConflicts.mockResolvedValueOnce({
-      hasConflict: false,
-      hasLeadTimeViolation: false,
-      leadTimeDays: 14,
-      conflictingEvent: null,
-      message: "Slot is verified clash-free.",
-      safeSlots: [],
-    });
 
     const req = new Request(`http://localhost/api/admin/events/${eventId}/status`, {
       method: "POST",
@@ -365,8 +345,11 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.event.status).toBe("published");
-    expect(mockUpdateSet).toHaveBeenCalledWith(
-      expect.objectContaining({ reviewedBy: vicePrincipalSession.userId })
+    expect(mockDecideExecutiveEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorSession: vicePrincipalSession,
+        decision: "approve",
+      })
     );
   });
 });

@@ -11,20 +11,22 @@ interface EventDossierProps extends DossierPayload {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border border-zinc-200 rounded-sm overflow-hidden">
-      <div className="bg-zinc-50 border-b border-zinc-200 px-4 py-2">
-        <h2 className="text-[11px] font-bold text-zinc-700 uppercase tracking-widest">{title}</h2>
+    <section className="pt-2 print:pt-1.5 print:break-inside-avoid">
+      <div className="border-b border-zinc-300 pb-1 mb-2">
+        <h2 className="text-[11px] font-bold text-zinc-900 uppercase tracking-wider print:text-[10px]">
+          {title}
+        </h2>
       </div>
-      <div className="px-4 py-3">{children}</div>
+      <div>{children}</div>
     </section>
   );
 }
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex gap-2 text-[12px] py-0.5">
-      <span className="w-40 shrink-0 text-zinc-500 font-medium">{label}</span>
-      <span className="text-zinc-800 flex-1">{value ?? "—"}</span>
+    <div className="flex gap-3 text-[12px] py-1 border-b border-zinc-100 last:border-b-0 print:text-[11px] print:py-0.5">
+      <span className="w-40 shrink-0 text-zinc-500 font-medium print:w-36">{label}</span>
+      <span className="text-zinc-900 flex-1">{value ?? "—"}</span>
     </div>
   );
 }
@@ -59,6 +61,8 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
     }));
 
   const allApprovalRows = [...stage2Rows, ...approvalChainRows];
+  let sectionNo = 0;
+  const nextSection = (label: string) => `${++sectionNo}. ${label}`;
 
   return (
     <>
@@ -66,16 +70,24 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
       <style>{`
         @media print {
           .no-print { display: none !important; }
-          @page { size: A4; margin: 18mm 16mm; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          @page { size: A4 portrait; margin: 12mm 14mm; }
+          body {
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          section, tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
         }
       `}</style>
 
       <PrintControls />
 
-      <div className="max-w-[794px] mx-auto px-6 py-8 space-y-4 font-sans text-zinc-900">
+      <div className="max-w-[794px] mx-auto px-6 py-8 space-y-4 font-sans text-zinc-900 print:max-w-none print:px-0 print:py-0 print:space-y-2.5">
         {/* Letterhead */}
-        <div className="border-b-2 border-zinc-900 pb-4 mb-2">
+        <div className="border-b-2 border-zinc-900 pb-4 mb-2 print:pb-2.5 print:mb-1">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-lg font-bold text-zinc-900 leading-tight">
@@ -102,18 +114,20 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
         </div>
 
         {/* Event Title */}
-        <div className="border border-zinc-200 rounded-sm px-4 py-3 bg-zinc-50">
+        <div className="pt-3 pb-2.5 border-b border-zinc-200 print:pt-2.5 print:pb-2">
           <h2 className="text-base font-bold text-zinc-900">{event.title}</h2>
           <p className="text-[11px] text-zinc-500 mt-0.5 capitalize">
             {event.category.replace(/_/g, " ")} · {event.origin_type.replace(/_/g, " ")} event
             {event.status === "completed" && (
-              <span className="ml-2 inline-block px-1.5 py-0.5 rounded-sm bg-teal-100 text-teal-800 text-[10px] font-semibold">Completed &amp; Filed</span>
+              <span className="ml-2 inline-block px-1.5 py-0.5 rounded-sm bg-teal-100 text-teal-800 text-[10px] font-semibold print:bg-transparent print:border print:border-zinc-400 print:text-zinc-900">
+                Completed &amp; Filed
+              </span>
             )}
           </p>
         </div>
 
         {/* Basic Details */}
-        <Section title="1. Event Details">
+        <Section title={nextSection("Event Details")}>
           <InfoRow label="Date" value={format(startDate, "EEEE, MMMM d, yyyy")} />
           <InfoRow label="Time" value={`${format(startDate, "h:mm a")} – ${format(endDate, "h:mm a")}`} />
           <InfoRow label="Venue" value={event.venue?.name ?? event.location_name} />
@@ -123,7 +137,7 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
         </Section>
 
         {/* Host / Organizer */}
-        <Section title="2. Organizing Club / Department">
+        <Section title={nextSection("Organizing Club / Department")}>
           <InfoRow
             label="Host"
             value={
@@ -145,7 +159,7 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
 
         {/* Mentors */}
         {mentors.length > 0 && (
-          <Section title="3. Faculty Mentors &amp; Coordinators">
+          <Section title={nextSection("Faculty Mentors & Coordinators")}>
             <MentorTable
               mentors={mentors.map((m) => ({
                 id: m.id,
@@ -160,7 +174,7 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
         )}
 
         {/* Budget */}
-        <Section title="4. Budget &amp; Finance">
+        <Section title={nextSection("Budget & Finance")}>
           <InfoRow
             label="Estimated Budget"
             value={event.estimated_budget ? `₹${Number(event.estimated_budget).toLocaleString("en-IN")}` : "Not specified"}
@@ -179,7 +193,7 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
 
         {/* Attendance */}
         {report && (
-          <Section title="5. Attendance &amp; Participation">
+          <Section title={nextSection("Attendance & Participation")}>
             <InfoRow label="Students" value={String(report.student_count ?? 0)} />
             <InfoRow label="Faculty" value={String(report.faculty_count ?? 0)} />
             <InfoRow label="External Guests" value={String(report.external_count ?? 0)} />
@@ -196,7 +210,7 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
 
         {/* NAAC / NBA Summary */}
         {report && (
-          <Section title="6. NAAC / NBA Summary &amp; Outcomes">
+          <Section title={nextSection("NAAC / NBA Summary & Outcomes")}>
             <div className="space-y-3">
               <div>
                 <p className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mb-1">Summary</p>
@@ -218,45 +232,47 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
 
         {/* Approval Log */}
         {allApprovalRows.length > 0 && (
-          <Section title="7. Approval Audit Log">
+          <Section title={nextSection("Approval Audit Log")}>
             <ApprovalLogTable rows={allApprovalRows} />
           </Section>
         )}
 
         {/* QR + Verification */}
-        <Section title="8. Verification">
+        <Section title={nextSection("Verification")}>
           <div className="flex items-start gap-6">
             <div className="flex-1 space-y-2">
               <p className="text-[12px] text-zinc-700 leading-relaxed">
                 This document was generated by the SaveSlot campus scheduling system and can be verified
                 at the URL below using the event reference number.
               </p>
-              <p className="font-mono text-[11px] text-indigo-700 break-all">{verifyUrl}</p>
+              <p className="font-mono text-[11px] text-indigo-700 print:text-zinc-900 break-all">{verifyUrl}</p>
               {event.reference_number && (
                 <InfoRow label="Reference No." value={<span className="font-mono font-bold">{event.reference_number}</span>} />
               )}
             </div>
-            <DossierQR url={verifyUrl} label={verifyUrl} />
+            <DossierQR url={verifyUrl} label={event.reference_number ?? "Scan to verify"} />
           </div>
         </Section>
 
-        {/* Signature Block */}
-        <div className="mt-6 pt-4 border-t border-zinc-200 grid grid-cols-2 gap-8">
-          <div>
-            <div className="border-b border-zinc-400 mb-1 pb-6" />
-            <p className="text-[11px] text-zinc-600 font-semibold">Coordinator / Club Lead</p>
-            <p className="text-[10px] text-zinc-400">Signature &amp; Date</p>
+        {/* Signature Block + Footer grouped so footer never orphans onto a blank page */}
+        <div className="print:break-inside-avoid">
+          <div className="mt-6 pt-4 border-t border-zinc-200 grid grid-cols-2 gap-10 print:mt-4 print:pt-3 print:border-zinc-300">
+            <div>
+              <div className="h-14 border-b border-zinc-400 mb-1.5 print:h-12" />
+              <p className="text-[11px] text-zinc-600 font-semibold print:text-zinc-900">Coordinator / Club Lead</p>
+              <p className="text-[10px] text-zinc-400 print:text-zinc-600">Signature &amp; Date</p>
+            </div>
+            <div>
+              <div className="h-14 border-b border-zinc-400 mb-1.5 print:h-12" />
+              <p className="text-[11px] text-zinc-600 font-semibold print:text-zinc-900">Principal / Vice Principal</p>
+              <p className="text-[10px] text-zinc-400 print:text-zinc-600">Signature, Stamp &amp; Date</p>
+            </div>
           </div>
-          <div>
-            <div className="border-b border-zinc-400 mb-1 pb-6" />
-            <p className="text-[11px] text-zinc-600 font-semibold">Principal / Vice Principal</p>
-            <p className="text-[10px] text-zinc-400">Signature, Stamp &amp; Date</p>
-          </div>
-        </div>
 
-        <p className="text-[9px] text-zinc-400 text-center pt-2">
-          Generated by SaveSlot · {collegeSettings.college_name} · {format(new Date(), "dd MMM yyyy, h:mm a")}
-        </p>
+          <p className="text-[9px] text-zinc-400 print:text-zinc-600 text-center pt-3 print:pt-2">
+            Generated by SaveSlot · {collegeSettings.college_name} · {format(new Date(), "dd MMM yyyy, h:mm a")}
+          </p>
+        </div>
       </div>
     </>
   );

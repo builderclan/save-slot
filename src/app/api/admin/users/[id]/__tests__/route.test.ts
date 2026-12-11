@@ -135,6 +135,99 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(mockTxUpdate).toHaveBeenCalledTimes(1);
   });
 
+  it("assigns multiple communities with per-community roles on PATCH", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([
+            { id: "user-target-id", role: "staff", email: "arun@aisat.ac.in" },
+          ]),
+        }),
+      }),
+    });
+
+    const insertedValues: unknown[] = [];
+    const mockTxDelete = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue([]),
+    });
+    const mockTxInsert = vi.fn().mockReturnValue({
+      values: (val: unknown) => {
+        insertedValues.push(val);
+        return {
+          onConflictDoUpdate: vi.fn().mockResolvedValue([]),
+        };
+      },
+    });
+    mockTransaction.mockImplementation(async (cb) =>
+      cb({
+        update: vi.fn(),
+        transaction: () => Promise.resolve([]),
+        delete: mockTxDelete,
+        insert: mockTxInsert,
+      })
+    );
+
+    const comm1 = "11111111-1111-4111-8111-111111111111";
+    const comm2 = "22222222-2222-4222-8222-222222222222";
+    const res = await PATCH(
+      new Request("http://localhost/api/admin/users/user-target-id", {
+        method: "PATCH",
+        body: JSON.stringify({
+          communityAssignments: [
+            { communityId: comm1, role: "fic" },
+            { communityId: comm2, role: "member" },
+          ],
+        }),
+      }),
+      { params: mockParams }
+    );
+    expect(res.status).toBe(200);
+    expect(mockTxDelete).toHaveBeenCalledTimes(1);
+    expect(mockTxInsert).toHaveBeenCalledTimes(2);
+    expect(insertedValues).toEqual([
+      { communityId: comm1, userId: "user-target-id", role: "fic", status: "active" },
+      { communityId: comm2, userId: "user-target-id", role: "member", status: "active" },
+    ]);
+  });
+
+  it("clears all community assignments when communityAssignments is empty on PATCH", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([
+            { id: "user-target-id", role: "lead", email: "alice@aisat.ac.in" },
+          ]),
+        }),
+      }),
+    });
+
+    const mockTxDelete = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue([]),
+    });
+    const mockTxInsert = vi.fn();
+    mockTransaction.mockImplementation(async (cb) =>
+      cb({
+        update: vi.fn(),
+        transaction: () => Promise.resolve([]),
+        delete: mockTxDelete,
+        insert: mockTxInsert,
+      })
+    );
+
+    const res = await PATCH(
+      new Request("http://localhost/api/admin/users/user-target-id", {
+        method: "PATCH",
+        body: JSON.stringify({ communityAssignments: [] }),
+      }),
+      { params: mockParams }
+    );
+    expect(res.status).toBe(200);
+    expect(mockTxDelete).toHaveBeenCalledTimes(1);
+    expect(mockTxInsert).not.toHaveBeenCalled();
+  });
+
   it("prevents deleting own active administrator account", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {

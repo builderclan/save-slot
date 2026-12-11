@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { communityMembers } from "@/db/schema";
@@ -11,7 +12,10 @@ export async function POST(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isAdmin && !session.isPrincipal)) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
@@ -55,7 +59,10 @@ export async function DELETE(
 ) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isAdmin && !session.isPrincipal)) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
@@ -63,8 +70,12 @@ export async function DELETE(
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
 
-    if (!userId) {
-      return NextResponse.json({ error: "userId query parameter is required" }, { status: 400 });
+    if (!z.string().uuid().safeParse(communityId).success) {
+      return NextResponse.json({ error: "Invalid community ID" }, { status: 400 });
+    }
+
+    if (!userId || !z.string().uuid().safeParse(userId).success) {
+      return NextResponse.json({ error: "Valid userId query parameter is required" }, { status: 400 });
     }
 
     await withDbRetry((client) =>

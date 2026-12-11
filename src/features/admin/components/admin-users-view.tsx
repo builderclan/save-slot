@@ -218,11 +218,20 @@ export function AdminUsersView({
                                 {u.department_code}
                               </span>
                             )}
-                            {u.community_name && (
+                            {u.community_memberships && u.community_memberships.length > 0 ? (
+                              u.community_memberships.map((m) => (
+                                <span
+                                  key={m.community_id}
+                                  className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700"
+                                >
+                                  {m.community_code || m.community_name} · {m.role.toUpperCase()}
+                                </span>
+                              ))
+                            ) : u.community_name ? (
                               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
                                 {u.community_name}
                               </span>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       </div>
@@ -318,7 +327,21 @@ export function AdminUsersView({
                             )}
                           </td>
                           <td className="py-3 px-4">
-                            {u.community_name ? (
+                            {u.community_memberships && u.community_memberships.length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {u.community_memberships.map((m) => (
+                                  <span
+                                    key={m.community_id}
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70"
+                                  >
+                                    <span>{m.community_name}</span>
+                                    <span className="text-[10px] uppercase font-bold text-emerald-700">
+                                      · {m.role}
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : u.community_name ? (
                               <div className="flex items-center gap-1.5">
                                 <span className="font-medium text-zinc-800">{u.community_name}</span>
                                 {u.community_member_role && (

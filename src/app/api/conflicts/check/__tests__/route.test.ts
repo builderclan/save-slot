@@ -1,17 +1,51 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "../route";
 
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: vi.fn(),
+}));
+
 vi.mock("@/lib/conflicts/engine", () => ({
   checkEventConflicts: vi.fn(),
 }));
 
+import { getCurrentUser } from "@/lib/auth";
 import { checkEventConflicts } from "@/lib/conflicts/engine";
 
+const mockGetCurrentUser = vi.mocked(getCurrentUser);
 const mockCheckConflicts = vi.mocked(checkEventConflicts);
 
 describe("Conflict Check API Endpoint (POST /api/conflicts/check)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetCurrentUser.mockResolvedValue({
+      userId: "user-1",
+      email: "lead@campus.edu",
+      fullName: "Test Lead",
+      role: "community_lead",
+      isAdmin: false,
+      isPrincipal: false,
+      isVicePrincipal: false,
+      isHod: false,
+      isFic: false,
+      isCommunityLead: true,
+      departmentId: null,
+      departmentIds: [],
+      communityIds: [],
+      ficCommunityIds: [],
+    } as never);
+  });
+
+  it("returns 401 when caller is unauthenticated", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(null);
+
+    const req = new Request("http://localhost/api/conflicts/check", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(401);
   });
 
   it("returns 400 when body is invalid or missing required fields", async () => {

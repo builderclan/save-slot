@@ -305,6 +305,9 @@ export function useAdminDashboard() {
       logoUrl: string;
       academicYearStartMonth: number;
       timezone: string;
+      allowSundays: boolean;
+      campusOpenTime: string | null;
+      campusCloseTime: string | null;
     }) => {
       setIsSavingSettings(true);
       try {
@@ -315,6 +318,9 @@ export function useAdminDashboard() {
           logoUrl: data.logoUrl || "",
           academicYearStartMonth: data.academicYearStartMonth,
           timezone: data.timezone,
+          allowSundays: data.allowSundays,
+          campusOpenTime: data.campusOpenTime || null,
+          campusCloseTime: data.campusCloseTime || null,
         });
         sectionEpochsRef.current.settings += 1;
         setSettings(res.settings);
@@ -428,10 +434,7 @@ export function useAdminDashboard() {
           role: data.role,
           designation: data.designation || null,
           departmentId: data.departmentId || null,
-          communityId: data.communityId || null,
-          communityMemberRole: data.communityId
-            ? data.communityMemberRole
-            : undefined,
+          communityAssignments: data.communityAssignments,
         });
         const refreshed = await loadData(true);
         setShowAddUserModal(false);
@@ -465,10 +468,7 @@ export function useAdminDashboard() {
           role: data.role,
           designation: data.designation || null,
           departmentId: data.departmentId || null,
-          communityId: data.communityId || null,
-          communityMemberRole: data.communityId
-            ? data.communityMemberRole
-            : undefined,
+          communityAssignments: data.communityAssignments,
           isActive: data.isActive,
         });
         const refreshed = await loadData(true);

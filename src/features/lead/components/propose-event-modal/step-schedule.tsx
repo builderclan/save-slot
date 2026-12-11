@@ -106,11 +106,21 @@ export function StepSchedule({
       </div>
 
         {/* REAL-TIME SAFE SLOT ASSISTANT PANEL */}
-        <div className="pt-3 border-t border-zinc-200/80">
-          {checkingConflict ? (
+        <div className="pt-3 border-t border-zinc-200/80" aria-live="polite">
+          {startTimeStr && endTimeStr && startTimeStr === endTimeStr ? (
+            <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-xs flex items-start gap-2.5 shadow-2xs">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <div className="font-semibold text-xs sm:text-sm">Invalid Duration</div>
+                <div className="text-xs leading-relaxed opacity-90">
+                  End time cannot be identical to start time (minimum 30 minutes duration).
+                </div>
+              </div>
+            </div>
+          ) : checkingConflict ? (
             <div className="p-3.5 rounded-xl border border-zinc-200/90 bg-white text-xs text-zinc-500 flex items-center gap-2 shadow-2xs">
-              <div className="w-4 h-4 border-2 border-zinc-300 border-t-indigo-600 rounded-full animate-spin" />
-              <span>Checking room availability against 7-day advance notice rule...</span>
+              <div className="w-4 h-4 border-2 border-zinc-300 border-t-indigo-600 rounded-full animate-spin" aria-hidden="true" />
+              <span>Checking room availability…</span>
             </div>
           ) : conflictResult ? (
             <div className="space-y-3">
@@ -159,12 +169,32 @@ export function StepSchedule({
                 </div>
               )}
 
+              {/* Advisory Scheduling Policy Flags (Sunday / After-Hours — non-blocking) */}
+              {conflictResult.policyWarnings && conflictResult.policyWarnings.length > 0 && (
+                <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs flex items-start gap-2.5 shadow-2xs">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <div className="space-y-1">
+                    <div className="font-semibold text-xs sm:text-sm">
+                      Campus Scheduling Policy Notice
+                    </div>
+                    <ul className="space-y-0.5 text-xs leading-relaxed opacity-90 list-disc pl-4">
+                      {conflictResult.policyWarnings.map((warning, i) => (
+                        <li key={i}>{warning}</li>
+                      ))}
+                    </ul>
+                    <div className="text-[11px] font-medium text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md inline-block">
+                      Advisory only — you may still proceed with this slot.
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Safe Slot Suggestions */}
               {conflictResult.safeSlots && conflictResult.safeSlots.length > 0 && (
                 <div className="pt-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Recommended Clash-Free Safe Slots (1-Click Apply):</span>
+                  <div className="text-xs font-semibold text-zinc-700 mb-2 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+                    <span>Recommended safe slots (1-click apply)</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {conflictResult.safeSlots.map((slot, idx) => (
@@ -172,11 +202,11 @@ export function StepSchedule({
                         key={idx}
                         type="button"
                         onClick={() => onApplySafeSlot(slot)}
-                        className="text-left p-3 rounded-xl border border-zinc-200/90 bg-white hover:border-indigo-600 hover:shadow-xs transition-all text-xs cursor-pointer group shadow-2xs"
+                        className="text-left p-3 rounded-xl border border-zinc-200/90 bg-white hover:border-indigo-600 hover:shadow-xs transition-colors text-xs cursor-pointer group shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                       >
                         <div className="font-bold text-zinc-900 flex items-center justify-between">
                           <span>{slot.label}</span>
-                          <ArrowRight className="w-3 h-3 text-zinc-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all" />
+                          <ArrowRight className="w-3 h-3 text-zinc-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
                         </div>
                         <div className="text-[10px] text-zinc-400 mt-0.5 truncate">
                           {slot.venue_name}

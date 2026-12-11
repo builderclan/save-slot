@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import {
@@ -22,7 +22,13 @@ import {
 export async function GET() {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isPrincipal && !session.isVicePrincipal)) {
+    if (!session) {
+      return NextResponse.json(
+        { error: "Authentication required" },
+        { status: 401 },
+      );
+    }
+    if (!session.isPrincipal && !session.isVicePrincipal) {
       return NextResponse.json(
         { error: "Unauthorized executive access" },
         { status: 403 },
@@ -109,15 +115,19 @@ export async function GET() {
             .select()
             .from(users)
             .where(
-              inArray(users.role, [
-                "staff",
-                "hod",
-                "fic",
-                "principal",
-                "vice_principal",
-              ]),
+              and(
+                inArray(users.role, [
+                  "staff",
+                  "hod",
+                  "fic",
+                  "principal",
+                  "vice_principal",
+                ]),
+                or(isNull(users.isActive), eq(users.isActive, true)),
+              ),
             )
-            .orderBy(asc(users.fullName)),
+            .orderBy(asc(users.fullName))
+            .limit(500),
         ]),
       );
 
@@ -126,7 +136,7 @@ export async function GET() {
       departments: deptRows.map(formatDepartment),
       communities: commRows.map(formatCommunity),
       venues: venueRows.map(formatVenue),
-      staffUsers: staffRows.filter((u) => u.isActive !== false).map(formatUser),
+      staffUsers: staffRows.map(formatUser),
     });
   } catch (err: unknown) {
     console.error("[GET /api/principal/queue] Error:", err);

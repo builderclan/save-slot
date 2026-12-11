@@ -1,4 +1,4 @@
-import { Pool, PoolClient, QueryResult, QueryResultRow } from "pg";
+import { Pool } from "pg";
 import { drizzle, NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@/db/schema";
 
@@ -95,7 +95,7 @@ export function getDbPool(): Pool {
   if (!globalForDb.pgPool) {
     const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
     const connectionTimeoutMillis = parseInt(
-      process.env.DB_CONNECTION_TIMEOUT_MS || "5000",
+      process.env.DB_CONNECTION_TIMEOUT_MS || "10000",
       10
     );
 
@@ -157,96 +157,42 @@ export function getDbPool(): Pool {
 }
 
 export function isTransientConnectionError(err: unknown): boolean {
-  if (!err) return false;
-  const errorMsg = ((err as Error)?.message || "").toLowerCase();
-  const errorCode = (err as { code?: string })?.code;
+  const seen = new Set<unknown>();
+  let current: unknown = err;
 
-  return (
-    errorMsg.includes("timeout exceeded") ||
-    errorMsg.includes("connection timeout") ||
-    errorMsg.includes("connection terminated") ||
-    errorMsg.includes("terminating connection") ||
-    errorMsg.includes("econnreset") ||
-    errorMsg.includes("etimedout") ||
-    errorMsg.includes("enotfound") ||
-    errorMsg.includes("eai_again") ||
-    errorMsg.includes("after calling end") ||
-    errorMsg.includes("pool has ended") ||
-    errorMsg.includes("closed pool") ||
-    errorCode === "ECONNRESET" ||
-    errorCode === "ETIMEDOUT" ||
-    errorCode === "ENOTFOUND" ||
-    errorCode === "EAI_AGAIN" ||
-    errorCode === "57P01" ||
-    errorCode === "08006" ||
-    errorCode === "08001" ||
-    errorCode === "08004"
-  );
-}
+  for (let depth = 0; current && depth < 5 && !seen.has(current); depth++) {
+    seen.add(current);
+    const rawMessage = (current as { message?: unknown })?.message;
+    const errorMsg =
+      typeof rawMessage === "string" ? rawMessage.toLowerCase() : "";
+    const errorCode = (current as { code?: string })?.code;
 
-/**
- * @deprecated - Legacy raw SQL helper preserved for backward compatibility (# BACKWARD COMPATIBILITY).
- * 100% of application code uses Drizzle ORM (`db` or `withDbRetry`).
- */
-export async function query<T extends QueryResultRow = QueryResultRow>(
-  text: string,
-  params?: unknown[]
-): Promise<QueryResult<T>> {
-  const maxAttempts = 3;
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const db = getDbPool();
-    try {
-      return await db.query<T>(text, params);
-    } catch (err: unknown) {
-      lastError = err;
-      if (isTransientConnectionError(err) && attempt < maxAttempts) {
-        console.warn(
-          `Database connection issue encountered (attempt ${attempt}/${maxAttempts}); refreshing connection pool and retrying in ${attempt * 150}ms...`
-        );
-        resetDbPool();
-        await new Promise((resolve) => setTimeout(resolve, attempt * 150));
-        continue;
-      }
-      throw err;
+    if (
+      errorMsg.includes("timeout exceeded") ||
+      errorMsg.includes("connection timeout") ||
+      errorMsg.includes("connection terminated") ||
+      errorMsg.includes("terminating connection") ||
+      errorMsg.includes("econnreset") ||
+      errorMsg.includes("etimedout") ||
+      errorMsg.includes("enotfound") ||
+      errorMsg.includes("eai_again") ||
+      errorMsg.includes("after calling end") ||
+      errorMsg.includes("pool has ended") ||
+      errorMsg.includes("closed pool") ||
+      errorCode === "ECONNRESET" ||
+      errorCode === "ETIMEDOUT" ||
+      errorCode === "ENOTFOUND" ||
+      errorCode === "EAI_AGAIN" ||
+      errorCode === "57P01" ||
+      errorCode === "08006" ||
+      errorCode === "08001" ||
+      errorCode === "08004"
+    ) {
+      return true;
     }
+
+    current = (current as { cause?: unknown })?.cause;
   }
 
-  throw lastError;
-}
-
-/**
- * @deprecated - Legacy raw connection transaction helper preserved for backward compatibility (# BACKWARD COMPATIBILITY).
- * 100% of application code uses Drizzle ORM (`db.transaction` or `withDbRetry`).
- */
-export async function withTransaction<T>(
-  callback: (client: PoolClient) => Promise<T>
-): Promise<T> {
-  const pool = getDbPool();
-  let client: PoolClient;
-
-  try {
-    client = await pool.connect();
-  } catch (err) {
-    if (isTransientConnectionError(err)) {
-      console.warn("Database connection issue during withTransaction connect; resetting pool and retrying...");
-      resetDbPool();
-      client = await getDbPool().connect();
-    } else {
-      throw err;
-    }
-  }
-
-  try {
-    await client.query("BEGIN");
-    const result = await callback(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
+  return false;
 }

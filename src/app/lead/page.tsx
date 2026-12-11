@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Calendar,
@@ -12,19 +13,36 @@ import {
   X,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
-import {
-  useLeadWorkspace,
-  LeadStatsRow,
-  LeadFilterBar,
-  LeadEventsList,
-  LeadWithdrawModal,
-  LeadCancelEventModal,
-  LeadRejectionNoticeModal,
-  ProposeEventModal,
-  ClosureReportModal,
-} from "@/features/lead";
-import { EventDetailModal } from "@/features/events";
+import { useLeadWorkspace } from "@/features/lead/hooks/use-lead-workspace";
+import { LeadStatsRow } from "@/features/lead/components/lead-stats-row";
+import { LeadFilterBar } from "@/features/lead/components/lead-filter-bar";
+import { LeadEventsList } from "@/features/lead/components/lead-events-list";
 import LeadLoading from "./loading";
+
+const LeadWithdrawModal = dynamic(
+  () => import("@/features/lead/components/lead-withdraw-modal").then((m) => m.LeadWithdrawModal),
+  { ssr: false }
+);
+const LeadCancelEventModal = dynamic(
+  () => import("@/features/lead/components/lead-cancel-event-modal").then((m) => m.LeadCancelEventModal),
+  { ssr: false }
+);
+const LeadRejectionNoticeModal = dynamic(
+  () => import("@/features/lead/components/lead-rejection-notice-modal").then((m) => m.LeadRejectionNoticeModal),
+  { ssr: false }
+);
+const ProposeEventModal = dynamic(
+  () => import("@/features/lead/components/propose-event-modal").then((m) => m.ProposeEventModal),
+  { ssr: false }
+);
+const ClosureReportModal = dynamic(
+  () => import("@/features/lead/components/closure-report-modal").then((m) => m.ClosureReportModal),
+  { ssr: false }
+);
+const EventDetailModal = dynamic(
+  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
+  { ssr: false }
+);
 
 function LeadWorkspaceContent() {
   const {
@@ -237,7 +255,22 @@ function LeadWorkspaceContent() {
           venues={venues}
           communityId={assignedCommunity?.id}
           communityName={assignedCommunity?.name || assignedDepartment?.name}
-          departmentId={user?.departmentId}
+          departmentId={assignedDepartment?.id}
+          teamDepartments={
+            user?.isPrincipal || user?.isVicePrincipal
+              ? departments
+              : departments.length > 0
+                ? departments.filter(
+                    (d) =>
+                      user?.teamDepartments?.some((td) => td.id === d.id) ||
+                      user?.hodDepartments?.some((hd) => hd.id === d.id) ||
+                      (user?.isStaff && user?.departmentId === d.id)
+                  )
+                : [
+                    ...(user?.teamDepartments || []),
+                    ...(user?.hodDepartments || []),
+                  ]
+          }
           departments={departments}
           communities={allCommunities}
           leadCommunities={

@@ -2,14 +2,17 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
-import { formatUser, formatAdminUser } from "@/db/adapters";
+import { formatUser, formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
 import { CreateUserSchema } from "@/lib/validations";
 import { eq, desc, sql } from "drizzle-orm";
 
 export async function GET() {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isAdmin && !session.isPrincipal)) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
@@ -20,6 +23,7 @@ export async function GET() {
           communityId: sql<string>`(ARRAY_AGG(${communityMembers.communityId} ORDER BY ${communityMembers.createdAt} ASC))[1]`.as("community_id"),
           communityName: sql<string>`string_agg(${communities.name}, ', ' ORDER BY ${communities.name})`.as("community_name"),
           communityMemberRole: sql<string>`(ARRAY_AGG(${communityMembers.role} ORDER BY ${communityMembers.createdAt} ASC))[1]`.as("community_member_role"),
+          communityMemberships: sql<unknown>`COALESCE(json_agg(json_build_object('community_id', ${communityMembers.communityId}, 'community_name', ${communities.name}, 'community_code', ${communities.code}, 'role', ${communityMembers.role}) ORDER BY ${communities.name} ASC), '[]'::json)`.as("community_memberships"),
         })
         .from(communityMembers)
         .innerJoin(communities, eq(communities.id, communityMembers.communityId))
@@ -42,11 +46,13 @@ export async function GET() {
           communityId: memberSubquery.communityId,
           communityName: memberSubquery.communityName,
           communityMemberRole: memberSubquery.communityMemberRole,
+          communityMemberships: memberSubquery.communityMemberships,
         })
         .from(users)
         .leftJoin(departments, eq(departments.id, users.departmentId))
         .leftJoin(memberSubquery, eq(memberSubquery.userId, users.id))
-        .orderBy(desc(users.createdAt));
+        .orderBy(desc(users.createdAt))
+        .limit(500);
     });
 
     return NextResponse.json({ users: rows.map(formatAdminUser) });
@@ -59,7 +65,10 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const session = await getCurrentUser();
-    if (!session || !session.isAdmin) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin) {
       return NextResponse.json({ error: "Unauthorized admin access" }, { status: 403 });
     }
 
@@ -81,6 +90,7 @@ export async function POST(request: Request) {
       departmentId,
       communityId,
       communityMemberRole,
+      communityAssignments,
     } = parsed.data;
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -140,21 +150,27 @@ export async function POST(request: Request) {
           })
           .returning();
 
-        if (communityId && communityId.trim() !== "") {
-          const memberRole =
-            communityMemberRole || (role === "fic" ? "fic" : "lead");
-          await tx
-            .insert(communityMembers)
-            .values({
-              communityId: communityId.trim(),
-              userId: newUserId,
-              role: memberRole,
-              status: "active",
-            })
-            .onConflictDoUpdate({
-              target: [communityMembers.communityId, communityMembers.userId],
-              set: { role: memberRole, status: "active" },
-            });
+        const resolvedAssignments = resolveCommunityAssignments(
+          communityAssignments,
+          communityId,
+          communityMemberRole,
+          role
+        );
+        if (resolvedAssignments && resolvedAssignments.length > 0) {
+          for (const assignment of resolvedAssignments) {
+            await tx
+              .insert(communityMembers)
+              .values({
+                communityId: assignment.communityId,
+                userId: newUserId,
+                role: assignment.role,
+                status: "active",
+              })
+              .onConflictDoUpdate({
+                target: [communityMembers.communityId, communityMembers.userId],
+                set: { role: assignment.role, status: "active" },
+              });
+          }
         }
 
         return insertedUser;

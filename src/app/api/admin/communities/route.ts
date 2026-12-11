@@ -21,7 +21,10 @@ function generateCode(slug: string): string {
 export async function GET() {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isAdmin && !session.isPrincipal)) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
@@ -101,7 +104,10 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const session = await getCurrentUser();
-    if (!session || (!session.isAdmin && !session.isPrincipal)) {
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
     }
 
@@ -189,15 +195,17 @@ export async function POST(request: Request) {
 
         if (ficUserIds && ficUserIds.length > 0) {
           const uniqueFics = [...new Set(ficUserIds.filter((uid) => uid && uid !== leadUserId))];
-          for (const ficId of uniqueFics) {
+          if (uniqueFics.length > 0) {
             await tx
               .insert(communityMembers)
-              .values({
-                communityId: comm.id,
-                userId: ficId,
-                role: "fic",
-                status: "active",
-              })
+              .values(
+                uniqueFics.map((ficId) => ({
+                  communityId: comm.id,
+                  userId: ficId,
+                  role: "fic",
+                  status: "active",
+                }))
+              )
               .onConflictDoUpdate({
                 target: [communityMembers.communityId, communityMembers.userId],
                 set: { role: "fic", status: "active" },

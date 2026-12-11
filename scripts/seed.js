@@ -388,6 +388,7 @@ async function seedDatabase() {
       actingHodEmail: "staff.cse@aisat.ac.in",
       isActingHodActive: false,
       memberEmails: ["hod.cse@aisat.ac.in", "staff.cse@aisat.ac.in"],
+      teamMembers: [{ email: "staff.cse@aisat.ac.in", role: "staff" }],
     },
     {
       name: "Electronics & Communication Engineering",
@@ -420,6 +421,7 @@ async function seedDatabase() {
       actingHodEmail: "staff.me@aisat.ac.in",
       isActingHodActive: true,
       memberEmails: ["staff.me@aisat.ac.in"],
+      teamMembers: [{ email: "staff.me@aisat.ac.in", role: "staff" }],
     },
     {
       name: "Civil Engineering",
@@ -467,6 +469,17 @@ async function seedDatabase() {
           deptId,
           userMap[email],
         ]);
+      }
+    }
+
+    for (const tm of d.teamMembers || []) {
+      if (userMap[tm.email]) {
+        await client.query(
+          `INSERT INTO public.department_members (id, department_id, user_id, role, status)
+           VALUES (gen_random_uuid(), $1, $2, $3, 'active')
+           ON CONFLICT (department_id, user_id) DO UPDATE SET role = EXCLUDED.role, status = 'active';`,
+          [deptId, userMap[tm.email], tm.role]
+        );
       }
     }
   }

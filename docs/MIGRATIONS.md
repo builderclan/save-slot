@@ -131,10 +131,14 @@ The runner acquires a PostgreSQL advisory lock (`pg_advisory_lock(7429184712)`) 
 | `010_add_events_status_start_time_idx.sql` | Composite performance index for rapid date-window calendar queries |
 | `011_harden_rpc_and_community_members_rls.sql` | Enforces server-side `auth.uid()` in RPCs & revokes public execution |
 | `012_add_auth_rate_limits.sql` | Persistent table for atomic distributed auth rate limiting & lockouts |
+| `013_v1_college_system.sql` | Full v1.0.0 college governance schema (`college_settings`, `departments`, `event_stage2_approvals`, `event_approvals`, `event_mentors`, `event_reports`, `event_reference_counters`, `notifications`) |
+| `014_rename_tic_to_fic.sql` | Renames internal `tic` role/stage references to `fic` |
+| `015_add_department_members.sql` | Adds `department_members` table with RLS policies and active `staff` backfill for department event team permissions |
+| `016_add_scheduling_policy_settings.sql` | Adds `allow_sundays`, `campus_open_time`, and `campus_close_time` columns to `college_settings` |
 
-### Planned `v1.0.0` Schema Expansion (Clean Launch DB)
+### `v1.0.0` Schema Expansion (Single-College Architecture)
 
-For the `v1.0.0` full-system rebuild (dedicated 1-host, 1-DB per college, starting from a fresh database):
+In the `v1.0.0` architecture (dedicated 1-host, 1-DB per college):
 
 - Drops the POC `campuses` table and all `campus_id` foreign keys in favor of a single-row `college_settings` table
 - Adds `departments` (with HOD, Acting HOD self/Admin/P-VP toggles)
@@ -149,13 +153,13 @@ For the `v1.0.0` full-system rebuild (dedicated 1-host, 1-DB per college, starti
 1. Create a new sequential `.sql` file in [`migrations/`](../migrations), for example:
 
    ```bash
-   migrations/013_add_event_attendee_limit.sql
+   migrations/017_add_event_attendee_limit.sql
    ```
 
 2. Write idempotent SQL where possible:
 
    ```sql
-   -- Migration: 013_add_event_attendee_limit.sql
+   -- Migration: 017_add_event_attendee_limit.sql
    ALTER TABLE events ADD COLUMN IF NOT EXISTS max_attendees INT DEFAULT 100;
    CREATE INDEX IF NOT EXISTS idx_events_max_attendees ON events (max_attendees);
    ```

@@ -17,6 +17,7 @@ import {
   UserRole,
   UserProfile,
   AdminUserRow,
+  UserCommunityAssignment,
 } from "@/types/database";
 
 const VALID_ROLES: UserRole[] = [
@@ -52,6 +53,9 @@ export interface DrizzleCollegeSettingsRow {
   logoUrl?: string | null;
   academicYearStartMonth: number;
   timezone: string;
+  allowSundays?: boolean | null;
+  campusOpenTime?: string | null;
+  campusCloseTime?: string | null;
   updatedAt?: Date | string | null;
 }
 
@@ -64,6 +68,11 @@ export function formatCollegeSettings(row: DrizzleCollegeSettingsRow): CollegeSe
     logo_url: row.logoUrl ?? null,
     academic_year_start_month: row.academicYearStartMonth,
     timezone: row.timezone,
+    allow_sundays: row.allowSundays ?? false,
+    campus_open_time:
+      row.campusOpenTime === undefined ? "08:00" : row.campusOpenTime,
+    campus_close_time:
+      row.campusCloseTime === undefined ? "18:00" : row.campusCloseTime,
     updated_at: toIsoString(row.updatedAt),
   };
 }
@@ -533,6 +542,34 @@ export function formatCampusEvent(row: DrizzleEventRow): CampusEvent {
   };
 }
 
+const PUBLIC_EVENT_OMITTED_KEYS: (keyof CampusEvent)[] = [
+  "estimated_budget",
+  "funding_source",
+  "is_lead_time_overridden",
+  "override_reason",
+  "rejection_reason",
+  "cancellation_reason",
+  "created_by",
+  "reviewed_by",
+  "coordinator_id",
+  "creator",
+  "stage2_approvals",
+  "approvals",
+  "report",
+];
+
+/**
+ * Strips funding, internal governance, and audit fields from a CampusEvent
+ * before returning it to unauthenticated or public notice-board consumers.
+ */
+export function formatPublicCampusEvent(row: DrizzleEventRow): CampusEvent {
+  const publicEvent = { ...formatCampusEvent(row) };
+  for (const key of PUBLIC_EVENT_OMITTED_KEYS) {
+    delete publicEvent[key];
+  }
+  return publicEvent;
+}
+
 export interface DrizzleUserRow {
   id: string;
   email: string;
@@ -551,6 +588,7 @@ export interface DrizzleAdminUserRow extends DrizzleUserRow {
   communityId?: string | null;
   communityName?: string | null;
   communityMemberRole?: string | null;
+  communityMemberships?: unknown;
 }
 
 export function formatUser(row: DrizzleUserRow): UserProfile {
@@ -567,7 +605,92 @@ export function formatUser(row: DrizzleUserRow): UserProfile {
   };
 }
 
+function normalizeCommunityMemberships(
+  raw: unknown,
+  fallbackId?: string | null,
+  fallbackName?: string | null,
+  fallbackRole?: string | null
+): UserCommunityAssignment[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      list = [];
+    }
+  }
+
+  const normalized: UserCommunityAssignment[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const community_id = typeof rec.community_id === "string" ? rec.community_id : null;
+    const community_name = typeof rec.community_name === "string" ? rec.community_name : null;
+    const role = rec.role === "lead" || rec.role === "fic" || rec.role === "member" ? rec.role : null;
+    if (community_id && community_name && role) {
+      normalized.push({
+        community_id,
+        community_name,
+        community_code: typeof rec.community_code === "string" ? rec.community_code : null,
+        role,
+      });
+    }
+  }
+
+  if (normalized.length === 0 && fallbackId && fallbackName) {
+    const role =
+      fallbackRole === "lead" || fallbackRole === "fic" || fallbackRole === "member"
+        ? fallbackRole
+        : "member";
+    normalized.push({
+      community_id: fallbackId,
+      community_name: fallbackName,
+      community_code: null,
+      role,
+    });
+  }
+
+  return normalized;
+}
+
+export function resolveCommunityAssignments(
+  communityAssignments: { communityId: string; role: "lead" | "fic" | "member" }[] | undefined,
+  legacyCommunityId: string | null | undefined,
+  legacyMemberRole: "lead" | "fic" | "member" | undefined,
+  fallbackRole: string
+): { communityId: string; role: "lead" | "fic" | "member" }[] | undefined {
+  if (communityAssignments !== undefined) {
+    const deduped = new Map<string, "lead" | "fic" | "member">();
+    for (const item of communityAssignments) {
+      const id = item.communityId.trim();
+      if (id) deduped.set(id, item.role);
+    }
+    return Array.from(deduped.entries()).map(([communityId, role]) => ({
+      communityId,
+      role,
+    }));
+  }
+
+  if (legacyCommunityId !== undefined) {
+    const id = legacyCommunityId?.trim();
+    if (!id) return [];
+    const role = legacyMemberRole || (fallbackRole === "fic" ? "fic" : "lead");
+    return [{ communityId: id, role }];
+  }
+
+  return undefined;
+}
+
 export function formatAdminUser(row: DrizzleAdminUserRow): AdminUserRow {
+  const community_memberships = normalizeCommunityMemberships(
+    row.communityMemberships,
+    row.communityId,
+    row.communityName,
+    row.communityMemberRole
+  );
   return {
     ...formatUser(row),
     department_name: row.departmentName ?? null,
@@ -576,5 +699,6 @@ export function formatAdminUser(row: DrizzleAdminUserRow): AdminUserRow {
     community_name: row.communityName ?? null,
     community_member_role:
       (row.communityMemberRole as "lead" | "fic" | "member" | null) ?? null,
+    community_memberships,
   };
 }

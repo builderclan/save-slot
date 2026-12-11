@@ -2,7 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { withDbRetry } from "@/lib/db";
-import { users, communities, communityMembers, departments } from "@/db/schema";
+import { users, communities, communityMembers, departments, departmentMembers } from "@/db/schema";
 import { eq, and, or } from "drizzle-orm";
 import { formatUser } from "@/db/adapters";
 import {
@@ -19,6 +19,13 @@ export interface HodDepartmentScope {
   isActing: boolean;
 }
 
+export interface DepartmentTeamScope {
+  id: string;
+  name: string;
+  code: string;
+  memberRole: string;
+}
+
 export interface AuthSession {
   userId: string;
   email: string;
@@ -26,6 +33,7 @@ export interface AuthSession {
   leadCommunities: Community[];
   ficCommunities: Community[];
   hodDepartments: HodDepartmentScope[];
+  teamDepartments?: DepartmentTeamScope[];
   isAdmin: boolean;
   isPrincipal: boolean;
   isVicePrincipal: boolean;
@@ -44,7 +52,7 @@ export async function resolveAuthSessionForUser(
   userId: string,
   fallbackEmail?: string | null,
 ): Promise<AuthSession | null> {
-  const [userProfiles, memberComms, deptRoles] = await withDbRetry((client) =>
+  const [userProfiles, memberComms, deptRoles, deptTeamRows] = await withDbRetry((client) =>
     Promise.all([
       client
         .select({
@@ -106,6 +114,25 @@ export async function resolveAuthSessionForUser(
             ),
           ),
         ),
+      client
+        .select({
+          memberRole: departmentMembers.role,
+          id: departments.id,
+          name: departments.name,
+          code: departments.code,
+        })
+        .from(departmentMembers)
+        .innerJoin(
+          departments,
+          eq(departments.id, departmentMembers.departmentId),
+        )
+        .where(
+          and(
+            eq(departmentMembers.userId, userId),
+            eq(departmentMembers.status, "active"),
+            eq(departments.isActive, true),
+          ),
+        ),
     ]),
   );
 
@@ -154,6 +181,13 @@ export async function resolveAuthSessionForUser(
       d.actingHodUserId === userId,
   }));
 
+  const teamDepartments: DepartmentTeamScope[] = (deptTeamRows || []).map((d) => ({
+    id: d.id,
+    name: d.name,
+    code: d.code,
+    memberRole: d.memberRole,
+  }));
+
   // Strict role boundary enforcement: Admin is IT/Ops only; P/VP are Executive only
   const isAdmin = profile.role === "admin";
   const isVicePrincipal = profile.role === "vice_principal";
@@ -185,6 +219,7 @@ export async function resolveAuthSessionForUser(
     leadCommunities,
     ficCommunities,
     hodDepartments,
+    teamDepartments,
     isAdmin,
     isPrincipal,
     isVicePrincipal,
