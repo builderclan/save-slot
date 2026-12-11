@@ -66,6 +66,13 @@ describe("Events Public & Authenticated API (GET /api/events v1.0.0)", () => {
       startTime: new Date("2026-10-15T10:00:00Z"),
       endTime: new Date("2026-10-15T12:00:00Z"),
       locationName: "Campus Green",
+      estimatedBudget: "50000",
+      fundingSource: "College Grant",
+      isLeadTimeOverridden: true,
+      overrideReason: "Emergency dean request",
+      rejectionReason: "Previous draft rejected",
+      createdBy: "user-1",
+      reviewedBy: "user-2",
       status: "published",
       community: {
         id: "comm-1",
@@ -80,6 +87,16 @@ describe("Events Public & Authenticated API (GET /api/events v1.0.0)", () => {
         name: "Main Auditorium",
         building: "Hall A",
       },
+      creator: {
+        id: "user-1",
+        fullName: "Lead User",
+        role: "lead",
+      },
+      reviewer: {
+        id: "user-2",
+        fullName: "Principal User",
+        role: "principal",
+      },
     };
     mockOffset.mockResolvedValueOnce([mockRow]);
 
@@ -92,6 +109,15 @@ describe("Events Public & Authenticated API (GET /api/events v1.0.0)", () => {
     expect(data.events[0].title).toBe("Orientation Day");
     expect(data.events[0].community?.name).toBe("Student Life");
     expect(data.events[0].venue?.name).toBe("Main Auditorium");
+    expect(data.events[0].reviewer?.full_name).toBe("Principal User");
+    expect(data.events[0].estimated_budget).toBeUndefined();
+    expect(data.events[0].funding_source).toBeUndefined();
+    expect(data.events[0].is_lead_time_overridden).toBeUndefined();
+    expect(data.events[0].override_reason).toBeUndefined();
+    expect(data.events[0].rejection_reason).toBeUndefined();
+    expect(data.events[0].created_by).toBeUndefined();
+    expect(data.events[0].reviewed_by).toBeUndefined();
+    expect(data.events[0].creator).toBeUndefined();
 
     expect(mockSelect).toHaveBeenCalledTimes(1);
     expect(mockLeftJoin).toHaveBeenCalledTimes(5);

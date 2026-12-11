@@ -542,6 +542,34 @@ export function formatCampusEvent(row: DrizzleEventRow): CampusEvent {
   };
 }
 
+const PUBLIC_EVENT_OMITTED_KEYS: (keyof CampusEvent)[] = [
+  "estimated_budget",
+  "funding_source",
+  "is_lead_time_overridden",
+  "override_reason",
+  "rejection_reason",
+  "cancellation_reason",
+  "created_by",
+  "reviewed_by",
+  "coordinator_id",
+  "creator",
+  "stage2_approvals",
+  "approvals",
+  "report",
+];
+
+/**
+ * Strips funding, internal governance, and audit fields from a CampusEvent
+ * before returning it to unauthenticated or public notice-board consumers.
+ */
+export function formatPublicCampusEvent(row: DrizzleEventRow): CampusEvent {
+  const publicEvent = { ...formatCampusEvent(row) };
+  for (const key of PUBLIC_EVENT_OMITTED_KEYS) {
+    delete publicEvent[key];
+  }
+  return publicEvent;
+}
+
 export interface DrizzleUserRow {
   id: string;
   email: string;
