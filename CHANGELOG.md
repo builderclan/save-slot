@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **Legacy Lead Event Routes**: Removed the duplicate `/api/lead/events*` endpoints. Event proposal creation, listing, editing, and withdrawal now use `/api/workspace/events*` exclusively.
 - **Unused Legacy Helpers (`db.ts`, `eventsApi`)**: Dropped the old raw-SQL `query()` and `withTransaction()` helpers from `src/lib/db.ts` (everything now runs on Drizzle ORM) along with the unused `eventsApi` methods (`getLeadEvents`, `propose`, `update`, `withdraw`, `updateEventStatus`) that were replaced by `workspaceApi` and `adminApi`.
 
 ## [1.0.1] - 2026-12-05
