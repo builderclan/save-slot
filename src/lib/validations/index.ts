@@ -667,7 +667,6 @@ export type CreateDepartmentInput = z.infer<typeof CreateDepartmentSchema>;
 export type UpdateDepartmentInput = z.infer<typeof UpdateDepartmentSchema>;
 
 export type ProposeEventInput = z.infer<typeof ProposeEventSchema>;
-export type UpdateEventStatusInput = z.infer<typeof UpdateEventStatusSchema>;
 export type ConflictCheckInput = z.infer<typeof ConflictCheckSchema>;
 
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
