@@ -84,7 +84,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Communication & Explanation Style
 
-* **Humanized & Understandable (With Technical Precision)**: When explaining issues, root causes, system behavior, or writing PR descriptions/messages, write in a clear, natural, human-readable style (plain language, clear cause-and-effect, and concrete examples) while keeping exact technical details (file paths, symbol names, endpoints, schemas, and queries). For PRs, apply this style within the repository's PR template (if one exists).
+* **Conversations & Technical Explanations**: Explain issues, root causes, and system behavior in clear, natural, human-readable language (plain cause-and-effect and concrete examples) while keeping full technical precision (exact file paths, symbol names, endpoints, schemas, and queries).
+* **PR Descriptions (Why First, Surgical Paths)**: Lead `## Problem` and `## Solution` with plain-English *why* and impact rather than narrating the diff with internal variable names. Include file paths, endpoints, or key symbols only when they orient the reviewer or clarify a contract, and follow `.github/pull_request_template.md`.
 
 ## Completion Checklist (Pre-Commit Verification)
 
