@@ -8,10 +8,10 @@ import {
   Community,
   ConflictCheckResult,
   Department,
-  TargetAudience,
   UserProfile,
   Venue,
 } from "@/types/database";
+import { legacyAudienceToSelection } from "@/lib/conflicts/audience";
 import {
   PrincipalNavSidebar,
   PrincipalDeskTab,
@@ -293,7 +293,12 @@ function PrincipalClientDeskInner({
           venueId: activeEvent.venue_id,
           startTime: activeEvent.start_time,
           endTime: activeEvent.end_time,
-          targetAudience: (activeEvent.target_audience || ["All Students"]) as TargetAudience[],
+          audience:
+            activeEvent.audience ??
+            legacyAudienceToSelection(
+              activeEvent.target_audience,
+              activeEvent.origin_type,
+            ),
           excludeEventId: activeEvent.id,
         });
         if (isMounted) {

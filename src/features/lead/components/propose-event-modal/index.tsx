@@ -13,8 +13,13 @@ import {
   ConflictCheckResult,
   SafeSlotSuggestion,
   EventCategory,
-  TargetAudience,
+  EventAudience,
 } from "@/types/database";
+import {
+  DEFAULT_STUDENT_AUDIENCE,
+  formatAudienceLabels,
+  legacyAudienceToSelection,
+} from "@/lib/conflicts/audience";
 import { conflictsApi } from "@/features/conflicts/api";
 import { workspaceApi } from "@/features/events/api";
 import {
@@ -98,10 +103,11 @@ export function ProposeEventModal({
 
   const [title, setTitle] = useState(initialEvent?.title || "");
   const [category, setCategory] = useState<EventCategory>(initialEvent?.category || "Tech");
-  const [targetAudience, setTargetAudience] = useState<string[]>(
-    initialEvent?.target_audience && initialEvent.target_audience.length > 0
-      ? initialEvent.target_audience
-      : ["All Students"]
+  const [audience, setAudience] = useState<EventAudience>(() =>
+    initialEvent?.audience ??
+    (initialEvent
+      ? legacyAudienceToSelection(initialEvent.target_audience, initialEvent.origin_type)
+      : { ...DEFAULT_STUDENT_AUDIENCE }),
   );
   const [venueId, setVenueId] = useState(
     initialEvent?.venue?.id || initialEvent?.venue_id || venues[0]?.id || ""
@@ -139,24 +145,6 @@ export function ProposeEventModal({
   const [submitting, setSubmitting] = useState<"draft" | "submit" | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const toggleAudience = (aud: string) => {
-    if (aud === "All Students") {
-      setTargetAudience(["All Students"]);
-    } else {
-      let next = targetAudience.filter((a) => a !== "All Students");
-      if (next.includes(aud)) {
-        next = next.filter((a) => a !== aud);
-      } else {
-        next.push(aud);
-      }
-      if (next.length === 0) {
-        next = ["All Students"];
-      }
-      setTargetAudience(next);
-    }
-    if (stepError) setStepError(null);
-  };
-
   const handleToggleCoHost = (entity: CoHostEntityInput) => {
     setCoHosts((prev) => {
       const exists = prev.some(
@@ -187,6 +175,12 @@ export function ProposeEventModal({
   }, [dateStr, startTimeStr, endTimeStr]);
 
   useEffect(() => {
+    if (!audience.students && !audience.faculty && !audience.staff) {
+      setCheckingConflict(false);
+      setConflictResult(null);
+      return;
+    }
+
     if (!venueId || !dateStr || !startTimeStr || !endTimeStr) return;
 
     const { startIso, endIso } = getIsoTimestamps();
@@ -202,7 +196,7 @@ export function ProposeEventModal({
           startTime: startIso,
           endTime: endIso,
           category,
-          targetAudience: targetAudience as TargetAudience[],
+          audience,
           excludeEventId: initialEvent?.id,
         });
 
@@ -220,7 +214,7 @@ export function ProposeEventModal({
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [venueId, dateStr, startTimeStr, endTimeStr, category, targetAudience, initialEvent?.id, getIsoTimestamps]);
+  }, [venueId, dateStr, startTimeStr, endTimeStr, category, audience, initialEvent?.id, getIsoTimestamps]);
 
   const applySafeSlot = (slot: SafeSlotSuggestion) => {
     const start = new Date(slot.start_time);
@@ -258,8 +252,8 @@ export function ProposeEventModal({
   };
 
   const handleNextFromStep2 = () => {
-    if (targetAudience.length === 0) {
-      setStepError("Please select at least one target audience cohort.");
+    if (!audience.students && !audience.faculty && !audience.staff) {
+      setStepError("Please select at least one audience group.");
       return;
     }
     setStepError(null);
@@ -336,7 +330,7 @@ export function ProposeEventModal({
         coHosts: filteredCoHosts,
         title: title.trim(),
         category,
-        targetAudience: targetAudience as TargetAudience[],
+        audience,
         venueId,
         startTime: startIso,
         endTime: endIso,
@@ -557,11 +551,12 @@ export function ProposeEventModal({
               hostDepartmentId={hostDepartmentId}
               departments={departments}
               allCommunities={communities}
-              targetAudience={targetAudience}
-              toggleAudience={(aud) => {
+              audience={audience}
+              onAudienceChange={(nextAudience) => {
                 setIsDirty(true);
                 setConfirmDiscard(false);
-                toggleAudience(aud);
+                setStepError(null);
+                setAudience(nextAudience);
               }}
               coHosts={coHosts}
               onToggleCoHost={(entity) => {
@@ -624,7 +619,7 @@ export function ProposeEventModal({
               endTimeStr={endTimeStr}
               isOvernight={isOvernight}
               selectedVenue={selectedVenue}
-              targetAudience={targetAudience}
+              targetAudience={formatAudienceLabels(audience)}
               originLabel={originLabel}
               coHostCount={coHosts.length}
               estimatedBudget={estimatedBudget}
