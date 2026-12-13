@@ -33,12 +33,52 @@ export const TARGET_AUDIENCE_OPTIONS = [
   "1st Year",
   "2nd Year",
   "3rd Year",
+  "4th Year",
   "Final Year",
   "Postgraduate",
+  "Faculty",
+  "Staff",
   "Faculty & Staff",
 ] as const;
 
 export const TargetAudienceEnum = z.enum(TARGET_AUDIENCE_OPTIONS);
+
+export const StudentYearEnum = z.enum([
+  "1st Year",
+  "2nd Year",
+  "3rd Year",
+  "4th Year",
+  "Postgraduate",
+]);
+
+export const EventAudienceSchema = z
+  .object({
+    departments: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z0-9-]{2,20}$/, "Invalid department code"),
+      )
+      .max(50)
+      .default([]),
+    students: z.boolean().default(true),
+    studentYears: z.array(StudentYearEnum).max(5).default([]),
+    faculty: z.boolean().default(false),
+    staff: z.boolean().default(false),
+  })
+  .refine((audience) => audience.students || audience.studentYears.length === 0, {
+    message: "Student years can only be selected when students are included.",
+    path: ["studentYears"],
+  })
+  .refine(
+    (audience) => audience.students || audience.faculty || audience.staff,
+    {
+      message: "Select at least one audience group.",
+      path: ["students"],
+    },
+  );
 
 export const TargetAudienceItemSchema = z.union([
   TargetAudienceEnum,
@@ -254,6 +294,7 @@ export const ConflictCheckSchema = z.object({
     message: "Invalid end time ISO format",
   }),
   category: z.string().optional(),
+  audience: EventAudienceSchema.optional(),
   targetAudience: z.array(TargetAudienceItemSchema).optional(),
   excludeEventId: z.string().uuid().optional(),
 });
@@ -483,10 +524,8 @@ export const WorkspaceEventSchema = z
       .min(3, "Title must be at least 3 characters")
       .max(150, "Title cannot exceed 150 characters"),
     category: EventCategoryEnum,
-    targetAudience: z
-      .array(TargetAudienceItemSchema)
-      .min(1, "Select at least one target audience")
-      .default(["All Students"]),
+    audience: EventAudienceSchema.optional(),
+    targetAudience: z.array(TargetAudienceItemSchema).optional(),
     venueId: z.string().uuid("Invalid venue selection"),
     startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
       message: "Invalid start time timestamp",

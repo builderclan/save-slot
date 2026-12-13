@@ -6,6 +6,7 @@ import {
 } from "../engine";
 import { addDays } from "date-fns";
 import util from "util";
+import type { EventAudience } from "@/types/database";
 
 const {
   mockSelect,
@@ -253,25 +254,135 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
 
   describe("Target Audience Conflict Detection", () => {
     it("evaluates audience overlap correctly", () => {
-      // Both All Students
       expect(doAudiencesOverlap(["All Students"], ["All Students"])).toBe(true);
-      // All Students overlaps with specific year cohorts
       expect(doAudiencesOverlap(["All Students"], ["1st Year", "2nd Year"])).toBe(true);
       expect(doAudiencesOverlap(["3rd Year"], ["All Students"])).toBe(true);
-      // Same cohort
       expect(doAudiencesOverlap(["2nd Year"], ["2nd Year", "3rd Year"])).toBe(true);
-      // Disjoint cohorts
-      expect(doAudiencesOverlap(["1st Year"], ["4th Year"])).toBe(false);
-      expect(doAudiencesOverlap(["1st Year", "2nd Year"], ["3rd Year", "Final Year"])).toBe(false);
-      // Faculty & Staff vs purely student cohorts
+      expect(doAudiencesOverlap(["1st Year"], ["Final Year"])).toBe(false);
       expect(doAudiencesOverlap(["Faculty & Staff"], ["1st Year"])).toBe(false);
     });
 
     it("extracts overlapping audience cohorts correctly", () => {
       expect(getOverlappingAudience(["All Students"], ["All Students"])).toEqual(["All Students"]);
-      expect(getOverlappingAudience(["All Students"], ["2nd Year"])).toEqual(["2nd Year"]);
-      expect(getOverlappingAudience(["1st Year", "2nd Year"], ["2nd Year", "3rd Year"])).toEqual(["2nd Year"]);
+      expect(getOverlappingAudience(["All Students"], ["2nd Year"])).toEqual([
+        "2nd Year Students",
+      ]);
+      expect(
+        getOverlappingAudience(
+          ["1st Year", "2nd Year"],
+          ["2nd Year", "3rd Year"],
+        ),
+      ).toEqual(["2nd Year Students"]);
       expect(getOverlappingAudience(["1st Year"], ["3rd Year"])).toEqual([]);
+    });
+
+    it("uses department AND year intersections for students and scopes faculty/staff by department", () => {
+      const eceFirstYear: EventAudience = {
+        departments: ["ECE"],
+        students: true,
+        studentYears: ["1st Year"],
+        faculty: false,
+        staff: false,
+      };
+      const eceAllYears = {
+        ...eceFirstYear,
+        studentYears: [],
+      };
+      const cseFirstYear = {
+        ...eceFirstYear,
+        departments: ["CSE"],
+      };
+      const eceSecondYear = {
+        ...eceFirstYear,
+        studentYears: ["2nd Year"] as EventAudience["studentYears"],
+      };
+
+      expect(doAudiencesOverlap(eceFirstYear, eceSecondYear)).toBe(false);
+      expect(doAudiencesOverlap(eceFirstYear, cseFirstYear)).toBe(false);
+      expect(doAudiencesOverlap(eceFirstYear, eceAllYears)).toBe(true);
+      expect(
+        doAudiencesOverlap(eceFirstYear, {
+          ...eceFirstYear,
+          departments: [],
+        }),
+      ).toBe(true);
+
+      const eceFaculty = {
+        departments: ["ECE"],
+        students: false,
+        studentYears: [],
+        faculty: true,
+        staff: false,
+      };
+      const cseFaculty = { ...eceFaculty, departments: ["CSE"] };
+      const eceStaff = { ...eceFaculty, faculty: false, staff: true };
+
+      expect(doAudiencesOverlap(eceFaculty, cseFaculty)).toBe(false);
+      expect(doAudiencesOverlap(eceFaculty, eceStaff)).toBe(false);
+      expect(doAudiencesOverlap(eceFaculty, { ...eceFaculty })).toBe(true);
+    });
+
+    it("reports the specific intersecting student population", () => {
+      expect(
+        getOverlappingAudience(
+          {
+            departments: ["ECE"],
+            students: true,
+            studentYears: ["1st Year"],
+            faculty: false,
+            staff: false,
+          },
+          {
+            departments: ["ECE"],
+            students: true,
+            studentYears: [],
+            faculty: false,
+            staff: false,
+          },
+        ),
+      ).toEqual(["ECE 1st Year Students"]);
+    });
+
+    it("does not warn for ECE 1st years against an overlapping-time ECE 2nd-year event", async () => {
+      const futureDate = addDays(new Date(), 10);
+      const startTime = new Date(futureDate.setHours(14, 0, 0, 0)).toISOString();
+      const endTime = new Date(futureDate.setHours(17, 0, 0, 0)).toISOString();
+      const otherEvent = {
+        id: "ece-second-year-event",
+        title: "ECE Second-Year Workshop",
+        slug: "ece-second-year-workshop",
+        description: "Department workshop",
+        category: "Tech",
+        status: "published",
+        venue_id: "different-venue-uuid",
+        start_time: startTime,
+        end_time: endTime,
+        location_name: "ECE Seminar Hall",
+        audience: {
+          departments: ["ECE"],
+          students: true,
+          studentYears: ["2nd Year"],
+          faculty: false,
+          staff: false,
+        },
+      };
+
+      queueQueryResults([mockVenue], [], [otherEvent]);
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        audience: {
+          departments: ["ECE"],
+          students: true,
+          studentYears: ["1st Year"],
+          faculty: false,
+          staff: false,
+        },
+      });
+
+      expect(result.hasAudienceConflict).toBe(false);
+      expect(result.conflictingAudienceEvent).toBeNull();
     });
 
     it("detects an audience collision when another event shares the target audience concurrently in a different venue", async () => {
@@ -316,7 +427,7 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
       expect(result.hasVenueConflict).toBe(false);
       expect(result.hasAudienceConflict).toBe(true);
       expect(result.conflictingAudienceEvent?.id).toBe("competing-event-456");
-      expect(result.overlappingAudience).toContain("2nd Year");
+      expect(result.overlappingAudience).toEqual(["2nd Year Students"]);
       expect(result.message).toContain('"Web Dev Bootcamp" (Web Dev Society) is scheduled at the same time for 2nd Year');
       // Safe slot should suggest same venue later (after competing event concludes) or next day
       expect(result.safeSlots.length).toBeGreaterThan(0);
@@ -437,7 +548,7 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
 
       expect(result.hasVenueConflict).toBe(false);
       expect(result.hasAudienceConflict).toBe(true);
-      expect(result.overlappingAudience).toContain("CSE");
+      expect(result.overlappingAudience).toEqual(["CSE Students"]);
     });
 
     it("flags Sunday events without blocking when allowSundays is false", async () => {

@@ -1,21 +1,15 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { departments } from "@/db/schema";
 import { withDbRetry } from "@/lib/db";
-import { TARGET_AUDIENCE_OPTIONS } from "@/lib/validations";
-
-const STANDARD_COHORTS = new Set<string>(TARGET_AUDIENCE_OPTIONS);
-
 /**
- * Verifies that any non-cohort entries in `targetAudience` match active department codes in the DB.
+ * Verifies that every selected department code is currently active.
  */
-export async function validateTargetAudienceAgainstDb(
-  targetAudience: string[],
+export async function validateAudienceDepartments(
+  departmentCodes: string[],
 ): Promise<{ valid: true } | { valid: false; invalidCodes: string[] }> {
-  const customCodes = Array.from(
-    new Set(targetAudience.filter((item) => !STANDARD_COHORTS.has(item))),
-  );
+  const selectedCodes = Array.from(new Set(departmentCodes));
 
-  if (customCodes.length === 0) {
+  if (selectedCodes.length === 0) {
     return { valid: true };
   }
 
@@ -23,11 +17,11 @@ export async function validateTargetAudienceAgainstDb(
     client
       .select({ code: departments.code })
       .from(departments)
-      .where(and(eq(departments.isActive, true), inArray(departments.code, customCodes))),
+      .where(and(eq(departments.isActive, true), inArray(departments.code, selectedCodes))),
   );
 
   const activeCodes = new Set(rows.map((r) => r.code));
-  const invalidCodes = customCodes.filter((code) => !activeCodes.has(code));
+  const invalidCodes = selectedCodes.filter((code) => !activeCodes.has(code));
 
   if (invalidCodes.length > 0) {
     return { valid: false, invalidCodes };

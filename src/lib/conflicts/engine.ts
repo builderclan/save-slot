@@ -10,7 +10,9 @@ import {
   desc,
   notExists,
   getTableColumns,
-  arrayOverlaps,
+  or,
+  sql,
+  type SQL,
 } from "drizzle-orm";
 import { formatCampusEvent, formatVenue } from "@/db/adapters";
 import {
@@ -18,6 +20,7 @@ import {
   ConflictCheckResult,
   SafeSlotSuggestion,
   Venue,
+  EventAudience,
 } from "@/types/database";
 import {
   addDays,
@@ -28,6 +31,7 @@ import {
   doAudiencesOverlap,
   getOverlappingAudience,
   getPotentiallyOverlappingCohorts,
+  resolveEventAudience,
 } from "./audience";
 
 export {
@@ -175,35 +179,70 @@ function formatInCampusTz(
 }
 
 function buildAudienceOverlapFilter(
-  targetAudience: string[],
-  potentiallyOverlappingCohorts: string[],
-) {
-  if (targetAudience.includes("All Students")) {
-    // "All Students" overlaps every cohort (including dynamic department codes)
-    // except events targeting strictly ["Faculty & Staff"].
-    return targetAudience.includes("Faculty & Staff")
-      ? undefined
-      : ne(events.targetAudience, ["Faculty & Staff"]);
+  audience: EventAudience,
+): SQL {
+  const departmentOverlap =
+    audience.departments.length === 0
+      ? sql`true`
+      : sql`(
+          jsonb_array_length(${events.audience}->'departments') = 0
+          OR (${events.audience}->'departments') ?| ARRAY[
+            ${sql.join(
+              audience.departments.map((department) => sql`${department}`),
+              sql`, `,
+            )}
+          ]::text[]
+        )`;
+  const studentYearOverlap =
+    audience.studentYears.length === 0
+      ? sql`true`
+      : sql`(
+          jsonb_array_length(${events.audience}->'studentYears') = 0
+          OR (${events.audience}->'studentYears') ?| ARRAY[
+            ${sql.join(
+              audience.studentYears.map((year) => sql`${year}`),
+              sql`, `,
+            )}
+          ]::text[]
+        )`;
+  const overlappingGroups: SQL[] = [];
+
+  if (audience.students) {
+    overlappingGroups.push(sql`(
+      COALESCE((${events.audience}->>'students')::boolean, false)
+      AND ${departmentOverlap}
+      AND ${studentYearOverlap}
+    )`);
   }
-  return arrayOverlaps(events.targetAudience, potentiallyOverlappingCohorts);
+  if (audience.faculty) {
+    overlappingGroups.push(sql`(
+      COALESCE((${events.audience}->>'faculty')::boolean, false)
+      AND ${departmentOverlap}
+    )`);
+  }
+  if (audience.staff) {
+    overlappingGroups.push(sql`(
+      COALESCE((${events.audience}->>'staff')::boolean, false)
+      AND ${departmentOverlap}
+    )`);
+  }
+
+  return overlappingGroups.length > 1
+    ? or(...overlappingGroups)!
+    : overlappingGroups[0] ?? sql`false`;
 }
 
 async function hasAudienceClashAtSlot(params: {
   slotStart: Date;
   slotEnd: Date;
-  targetAudience: string[];
-  potentiallyOverlappingCohorts: string[];
+  audience: EventAudience;
   excludeEventId?: string;
 }): Promise<boolean> {
-  const audienceFilter = buildAudienceOverlapFilter(
-    params.targetAudience,
-    params.potentiallyOverlappingCohorts,
-  );
   const conditions = [
     inArray(events.status, ACTIVE_BOOKING_STATUSES),
     lt(events.startTime, params.slotEnd),
     gt(events.endTime, params.slotStart),
-    ...(audienceFilter ? [audienceFilter] : []),
+    buildAudienceOverlapFilter(params.audience),
   ];
   if (params.excludeEventId) {
     conditions.push(ne(events.id, params.excludeEventId));
@@ -211,18 +250,13 @@ async function hasAudienceClashAtSlot(params: {
 
   const rows = await withDbRetry((client) =>
     client
-      .select({ targetAudience: events.targetAudience })
+      .select({ id: events.id })
       .from(events)
       .where(and(...conditions))
-      .limit(5),
+      .limit(1),
   );
 
-  return rows.some((row) =>
-    doAudiencesOverlap(
-      params.targetAudience,
-      row.targetAudience ?? ["All Students"],
-    ),
-  );
+  return rows.length > 0;
 }
 
 export async function checkEventConflicts(params: {
@@ -231,14 +265,15 @@ export async function checkEventConflicts(params: {
   endTime: string; // ISO string
   excludeEventId?: string;
   category?: string;
+  audience?: EventAudience;
   targetAudience?: string[];
   schedulingPolicy?: SchedulingPolicy;
 }): Promise<ConflictCheckResult> {
   const { venueId, startTime, endTime, excludeEventId } = params;
-  const targetAudience =
-    params.targetAudience && params.targetAudience.length > 0
-      ? params.targetAudience
-      : ["All Students"];
+  const audience = resolveEventAudience({
+    audience: params.audience,
+    targetAudience: params.targetAudience,
+  });
 
   const start = new Date(startTime);
   let end = new Date(endTime);
@@ -361,18 +396,12 @@ export async function checkEventConflicts(params: {
   const hasVenueConflict = clashRows.length > 0;
   const hasConflict = hasVenueConflict;
 
-  // 4. Query Concurrent Active Events for Audience Overlap Protection
-  const potentiallyOverlappingCohorts =
-    getPotentiallyOverlappingCohorts(targetAudience);
-  const audienceFilter = buildAudienceOverlapFilter(
-    targetAudience,
-    potentiallyOverlappingCohorts,
-  );
+  // 4. Query Concurrent Active Events with an actual audience intersection.
   const audienceConditions = [
     inArray(events.status, ACTIVE_BOOKING_STATUSES),
     lt(events.startTime, end),
     gt(events.endTime, start),
-    ...(audienceFilter ? [audienceFilter] : []),
+    buildAudienceOverlapFilter(audience),
   ];
   if (excludeEventId) {
     audienceConditions.push(ne(events.id, excludeEventId));
@@ -416,7 +445,7 @@ export async function checkEventConflicts(params: {
       .leftJoin(departments, eq(departments.id, events.departmentId))
       .leftJoin(venues, eq(venues.id, events.venueId))
       .where(and(...audienceConditions))
-      .limit(5),
+      .limit(1),
   );
 
   let conflictingAudienceEvent: CampusEvent | null = null;
@@ -425,12 +454,12 @@ export async function checkEventConflicts(params: {
   // Check if conflictingEvent in the same venue also overlaps audience
   if (
     conflictingEvent &&
-    doAudiencesOverlap(targetAudience, conflictingEvent.target_audience)
+    doAudiencesOverlap(audience, conflictingEvent.audience)
   ) {
     conflictingAudienceEvent = conflictingEvent;
     overlappingAudience = getOverlappingAudience(
-      targetAudience,
-      conflictingEvent.target_audience,
+      audience,
+      conflictingEvent.audience,
     );
   }
 
@@ -438,11 +467,11 @@ export async function checkEventConflicts(params: {
   if (!conflictingAudienceEvent) {
     for (const row of concurrentAudienceRows) {
       const candidate = formatCampusEvent(row);
-      if (doAudiencesOverlap(targetAudience, candidate.target_audience)) {
+      if (doAudiencesOverlap(audience, candidate.audience)) {
         conflictingAudienceEvent = candidate;
         overlappingAudience = getOverlappingAudience(
-          targetAudience,
-          candidate.target_audience,
+          audience,
+          candidate.audience,
         );
         break;
       }
@@ -497,8 +526,7 @@ export async function checkEventConflicts(params: {
         ? await hasAudienceClashAtSlot({
             slotStart: safeStart1,
             slotEnd: safeEnd1,
-            targetAudience,
-            potentiallyOverlappingCohorts,
+            audience,
             excludeEventId,
           })
         : false;
@@ -620,8 +648,7 @@ export async function checkEventConflicts(params: {
             ? await hasAudienceClashAtSlot({
                 slotStart: safeStart3,
                 slotEnd: safeEnd3,
-                targetAudience,
-                potentiallyOverlappingCohorts,
+                audience,
                 excludeEventId,
               })
             : false;
@@ -671,8 +698,7 @@ export async function checkEventConflicts(params: {
               ? await hasAudienceClashAtSlot({
                   slotStart: slot1Start,
                   slotEnd: slot1End,
-                  targetAudience,
-                  potentiallyOverlappingCohorts,
+                  audience,
                   excludeEventId,
                 })
               : false;
@@ -785,8 +811,7 @@ export async function checkEventConflicts(params: {
           const hasSlot3AudienceClash = await hasAudienceClashAtSlot({
             slotStart: slot3Start,
             slotEnd: slot3End,
-            targetAudience,
-            potentiallyOverlappingCohorts,
+            audience,
             excludeEventId,
           });
 

@@ -9,6 +9,20 @@ export type UserRole =
 
 export type EventOriginType = "community" | "department" | "college";
 export type CommunityScope = "internal" | "external";
+export type StudentYear =
+  | "1st Year"
+  | "2nd Year"
+  | "3rd Year"
+  | "4th Year"
+  | "Postgraduate";
+
+export interface EventAudience {
+  departments: string[];
+  students: boolean;
+  studentYears: StudentYear[];
+  faculty: boolean;
+  staff: boolean;
+}
 
 export type EventCategory =
   | "Tech"
@@ -145,8 +159,11 @@ export type TargetAudienceCohort =
   | "1st Year"
   | "2nd Year"
   | "3rd Year"
+  | "4th Year"
   | "Final Year"
   | "Postgraduate"
+  | "Faculty"
+  | "Staff"
   | "Faculty & Staff";
 
 export type TargetAudience = TargetAudienceCohort | (string & {});
@@ -234,6 +251,7 @@ export interface CampusEvent {
   description: string;
   category: EventCategory;
   target_audience?: string[];
+  audience?: EventAudience;
   tags?: string[];
   start_time: string;
   end_time: string;

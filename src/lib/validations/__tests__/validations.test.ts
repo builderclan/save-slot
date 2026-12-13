@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   LoginSchema,
+  EventAudienceSchema,
   ProposeEventSchema,
   UpdateEventStatusSchema,
   ConflictCheckSchema,
@@ -16,6 +17,44 @@ import {
 
 
 describe("Zod Validation Schemas", () => {
+  describe("EventAudienceSchema", () => {
+    it("accepts independent groups and normalizes department codes", () => {
+      const result = EventAudienceSchema.safeParse({
+        departments: ["ece"],
+        students: true,
+        studentYears: ["1st Year"],
+        faculty: true,
+        staff: false,
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.departments).toEqual(["ECE"]);
+      }
+    });
+
+    it("requires at least one group and prevents years without students", () => {
+      expect(
+        EventAudienceSchema.safeParse({
+          departments: ["ECE"],
+          students: false,
+          studentYears: ["1st Year"],
+          faculty: false,
+          staff: false,
+        }).success,
+      ).toBe(false);
+      expect(
+        EventAudienceSchema.safeParse({
+          departments: [],
+          students: false,
+          studentYears: [],
+          faculty: false,
+          staff: false,
+        }).success,
+      ).toBe(false);
+    });
+  });
+
   describe("LoginSchema", () => {
     it("accepts valid email and password", () => {
       const result = LoginSchema.safeParse({

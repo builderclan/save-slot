@@ -1,97 +1,242 @@
-/**
- * Audience Cohort Conflict & Overlap Utilities
- * Pure helper functions safe for both Client and Server bundles.
- */
+import type { EventAudience, StudentYear } from "@/types/database";
 
-/**
- * Checks if two target audience lists share any overlapping cohorts.
- * Handles "All Students" as a campus-wide wildcard that overlaps with any student cohort.
- */
-export function doAudiencesOverlap(
-  a?: string[] | null,
-  b?: string[] | null
-): boolean {
-  const audA = a && a.length > 0 ? a : ["All Students"];
-  const audB = b && b.length > 0 ? b : ["All Students"];
-
-  const aHasAll = audA.includes("All Students");
-  const bHasAll = audB.includes("All Students");
-
-  if (aHasAll && bHasAll) return true;
-
-  if (aHasAll) {
-    // "All Students" overlaps with any cohort except purely Faculty & Staff
-    const bIsFacultyOnly = audB.length === 1 && audB[0] === "Faculty & Staff";
-    return !bIsFacultyOnly || audA.includes("Faculty & Staff");
-  }
-
-  if (bHasAll) {
-    const aIsFacultyOnly = audA.length === 1 && audA[0] === "Faculty & Staff";
-    return !aIsFacultyOnly || audB.includes("Faculty & Staff");
-  }
-
-  return audA.some((val) => audB.includes(val));
-}
-
-/**
- * Computes intersecting cohorts between two target audience sets.
- */
-export function getOverlappingAudience(
-  a?: string[] | null,
-  b?: string[] | null
-): string[] {
-  const audA = a && a.length > 0 ? a : ["All Students"];
-  const audB = b && b.length > 0 ? b : ["All Students"];
-
-  if (audA.includes("All Students") && audB.includes("All Students")) {
-    return ["All Students"];
-  }
-
-  if (audA.includes("All Students")) {
-    const matched = audB.filter((x) => x !== "Faculty & Staff" || audA.includes("Faculty & Staff"));
-    return matched.length > 0 ? matched : ["All Students"];
-  }
-
-  if (audB.includes("All Students")) {
-    const matched = audA.filter((x) => x !== "Faculty & Staff" || audB.includes("Faculty & Staff"));
-    return matched.length > 0 ? matched : ["All Students"];
-  }
-
-  return audA.filter((val) => audB.includes(val));
-}
-
-export const ALL_STUDENT_COHORTS = [
-  "All Students",
+export const STUDENT_YEAR_OPTIONS: StudentYear[] = [
   "1st Year",
   "2nd Year",
   "3rd Year",
-  "Final Year",
+  "4th Year",
   "Postgraduate",
 ];
 
-/**
- * Returns all cohorts that can potentially overlap with the given target audience.
- * Used for index-accelerated SQL array overlap queries (`events.target_audience && ARRAY[...]`).
- */
-export function getPotentiallyOverlappingCohorts(
-  audience?: string[] | null
+export const ALL_CAMPUS_AUDIENCE: EventAudience = {
+  departments: [],
+  students: true,
+  studentYears: [],
+  faculty: true,
+  staff: true,
+};
+
+export const DEFAULT_STUDENT_AUDIENCE: EventAudience = {
+  departments: [],
+  students: true,
+  studentYears: [],
+  faculty: false,
+  staff: false,
+};
+
+const LEGACY_STUDENT_YEARS = new Set([
+  ...STUDENT_YEAR_OPTIONS,
+  "Final Year",
+]);
+
+export function legacyAudienceToSelection(
+  targetAudience?: string[] | null,
+  originType?: string | null,
+): EventAudience {
+  if (originType === "college") {
+    return ALL_CAMPUS_AUDIENCE;
+  }
+
+  const entries = targetAudience?.length ? targetAudience : ["All Students"];
+  const years = entries.filter(
+    (entry): entry is StudentYear | "Final Year" =>
+      LEGACY_STUDENT_YEARS.has(entry),
+  );
+  const departments = entries.filter(
+    (entry) =>
+      /^[A-Z0-9-]{2,20}$/.test(entry) &&
+      entry !== "All Students" &&
+      entry !== "Faculty" &&
+      entry !== "Staff",
+  );
+  const hasLegacyFacultyAndStaff = entries.includes("Faculty & Staff");
+  const students =
+    entries.includes("All Students") ||
+    years.length > 0 ||
+    departments.length > 0 ||
+    (!hasLegacyFacultyAndStaff &&
+      !entries.includes("Faculty") &&
+      !entries.includes("Staff"));
+
+  return {
+    departments: Array.from(new Set(departments)),
+    students,
+    studentYears: Array.from(
+      new Set(
+        years.map((year) => (year === "Final Year" ? "4th Year" : year)),
+      ),
+    ),
+    faculty: hasLegacyFacultyAndStaff || entries.includes("Faculty"),
+    staff: hasLegacyFacultyAndStaff || entries.includes("Staff"),
+  };
+}
+
+export function resolveEventAudience(params: {
+  audience?: EventAudience;
+  targetAudience?: string[] | null;
+  originType?: string | null;
+}): EventAudience {
+  return (
+    params.audience ??
+    legacyAudienceToSelection(params.targetAudience, params.originType)
+  );
+}
+
+export function formatAudienceLabels(audience: EventAudience): string[] {
+  if (
+    audience.departments.length === 0 &&
+    audience.students &&
+    audience.studentYears.length === 0 &&
+    audience.faculty &&
+    audience.staff
+  ) {
+    return ["All Campus"];
+  }
+
+  const labels: string[] = [];
+  if (audience.departments.length === 0) {
+    labels.push("All Departments");
+  } else {
+    labels.push(...audience.departments);
+  }
+
+  if (audience.students) {
+    labels.push(
+      ...(audience.studentYears.length > 0
+        ? audience.studentYears.map((year) => `${year} Students`)
+        : ["All Student Years"]),
+    );
+  }
+  if (audience.faculty) labels.push("Faculty");
+  if (audience.staff) labels.push("Staff");
+
+  return labels;
+}
+
+function departmentsOverlap(a: EventAudience, b: EventAudience): boolean {
+  return (
+    a.departments.length === 0 ||
+    b.departments.length === 0 ||
+    a.departments.some((department) => b.departments.includes(department))
+  );
+}
+
+function studentYearsOverlap(a: EventAudience, b: EventAudience): boolean {
+  return (
+    a.studentYears.length === 0 ||
+    b.studentYears.length === 0 ||
+    a.studentYears.some((year) => b.studentYears.includes(year))
+  );
+}
+
+function resolveAudience(
+  audience: EventAudience | string[] | null | undefined,
+): EventAudience {
+  if (Array.isArray(audience) || !audience) {
+    return legacyAudienceToSelection(audience);
+  }
+  return audience;
+}
+
+export function doAudiencesOverlap(
+  a?: EventAudience | string[] | null,
+  b?: EventAudience | string[] | null,
+): boolean {
+  const audienceA = resolveAudience(a);
+  const audienceB = resolveAudience(b);
+
+  if (
+    audienceA.students &&
+    audienceB.students &&
+    departmentsOverlap(audienceA, audienceB) &&
+    studentYearsOverlap(audienceA, audienceB)
+  ) {
+    return true;
+  }
+
+  return (
+    departmentsOverlap(audienceA, audienceB) &&
+    ((audienceA.faculty && audienceB.faculty) ||
+      (audienceA.staff && audienceB.staff))
+  );
+}
+
+export function getOverlappingAudience(
+  a?: EventAudience | string[] | null,
+  b?: EventAudience | string[] | null,
 ): string[] {
-  const aud = audience && audience.length > 0 ? audience : ["All Students"];
-  const hasAllStudents = aud.includes("All Students");
-  const hasFaculty = aud.includes("Faculty & Staff");
+  const audienceA = resolveAudience(a);
+  const audienceB = resolveAudience(b);
+  const overlap: string[] = [];
 
-  if (hasAllStudents) {
-    return hasFaculty
-      ? [...ALL_STUDENT_COHORTS, "Faculty & Staff"]
-      : ALL_STUDENT_COHORTS;
+  const sharedDepartments =
+    audienceA.departments.length === 0
+      ? audienceB.departments
+      : audienceB.departments.length === 0
+        ? audienceA.departments
+        : audienceA.departments.filter((department) =>
+            audienceB.departments.includes(department),
+          );
+  const departmentLabel =
+    sharedDepartments.length > 0
+      ? sharedDepartments.join(", ")
+      : "All Departments";
+
+  if (
+    audienceA.students &&
+    audienceB.students &&
+    departmentsOverlap(audienceA, audienceB) &&
+    studentYearsOverlap(audienceA, audienceB)
+  ) {
+    const sharedYears =
+      audienceA.studentYears.length === 0
+        ? audienceB.studentYears
+        : audienceB.studentYears.length === 0
+          ? audienceA.studentYears
+          : audienceA.studentYears.filter((year) =>
+              audienceB.studentYears.includes(year),
+            );
+    const yearLabel = sharedYears.length > 0 ? sharedYears.join(", ") : null;
+    overlap.push(
+      departmentLabel === "All Departments"
+        ? yearLabel
+          ? `${yearLabel} Students`
+          : "All Students"
+        : yearLabel
+          ? `${departmentLabel} ${yearLabel} Students`
+          : `${departmentLabel} Students`,
+    );
   }
 
-  const cohorts = new Set<string>(aud);
-  // Any student cohort overlaps with campus-wide "All Students"
-  const isFacultyOnly = aud.length === 1 && aud[0] === "Faculty & Staff";
-  if (!isFacultyOnly) {
-    cohorts.add("All Students");
+  if (departmentsOverlap(audienceA, audienceB)) {
+    if (audienceA.faculty && audienceB.faculty) {
+      overlap.push(`${departmentLabel} Faculty`);
+    }
+    if (audienceA.staff && audienceB.staff) {
+      overlap.push(`${departmentLabel} Staff`);
+    }
   }
 
-  return Array.from(cohorts);
+  return overlap;
+}
+
+export function getPotentiallyOverlappingCohorts(
+  audience?: string[] | null,
+): string[] {
+  const entries = audience?.length ? audience : ["All Students"];
+  if (entries.includes("All Students")) {
+    return [
+      "All Students",
+      "1st Year",
+      "2nd Year",
+      "3rd Year",
+      "4th Year",
+      "Final Year",
+      "Postgraduate",
+      "Faculty",
+      "Staff",
+      "Faculty & Staff",
+    ];
+  }
+  return Array.from(new Set(entries));
 }
