@@ -731,6 +731,66 @@ async function seedDatabase() {
     return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
   }
 
+  function toEventAudience(targetAudience, originType) {
+    if (originType === "college") {
+      return {
+        departments: [],
+        students: true,
+        studentYears: [],
+        faculty: true,
+        staff: true,
+      };
+    }
+
+    const years = ["1st Year", "2nd Year", "3rd Year", "4th Year", "Final Year", "Postgraduate"];
+    const studentYears = [...new Set(
+      targetAudience
+        .filter((entry) => years.includes(entry))
+        .map((entry) => entry === "Final Year" ? "4th Year" : entry)
+    )];
+    const departments = [...new Set(
+      targetAudience.filter((entry) => /^[A-Z0-9-]{2,20}$/.test(entry) && deptMap[entry])
+    )];
+    const facultyAndStaff = targetAudience.includes("Faculty & Staff");
+
+    return {
+      departments,
+      students:
+        targetAudience.includes("All Students") ||
+        studentYears.length > 0 ||
+        departments.length > 0 ||
+        (!facultyAndStaff &&
+          !targetAudience.includes("Faculty") &&
+          !targetAudience.includes("Staff")),
+      studentYears,
+      faculty: facultyAndStaff || targetAudience.includes("Faculty"),
+      staff: facultyAndStaff || targetAudience.includes("Staff"),
+    };
+  }
+
+  function formatAudienceLabels(audience) {
+    if (
+      audience.departments.length === 0 &&
+      audience.students &&
+      audience.studentYears.length === 0 &&
+      audience.faculty &&
+      audience.staff
+    ) {
+      return ["All Campus"];
+    }
+
+    return [
+      ...(audience.departments.length > 0 ? audience.departments : ["All Departments"]),
+      ...(audience.students
+        ? audience.studentYears.length > 0
+          ? audience.studentYears.map((year) => `${year} Students`)
+          : ["All Student Years"]
+        : []),
+      ...(audience.faculty ? ["Faculty"] : []),
+      ...(audience.staff ? ["Staff"] : []),
+    ];
+  }
+
   for (const ev of sampleEvents) {
     const commId = ev.communitySlug ? commMap[ev.communitySlug] : null;
     const deptId = ev.deptCode ? deptMap[ev.deptCode] : null;
@@ -747,6 +807,7 @@ async function seedDatabase() {
           .replace(/^AISAT\//, `${activeSettings.short_code}/`)
           .replace(/\d{4}-\d{2}/, eventAcademicYear)
       : null;
+    const audience = toEventAudience(ev.targetAudience, ev.originType);
 
     const existingEv = await client.query("SELECT id FROM events WHERE slug = $1 LIMIT 1;", [
       ev.slug,
@@ -757,10 +818,10 @@ async function seedDatabase() {
         `INSERT INTO events (
           origin_type, community_id, department_id, venue_id, coordinator_id, created_by,
           reference_number, academic_year, title, slug, description, category, target_audience,
-          start_time, end_time, location_name,
+          audience, start_time, end_time, location_name,
           status, rejection_reason, cover_image_url, external_registration_url
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20);`,
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21);`,
         [
           ev.originType,
           commId,
@@ -774,7 +835,8 @@ async function seedDatabase() {
           ev.slug,
           ev.description,
           ev.category,
-          ev.targetAudience,
+          formatAudienceLabels(audience),
+          JSON.stringify(audience),
           ev.startTime,
           ev.endTime,
           ev.venueName,

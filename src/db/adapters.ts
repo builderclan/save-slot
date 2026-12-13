@@ -18,7 +18,12 @@ import {
   UserProfile,
   AdminUserRow,
   UserCommunityAssignment,
+  EventAudience,
 } from "@/types/database";
+import {
+  formatAudienceLabels,
+  legacyAudienceToSelection,
+} from "@/lib/conflicts/audience";
 
 const VALID_ROLES: UserRole[] = [
   "admin",
@@ -131,6 +136,7 @@ export interface DrizzleEventRow {
   description: string;
   category: string;
   targetAudience?: string[] | null;
+  audience?: EventAudience | null;
   tags?: string[] | null;
   startTime: Date | string;
   endTime: Date | string;
@@ -480,10 +486,18 @@ export function formatCampusEvent(row: DrizzleEventRow): CampusEvent {
   const rawCreatedAt = row.createdAt ?? (rowAny.created_at as Date | string | undefined);
   const rawUpdatedAt = row.updatedAt ?? (rowAny.updated_at as Date | string | undefined);
   const rawBudget = row.estimatedBudget ?? (rowAny.estimated_budget as string | number | undefined);
+  const originType = ((row.originType ?? (rowAny.origin_type as string)) || "community") as EventOriginType;
+  const storedAudience = row.audience ?? (rowAny.audience as EventAudience | undefined);
+  const audience = storedAudience
+    ? storedAudience
+    : legacyAudienceToSelection(
+        row.targetAudience ?? (rowAny.target_audience as string[] | undefined),
+        originType,
+      );
 
   return {
     id: row.id,
-    origin_type: ((row.originType ?? (rowAny.origin_type as string)) || "community") as EventOriginType,
+    origin_type: originType,
     community_id: row.communityId !== undefined ? row.communityId : (rowAny.community_id as string | null),
     department_id:
       row.departmentId !== undefined ? row.departmentId : (rowAny.department_id as string | null),
@@ -500,7 +514,8 @@ export function formatCampusEvent(row: DrizzleEventRow): CampusEvent {
     slug: row.slug,
     description: row.description,
     category: (row.category as EventCategory) || (rowAny.category as EventCategory),
-    target_audience: row.targetAudience || (rowAny.target_audience as string[]) || ["All Students"],
+    audience,
+    target_audience: formatAudienceLabels(audience),
     tags: row.tags || (rowAny.tags as string[]) || [],
     start_time: toIsoString(rawStart) ?? "",
     end_time: toIsoString(rawEnd) ?? "",

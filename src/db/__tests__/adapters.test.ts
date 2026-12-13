@@ -81,4 +81,59 @@ describe("formatCampusEvent adapter", () => {
     expect(formatted.creator).toBeUndefined();
     expect(formatted.community?.lead_name).toBe("Alex Chen (Coding Lead)");
   });
+
+  it("normalizes legacy audience tags into the new dimensions", () => {
+    const formatted = formatCampusEvent({
+      id: "ev-legacy",
+      originType: "department",
+      title: "Legacy ECE event",
+      slug: "legacy-ece-event",
+      description: "Legacy audience conversion",
+      category: "Academic",
+      targetAudience: ["ECE", "Final Year", "Faculty & Staff"],
+      startTime: new Date("2026-10-25T14:00:00Z"),
+      endTime: new Date("2026-10-25T17:00:00Z"),
+      locationName: "Lab 1",
+      status: "published",
+    });
+
+    expect(formatted.audience).toEqual({
+      departments: ["ECE"],
+      students: true,
+      studentYears: ["4th Year"],
+      faculty: true,
+      staff: true,
+    });
+    expect(formatted.target_audience).toEqual([
+      "ECE",
+      "4th Year Students",
+      "Faculty",
+      "Staff",
+    ]);
+  });
+
+  it("treats College-origin events as campus-wide for every audience group", () => {
+    const formatted = formatCampusEvent({
+      id: "ev-college",
+      originType: "college",
+      title: "College event",
+      slug: "college-event",
+      description: "Campus-wide audience",
+      category: "Academic",
+      targetAudience: ["All Students"],
+      startTime: new Date("2026-10-25T14:00:00Z"),
+      endTime: new Date("2026-10-25T17:00:00Z"),
+      locationName: "Main Hall",
+      status: "published",
+    });
+
+    expect(formatted.audience).toEqual({
+      departments: [],
+      students: true,
+      studentYears: [],
+      faculty: true,
+      staff: true,
+    });
+    expect(formatted.target_audience).toEqual(["All Campus"]);
+  });
 });

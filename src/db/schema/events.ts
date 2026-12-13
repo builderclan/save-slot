@@ -4,6 +4,7 @@ import {
   varchar,
   text,
   boolean,
+  jsonb,
   numeric,
   timestamp,
   index,
@@ -12,6 +13,7 @@ import { communities } from "./communities";
 import { departments } from "./departments";
 import { venues } from "./venues";
 import { users } from "./users";
+import type { EventAudience } from "@/types/database";
 
 export const events = pgTable(
   "events",
@@ -42,6 +44,16 @@ export const events = pgTable(
       .array()
       .notNull()
       .default(["All Students"]),
+    audience: jsonb("audience")
+      .$type<EventAudience>()
+      .notNull()
+      .default({
+        departments: [],
+        students: true,
+        studentYears: [],
+        faculty: false,
+        staff: false,
+      }),
     tags: text("tags").array().default([]),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
     endTime: timestamp("end_time", { withTimezone: true }).notNull(),
