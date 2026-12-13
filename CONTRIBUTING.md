@@ -14,7 +14,7 @@ Please treat all members of the community with dignity, respect, and professiona
 
 ### Prerequisites
 
-- **Node.js**: v20 or higher
+- **Node.js**: v22 or higher
 - **pnpm**: v10 (`npm install -g pnpm`)
 - **PostgreSQL**: PostgreSQL 15+ (or Supabase local/cloud project)
 
@@ -23,8 +23,8 @@ Please treat all members of the community with dignity, respect, and professiona
 1. **Fork and clone** the repository:
 
    ```bash
-   git clone https://github.com/your-org/saveslot.git
-   cd saveslot
+   git clone https://github.com/builderclan/save-slot.git
+   cd save-slot
    ```
 
 2. **Install dependencies**:
@@ -62,8 +62,8 @@ Please treat all members of the community with dignity, respect, and professiona
 - **Next.js 16 (App Router)**: Adhere to Turbopack conventions and Next.js 16 file-system routing. Notice that edge route proxies use `src/proxy.ts` (Next.js 16 convention replacing `middleware.ts`).
 - **Styling**: Tailwind CSS v4. Avoid generic SaaS templates, neon pulses, rainbow gradients, and AI clichés. Maintain a quiet, high-craft Linear / Apple aesthetic.
 - **Type Safety**: Write clean, strict TypeScript. Validate all API boundaries with **Zod 4**.
-- **Database Safety**: Never run unbounded queries without limits. Always parameterize queries (`$1, $2, ...`) via `src/lib/db.ts` to prevent SQL injection.
-- **Concurrency**: Use explicit PostgreSQL row locks (`SELECT ... FOR UPDATE` inside `withTransaction`) when updating event approval states.
+- **Database Safety**: Never run unbounded queries without limits. Use Drizzle ORM query builders via `src/lib/db.ts` (`withDbRetry`) so all queries are parameterized.
+- **Concurrency**: Use explicit PostgreSQL row locks (`for("update")`) inside `db.transaction` when updating event approval states.
 
 ---
 
@@ -77,10 +77,11 @@ pnpm validate
 
 This runs:
 
-1. `pnpm typecheck` (TypeScript strict mode)
-2. `pnpm lint` (ESLint 9)
-3. `pnpm test` (Vitest unit tests)
-4. `pnpm build` (Production Turbopack build)
+1. `pnpm db:migrate:check` (Migration ledger & filename validation)
+2. `pnpm typecheck` (TypeScript strict mode)
+3. `pnpm lint` (ESLint 10)
+4. `pnpm test` (Vitest unit tests)
+5. `pnpm build` (Production Turbopack build)
 
 ---
 

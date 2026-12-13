@@ -6,7 +6,7 @@ Security fixes are released on `main` for the latest minor version line. Pre-rel
 
 | Version | Supported |
 | :--- | :---: |
-| `1.0.x` (Latest) | :white_check_mark: |
+| `1.1.x` (Latest) | :white_check_mark: |
 | `< 1.0` (`0.3.x`, `0.2.x`) | :x: |
 
 ---

@@ -2,7 +2,7 @@
 
 **Product:** SaveSlot — College Event Scheduling, Approval & NAAC/NBA Reporting  
 **College:** Albertian Institute of Science & Technology (AISAT) *(Dedicated Single-College Host & DB)*  
-**Version:** `1.0.0` *(Full-System Spec — Rebuilt from the `v0.3.0` POC)*  
+**Version:** `1.1.0` *(Full-System Spec — Rebuilt from the `v0.3.0` POC)*  
 **Academic Year:** July 1 – June 30  
 
 ---

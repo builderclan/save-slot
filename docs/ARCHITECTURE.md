@@ -27,15 +27,16 @@ Each college runs its own **independent application host and dedicated PostgreSQ
                                        │
 ┌──────────────────────────────────────▼───────────────────────────────────────┐
 │                          DATA ACCESS LAYER (src/db/)                         │
-│  - Drizzle Schema & Relations (src/db/schema/) + Shared Queries (db/queries/)│
+│  - Drizzle Schema & Relations (src/db/schema/) + Adapters (src/db/adapters.ts)│
 │  - Resilient pg.Pool + db.transaction / SELECT ... FOR UPDATE (src/lib/db.ts)│
 └──────────────────────────────────────┬───────────────────────────────────────┘
                                        │
 ┌──────────────────────────────────────▼───────────────────────────────────────┐
 │                      DEDICATED COLLEGE DATABASE (PostgreSQL)                 │
-│  college_settings, departments, communities, community_members, users,       │
-│  venues, events, event_stage2_approvals, event_approvals, event_mentors,     │
-│  event_reports, event_reference_counters, notifications, auth_rate_limits    │
+│  college_settings, departments, department_members, communities,               │
+│  community_members, users, venues, events, event_stage2_approvals,           │
+│  event_approvals, event_mentors, event_reports, event_reference_counters,    │
+│  notifications, auth_rate_limits                                             │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -57,6 +58,9 @@ CREATE TABLE college_settings (
     logo_url TEXT,
     academic_year_start_month INT NOT NULL DEFAULT 7, -- July 1 - June 30
     timezone VARCHAR(50) NOT NULL DEFAULT 'Asia/Kolkata',
+    allow_sundays BOOLEAN NOT NULL DEFAULT false,
+    campus_open_time VARCHAR(5) DEFAULT '08:00',
+    campus_close_time VARCHAR(5) DEFAULT '18:00',
     updated_at TIMESTAMPTZ DEFAULT now()
 );
 

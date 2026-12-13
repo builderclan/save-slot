@@ -69,7 +69,7 @@ NEXT_PUBLIC_CAMPUS_NAME="Albertian Institute of Science and Technology"
 # NEXT_PUBLIC_CAMPUS_SHORT_NAME="AISAT"    # Auto-derived as acronym if omitted
 # NEXT_PUBLIC_CAMPUS_SLUG="aisat"          # Auto-derived as slug if omitted
 # NEXT_PUBLIC_CAMPUS_TIMEZONE="Asia/Kolkata" # Default: Asia/Kolkata
-# NEXT_PUBLIC_CAMPUS_EMAIL_DOMAIN="aisat.edu" # Default: campus.edu
+# NEXT_PUBLIC_CAMPUS_EMAIL_DOMAIN="aisat.ac.in" # Default: campus.edu
 ```
 
 The configuration is validated at server boot time and dynamically injected across:
