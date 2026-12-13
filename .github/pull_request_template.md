@@ -9,9 +9,8 @@ Link related issues: e.g., Fixes #123, Closes #456
 ## Solution
 
 <!-- 
-Explain your solution and implementation approach.
-- What key changes or additions were made?
-- What architectural or design decisions were taken?
+Explain behavior, design trade-offs, and impact in plain English—do NOT list files or narrate the diff.
+- How does the system behave now, and what architectural decisions or compatibility trade-offs were made?
 - Which areas/personas are affected? (Student Notice Board, Lead Workspace, Principal Desk, Admin Infrastructure, Conflict Engine, Auth/RLS, Database Migrations)
 -->
 
