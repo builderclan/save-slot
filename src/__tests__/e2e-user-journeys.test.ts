@@ -338,11 +338,11 @@ describe("End-to-End Multi-Persona User Journeys (E2E Integration)", () => {
 
     it("evaluates student audience overlap and identifies common cohorts", () => {
       expect(doAudiencesOverlap(["All Students"], ["1st Year", "2nd Year"])).toBe(true);
-      expect(doAudiencesOverlap(["1st Year"], ["Final Year"])).toBe(false);
+      expect(doAudiencesOverlap(["1st Year"], ["4th Year"])).toBe(false);
       expect(doAudiencesOverlap(["3rd Year", "Final Year"], ["Final Year", "Postgraduate"])).toBe(true);
 
       const overlap = getOverlappingAudience(["3rd Year", "Final Year"], ["Final Year", "Postgraduate"]);
-      expect(overlap).toEqual(["Final Year"]);
+      expect(overlap).toEqual(["4th Year Students"]);
     });
   });
 

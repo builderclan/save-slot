@@ -15,6 +15,10 @@ import {
 } from "@/server/workflows";
 import { dispatchNotifications } from "@/server/notifications";
 import { slugifyTitle } from "@/server/workspace";
+import {
+  ALL_CAMPUS_AUDIENCE,
+  formatAudienceLabels,
+} from "@/lib/conflicts/audience";
 
 export async function POST(request: Request) {
   try {
@@ -133,7 +137,8 @@ export async function POST(request: Request) {
             slug: slugifyTitle(data.title),
             description: data.description.trim(),
             category: data.category,
-            targetAudience: data.targetAudience,
+            audience: ALL_CAMPUS_AUDIENCE,
+            targetAudience: formatAudienceLabels(ALL_CAMPUS_AUDIENCE),
             startTime,
             endTime,
             locationName: venueRow.name,

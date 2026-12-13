@@ -5,6 +5,7 @@ import { checkEventConflicts, type SchedulingPolicy } from "@/lib/conflicts/engi
 import { ConflictCheckSchema } from "@/lib/validations";
 import { withDbRetry } from "@/lib/db";
 import { collegeSettings } from "@/db/schema";
+import { validateAudienceDepartments } from "@/lib/validations/validate-audience";
 
 export async function POST(request: Request) {
   try {
@@ -21,7 +22,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: errorMsg }, { status: 400 });
     }
 
-    const { venueId, startTime, endTime, category, targetAudience, excludeEventId } = parsed.data;
+    const {
+      venueId,
+      startTime,
+      endTime,
+      category,
+      audience,
+      targetAudience,
+      excludeEventId,
+    } = parsed.data;
+
+    if (audience) {
+      const audienceCheck = await validateAudienceDepartments(audience.departments);
+      if (!audienceCheck.valid) {
+        return NextResponse.json(
+          {
+            error: `Unknown or inactive department code(s): ${audienceCheck.invalidCodes.join(", ")}`,
+          },
+          { status: 400 },
+        );
+      }
+    }
 
     let schedulingPolicy: SchedulingPolicy = {
       timezone: "Asia/Kolkata",
@@ -54,6 +75,7 @@ export async function POST(request: Request) {
       startTime,
       endTime,
       category,
+      audience,
       targetAudience,
       excludeEventId,
       schedulingPolicy,

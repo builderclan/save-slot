@@ -146,4 +146,42 @@ describe("Conflict Check API Endpoint (POST /api/conflicts/check)", () => {
       })
     );
   });
+
+  it("passes structured audience dimensions to checkEventConflicts", async () => {
+    mockCheckConflicts.mockResolvedValueOnce({
+      hasConflict: false,
+      hasAudienceConflict: false,
+      hasLeadTimeViolation: false,
+      leadTimeDays: 12,
+      conflictingEvent: null,
+      message: "No conflicts",
+      safeSlots: [],
+    });
+
+    const audience = {
+      departments: [],
+      students: true,
+      studentYears: ["1st Year"],
+      faculty: true,
+      staff: false,
+    };
+    const payload = {
+      venueId: "a1b2c3d4-e5f6-4a7b-8c9d-ef0123456789",
+      startTime: "2026-10-25T10:00:00.000Z",
+      endTime: "2026-10-25T12:00:00.000Z",
+      audience,
+    };
+
+    const res = await POST(
+      new Request("http://localhost/api/conflicts/check", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockCheckConflicts).toHaveBeenCalledWith(
+      expect.objectContaining({ audience })
+    );
+  });
 });

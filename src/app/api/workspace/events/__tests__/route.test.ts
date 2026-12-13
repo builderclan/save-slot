@@ -29,6 +29,10 @@ vi.mock("@/server/conflicts", () => ({
   assertVenueSlotAvailableForTx: vi.fn(),
 }));
 
+vi.mock("@/lib/validations/validate-audience", () => ({
+  validateAudienceDepartments: vi.fn(async () => ({ valid: true })),
+}));
+
 vi.mock("@/server/workflows", () => ({
   buildStage2Entities: vi.fn(() => [
     { entityType: "department", departmentId: "11111111-1111-4111-8111-111111111111", communityId: null, isPrimary: true },
@@ -188,6 +192,13 @@ describe("Workspace Events API (/api/workspace/events)", () => {
       description: "Detailed technical talk on distributed transactions.",
       category: "Academic",
       targetAudience: ["All Students"],
+      audience: {
+        departments: ["CSE"],
+        students: true,
+        studentYears: ["1st Year"],
+        faculty: false,
+        staff: false,
+      },
       startTime: addDays(new Date(), 10),
       endTime: new Date(addDays(new Date(), 10).getTime() + 7200000),
       locationName: "Turing Auditorium",
@@ -208,6 +219,13 @@ describe("Workspace Events API (/api/workspace/events)", () => {
 
     const start = addDays(new Date(), 10);
     const end = new Date(start.getTime() + 7200000);
+    const audience = {
+      departments: ["CSE"],
+      students: true,
+      studentYears: ["1st Year"],
+      faculty: false,
+      staff: false,
+    };
 
     const res = await POST(
       new Request("http://localhost/api/workspace/events", {
@@ -222,6 +240,7 @@ describe("Workspace Events API (/api/workspace/events)", () => {
           startTime: start.toISOString(),
           endTime: end.toISOString(),
           description: "Detailed technical talk on distributed transactions.",
+          audience,
           estimatedBudget: 5000,
           fundingSource: "Department Fund",
           mentors: [
@@ -241,6 +260,9 @@ describe("Workspace Events API (/api/workspace/events)", () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.event.origin_type).toBe("department");
+    expect(mockInsertValues).toHaveBeenCalledWith(
+      expect.objectContaining({ audience })
+    );
     expect(mockSubmitStage2).toHaveBeenCalledTimes(1);
   });
 });

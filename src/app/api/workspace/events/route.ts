@@ -5,8 +5,12 @@ import { withDbRetry } from "@/lib/db";
 import { eventMentors, eventStage2Approvals, events } from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
 import { WorkspaceEventSchema } from "@/lib/validations";
-import { validateTargetAudienceAgainstDb } from "@/lib/validations/validate-audience";
+import { validateAudienceDepartments } from "@/lib/validations/validate-audience";
 import { safeRevalidatePath } from "@/lib/revalidate";
+import {
+  formatAudienceLabels,
+  resolveEventAudience,
+} from "@/lib/conflicts/audience";
 import { getOverdueClosureEvents } from "@/server/reports/overdue";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import {
@@ -72,6 +76,10 @@ export async function POST(request: Request) {
     }
 
     const data = parsed.data;
+    const audience = resolveEventAudience({
+      audience: data.audience,
+      targetAudience: data.targetAudience,
+    });
     const primaryCommunityId = data.originType === "community" ? data.communityId! : null;
     const primaryDepartmentId = data.originType === "department" ? data.departmentId! : null;
 
@@ -107,7 +115,7 @@ export async function POST(request: Request) {
         ? { entityType: "community" as const, id: primaryCommunityId! }
         : { entityType: "department" as const, id: primaryDepartmentId! };
 
-    const audienceCheck = await validateTargetAudienceAgainstDb(data.targetAudience);
+    const audienceCheck = await validateAudienceDepartments(audience.departments);
     if (!audienceCheck.valid) {
       return NextResponse.json(
         {
@@ -158,7 +166,8 @@ export async function POST(request: Request) {
             slug: slugifyTitle(data.title),
             description: data.description.trim(),
             category: data.category,
-            targetAudience: data.targetAudience,
+            audience,
+            targetAudience: formatAudienceLabels(audience),
             startTime: startDate,
             endTime: endDate,
             locationName: slotCheck.venueName,
