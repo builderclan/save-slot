@@ -139,7 +139,7 @@ async function seedDatabase() {
          FROM public.users u
          LEFT JOIN auth.users au ON au.id = u.id
          WHERE COALESCE((au.raw_app_meta_data->>'saveslot_demo')::boolean, false) = false
-           AND u.email NOT LIKE '%@aisat.edu'
+           AND u.email NOT LIKE '%@aisat.ac.in'
            AND u.email NOT LIKE '%@campus.edu'
            AND u.email NOT LIKE '%@demo.save-slot.internal';`
       );
@@ -320,6 +320,7 @@ async function seedDatabase() {
   ];
 
   const userMap = {};
+  const userProfileMap = {};
   for (const u of usersToSeed) {
     let userId;
     const existing = await client.query("SELECT id FROM auth.users WHERE email = $1;", [u.email]);
@@ -370,6 +371,7 @@ async function seedDatabase() {
       console.log(`✓ Updated password for auth user: ${u.email}`);
     }
     userMap[u.email] = userId;
+    userProfileMap[u.email] = { id: userId, fullName: u.fullName, role: u.role };
 
     await client.query(
       `INSERT INTO public.users (id, email, full_name, role, designation, is_active)
@@ -600,9 +602,11 @@ async function seedDatabase() {
       startTime: getDate(8, 14, 0),
       endTime: getDate(8, 17, 0),
       status: "published",
-      referenceNumber: "AISAT/CC/2026-27/001",
+      referenceNumber: "AISAT/2026-27/CC/001",
+      hostCode: "CC",
       creatorEmail: "lead.coding@aisat.ac.in",
       coordinatorEmail: "staff.cse@aisat.ac.in",
+      stage2ActorEmail: "staff.cse@aisat.ac.in",
       coverImage: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80",
       registrationUrl: "https://forms.gle/rust-jam-2026",
     },
@@ -619,9 +623,11 @@ async function seedDatabase() {
       startTime: getDate(9, 10, 0),
       endTime: getDate(9, 16, 0),
       status: "published",
-      referenceNumber: "AISAT/IEEE/2026-27/001",
+      referenceNumber: "AISAT/2026-27/IEEE/001",
+      hostCode: "IEEE",
       creatorEmail: "lead.ieee@aisat.ac.in",
       coordinatorEmail: "fic.ieee@aisat.ac.in",
+      stage2ActorEmail: "fic.ieee@aisat.ac.in",
       coverImage: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&auto=format&fit=crop&q=80",
       registrationUrl: "https://forms.gle/ieee-colloquium-2026",
     },
@@ -638,9 +644,11 @@ async function seedDatabase() {
       startTime: getDate(10, 14, 0),
       endTime: getDate(10, 16, 30),
       status: "published",
-      referenceNumber: "AISAT/CSE/2026-27/001",
+      referenceNumber: "AISAT/2026-27/CSE/001",
+      hostCode: "CSE",
       creatorEmail: "staff.cse@aisat.ac.in",
       coordinatorEmail: "staff.cse@aisat.ac.in",
+      stage2ActorEmail: "hod.cse@aisat.ac.in",
       coverImage: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800&auto=format&fit=crop&q=80",
     },
     {
@@ -652,13 +660,15 @@ async function seedDatabase() {
       venueName: "Central Quad Pavilion",
       category: "Career",
       targetAudience: ["All Students"],
-      description: "5 student founder teams pitch live before Kerala Startup Mission mentors and angel angels.",
+      description: "5 student founder teams pitch live before Kerala Startup Mission mentors and angel investors.",
       startTime: getDate(11, 16, 0),
       endTime: getDate(11, 19, 30),
       status: "published",
-      referenceNumber: "AISAT/IEDC/2026-27/001",
+      referenceNumber: "AISAT/2026-27/IEDC/001",
+      hostCode: "IEDC",
       creatorEmail: "lead.iedc@aisat.ac.in",
       coordinatorEmail: "staff.me@aisat.ac.in",
+      stage2ActorEmail: "staff.me@aisat.ac.in",
       coverImage: "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=800&auto=format&fit=crop&q=80",
       registrationUrl: "https://forms.gle/pitch-arena-2026",
     },
@@ -678,6 +688,7 @@ async function seedDatabase() {
       referenceNumber: null,
       creatorEmail: "lead.coding@aisat.ac.in",
       coordinatorEmail: "staff.cse@aisat.ac.in",
+      stage2ActorEmail: "staff.cse@aisat.ac.in",
       coverImage: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800&auto=format&fit=crop&q=80",
     },
     {
@@ -696,6 +707,7 @@ async function seedDatabase() {
       referenceNumber: null,
       creatorEmail: "lead.ieee@aisat.ac.in",
       coordinatorEmail: "fic.ieee@aisat.ac.in",
+      stage2ActorEmail: "fic.ieee@aisat.ac.in",
       coverImage: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&auto=format&fit=crop&q=80",
     },
     {
@@ -715,6 +727,7 @@ async function seedDatabase() {
       referenceNumber: null,
       creatorEmail: "lead.coding@aisat.ac.in",
       coordinatorEmail: "staff.cse@aisat.ac.in",
+      stage2ActorEmail: "staff.cse@aisat.ac.in",
       coverImage: "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800&auto=format&fit=crop&q=80",
     },
   ];
@@ -803,25 +816,29 @@ async function seedDatabase() {
       activeSettings?.timezone || "Asia/Kolkata"
     );
     const refNumber = ev.referenceNumber
-      ? ev.referenceNumber
-          .replace(/^AISAT\//, `${activeSettings.short_code}/`)
-          .replace(/\d{4}-\d{2}/, eventAcademicYear)
+      ? ev.referenceNumber.replace(
+          /^AISAT\/\d{4}-\d{2}\//,
+          `${activeSettings.short_code}/${eventAcademicYear}/`
+        )
       : null;
     const audience = toEventAudience(ev.targetAudience, ev.originType);
+    const audienceLabels = formatAudienceLabels(audience);
 
     const existingEv = await client.query("SELECT id FROM events WHERE slug = $1 LIMIT 1;", [
       ev.slug,
     ]);
 
+    let eventId;
     if (existingEv.rows.length === 0) {
-      await client.query(
+      const insEv = await client.query(
         `INSERT INTO events (
           origin_type, community_id, department_id, venue_id, coordinator_id, created_by,
           reference_number, academic_year, title, slug, description, category, target_audience,
           audience, start_time, end_time, location_name,
           status, rejection_reason, cover_image_url, external_registration_url
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21);`,
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21)
+        RETURNING id;`,
         [
           ev.originType,
           commId,
@@ -835,7 +852,7 @@ async function seedDatabase() {
           ev.slug,
           ev.description,
           ev.category,
-          formatAudienceLabels(audience),
+          audienceLabels,
           JSON.stringify(audience),
           ev.startTime,
           ev.endTime,
@@ -846,13 +863,16 @@ async function seedDatabase() {
           ev.registrationUrl || null,
         ]
       );
+      eventId = insEv.rows[0].id;
       console.log(`+ Seeded event: "${ev.title}" [${ev.status}]`);
     } else {
+      eventId = existingEv.rows[0].id;
       await client.query(
         `UPDATE events SET
           start_time = $1, end_time = $2, status = $3, academic_year = $4,
-          rejection_reason = $5, reference_number = $6, coordinator_id = $7, updated_at = NOW()
-        WHERE id = $8;`,
+          rejection_reason = $5, reference_number = $6, coordinator_id = $7,
+          target_audience = $8, audience = $9::jsonb, updated_at = NOW()
+        WHERE id = $10;`,
         [
           ev.startTime,
           ev.endTime,
@@ -861,16 +881,105 @@ async function seedDatabase() {
           ev.rejectionReason || null,
           refNumber,
           coordinatorId,
-          existingEv.rows[0].id,
+          audienceLabels,
+          JSON.stringify(audience),
+          eventId,
         ]
       );
       console.log(`✓ Updated timeline for event: "${ev.title}" [${ev.status}]`);
+    }
+
+    // Sync Stage 2 approval row so /fic and /hod queues discover seeded events
+    const stage2Exists = await client.query(
+      "SELECT 1 FROM event_stage2_approvals WHERE event_id = $1 LIMIT 1;",
+      [eventId]
+    );
+    if (stage2Exists.rows.length === 0 && (ev.originType === "community" || ev.originType === "department")) {
+      const stage2Status =
+        ev.status === "published" || ev.status === "pending_executive"
+          ? "approved"
+          : ev.status === "rejected"
+            ? "rejected"
+            : "pending";
+      const stage2ActorId = stage2Status === "pending" ? null : userMap[ev.stage2ActorEmail] || null;
+      await client.query(
+        `INSERT INTO event_stage2_approvals (
+          event_id, entity_type, department_id, community_id, is_primary,
+          approval_status, approved_by, approved_at, approval_remarks
+        )
+        VALUES ($1, $2, $3, $4, true, $5, $6, $7, $8);`,
+        [
+          eventId,
+          ev.originType,
+          ev.originType === "department" ? deptId : null,
+          ev.originType === "community" ? commId : null,
+          stage2Status,
+          stage2ActorId,
+          stage2ActorId ? new Date().toISOString() : null,
+          ev.status === "rejected" ? ev.rejectionReason || null : null,
+        ]
+      );
+    }
+
+    // Sync audit log entries for dossier & QR verification
+    const approvalsExist = await client.query(
+      "SELECT 1 FROM event_approvals WHERE event_id = $1 LIMIT 1;",
+      [eventId]
+    );
+    if (approvalsExist.rows.length === 0) {
+      const creatorProfile = userProfileMap[ev.creatorEmail];
+      if (creatorProfile) {
+        await client.query(
+          `INSERT INTO event_approvals (event_id, stage, action, actor_id, actor_name_snapshot, actor_role_snapshot)
+           VALUES ($1, 'submission', 'submitted', $2, $3, $4);`,
+          [eventId, creatorProfile.id, creatorProfile.fullName, creatorProfile.role]
+        );
+      }
+
+      const stage2ActorProfile = userProfileMap[ev.stage2ActorEmail];
+      if (stage2ActorProfile && ev.status !== "pending_stage2") {
+        const stage2Stage = ev.originType === "department" ? "stage2_hod" : "stage2_fic";
+        const stage2Action = ev.status === "rejected" ? "rejected" : "approved";
+        await client.query(
+          `INSERT INTO event_approvals (event_id, stage, action, actor_id, actor_name_snapshot, actor_role_snapshot, remarks)
+           VALUES ($1, $2, $3, $4, $5, $6, $7);`,
+          [
+            eventId,
+            stage2Stage,
+            stage2Action,
+            stage2ActorProfile.id,
+            stage2ActorProfile.fullName,
+            stage2ActorProfile.role,
+            ev.status === "rejected" ? ev.rejectionReason || null : null,
+          ]
+        );
+      }
+
+      const principalProfile = userProfileMap["principal@aisat.ac.in"];
+      if (principalProfile && ev.status === "published") {
+        await client.query(
+          `INSERT INTO event_approvals (event_id, stage, action, actor_id, actor_name_snapshot, actor_role_snapshot)
+           VALUES ($1, 'executive', 'approved', $2, $3, $4);`,
+          [eventId, principalProfile.id, principalProfile.fullName, principalProfile.role]
+        );
+      }
+    }
+
+    // Keep reference sequence counter ahead of seeded reference numbers
+    if (ev.status === "published" && ev.hostCode) {
+      await client.query(
+        `INSERT INTO event_reference_counters (academic_year, host_code, last_seq)
+         VALUES ($1, $2, 1)
+         ON CONFLICT (academic_year, host_code) DO UPDATE
+           SET last_seq = GREATEST(event_reference_counters.last_seq, 1);`,
+        [eventAcademicYear, ev.hostCode]
+      );
     }
   }
 
   await client.end();
   console.log("\n=======================================================");
-  console.log("AISAT v1.0.0 DATABASE & SEED DATA COMPLETED SUCCESSFULLY!");
+  console.log("AISAT v1.1.0 DATABASE & SEED DATA COMPLETED SUCCESSFULLY!");
   console.log("=======================================================");
 }
 
