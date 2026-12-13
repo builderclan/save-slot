@@ -172,7 +172,8 @@ CREATE TABLE events (
     slug VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
     category VARCHAR(50) NOT NULL,
-    target_audience TEXT[] NOT NULL DEFAULT ARRAY['All Students'],
+    target_audience TEXT[] NOT NULL DEFAULT ARRAY['All Students'], -- Readable audience labels
+    audience JSONB NOT NULL DEFAULT '{"departments":[],"students":true,"studentYears":[],"faculty":false,"staff":false}',
     tags TEXT[] DEFAULT ARRAY[]::TEXT[],
     start_time TIMESTAMPTZ NOT NULL,
     end_time TIMESTAMPTZ NOT NULL,

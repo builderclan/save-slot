@@ -89,6 +89,7 @@ Students browse the public notice board and verify QR codes **without logging in
 ### Phase 1 — Before the Event (Proposal)
 
 - Event basics: Title, Description, Origin, Primary Host + Co-hosts, Category, Target Audience, Venue & Time, Cover Poster, Registration URL.
+- **Target Audience Dimensions:** Audience scope can cover the whole campus or selected active departments. Students can be targeted across all years or selected year cohorts; Faculty and Staff are separate selectable groups. Department scope applies to every selected group. Audience clashes are reported only when event times overlap and the selected people intersect.
 - **Planned Mentors / Resource Persons:** Name, Role/Designation, Organization/Company, and whether they are `Internal` or `External`.
 - **Estimated Budget:** Planned amount (INR) and Funding Source (`College Fund`, `Department Fund`, `Sponsor / External`, `Self-Funded`, `No Cost`).
 

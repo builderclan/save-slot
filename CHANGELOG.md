@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Audience Conflict Refinement**: Event audiences now combine department scope, student-year selection, and separate Faculty/Staff groups. Audience clash warnings compare actual intersecting populations (for example, ECE 1st years do not clash with CSE 1st years or ECE 2nd years); College events target the full campus.
+
+### Fixed
+
 - **Lead Workspace Pending Filter**: Clicking the "Pending Review" card now shows events in `pending_stage2`, `pending_executive`, and `needs_reschedule` instead of an empty list.
 
 ## [1.1.0] - 2026-12-11

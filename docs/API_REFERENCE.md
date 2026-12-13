@@ -54,7 +54,7 @@ Public QR verification lookup by `reference_number` (e.g. `AISAT/2026-27/CSE/014
 - `POST /api/auth/login`: Email + password sign-in protected by `auth_rate_limits`.
 - `POST /api/auth/logout`: Clears `saveslot_session`.
 - `GET /api/auth/me`: Returns current user profile, `departmentId`, assigned `communities`, and effective permissions (`isActingHod`, `isFic`, etc.).
-- `POST /api/conflicts/check` *(Authenticated — returns `401` if signed out)*: Checks soft (`pending_stage2`, `pending_executive`) and hard (`published`) venue overlaps, target audience overlaps, and the 7-day advance notice policy. Returns up to 3 `SafeSlotSuggestion` alternatives.
+- `POST /api/conflicts/check` *(Authenticated — returns `401` if signed out)*: Checks soft (`pending_stage2`, `pending_executive`) and hard (`published`) venue overlaps, intersecting target populations, and the 7-day advance notice policy. Audience payloads identify selected `departments` (empty means all departments), whether `students` are included, optional `studentYears` (empty means all years), and independent `faculty` / `staff` flags. A target group intersects only when both events share people in that group. Returns up to 3 `SafeSlotSuggestion` alternatives.
 - `POST /api/auth/reset-password/request` & `POST /api/auth/reset-password/confirm`: Self-service password reset for Admin-provisioned accounts.
 
 ---
@@ -73,6 +73,7 @@ Creates a `draft` or submits straight to `pending_stage2` (or `published` if P/V
 
 - **Overdue Gate (`403`):** Blocks `lead` and `staff` from submitting new proposals whenever `overdueReports.length > 0`.
 - **Key Payload Fields:** `originType`, `primaryDepartmentId` / `primaryCommunityId`, `coHosts` (`[{ entityType, id }]`), `mentors` (`[{ name, roleTitle, organization, mentorType }]`), `estimatedBudget`, `fundingSource`, `coordinatorId` *(optional for College events)*.
+- **Audience payload:** `audience: { departments: string[], students: boolean, studentYears: string[], faculty: boolean, staff: boolean }`. Empty `departments` means all campus departments; empty `studentYears` means all student years. Department selection scopes every selected group. College events always target students, faculty, and staff campus-wide.
 
 ### 4.3 `PUT /api/workspace/events/[id]` & `POST /api/workspace/events/[id]/submit`
 
