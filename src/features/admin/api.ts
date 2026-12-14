@@ -4,6 +4,7 @@ import type {
   AdminUserRow,
   CollegeSettings,
   Department,
+  DepartmentDetailResponse,
 } from "@/types/database";
 import type {
   CreateCommunityInput,
@@ -33,6 +34,10 @@ export const adminApi = {
   // Departments
   getDepartments(): Promise<{ departments: Department[] }> {
     return apiClient.get<{ departments: Department[] }>("/api/admin/departments");
+  },
+
+  getDepartment(id: string): Promise<DepartmentDetailResponse> {
+    return apiClient.get<DepartmentDetailResponse>(`/api/admin/departments/${id}`);
   },
 
   createDepartment(

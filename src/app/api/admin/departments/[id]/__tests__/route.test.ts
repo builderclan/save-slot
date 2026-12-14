@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { PATCH, DELETE } from "../route";
+import { GET, PATCH, DELETE } from "../route";
 import type { AuthSession } from "@/server/auth";
 
 vi.mock("@/server/auth", () => ({
@@ -164,5 +164,121 @@ describe("Admin Department Details & Emergency Acting HOD API (/api/admin/depart
       params: Promise.resolve({ id: deptId }),
     });
     expect(res.status).toBe(400);
+  });
+
+  it("denies non-admin/non-principal access on GET", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("staff"));
+    const res = await GET(new Request(`http://localhost/api/admin/departments/${deptId}`), {
+      params: Promise.resolve({ id: deptId }),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("rejects invalid UUID on GET", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    const res = await GET(new Request("http://localhost/api/admin/departments/not-a-uuid"), {
+      params: Promise.resolve({ id: "not-a-uuid" }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("returns department detail payload on GET", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect
+      .mockReturnValueOnce({
+        from: () => ({
+          leftJoin: () => ({
+            leftJoin: () => ({
+              where: () => ({
+                limit: vi.fn().mockResolvedValue([
+                  {
+                    id: deptId,
+                    name: "Electronics & Communication Engineering",
+                    code: "ECE",
+                    hodUserId: "u-hod",
+                    actingHodUserId: "u-act",
+                    isActingHodActive: true,
+                    actingHodToggledBy: "admin-1",
+                    actingHodToggledAt: new Date("2026-10-01T10:00:00Z"),
+                    isActive: true,
+                    createdAt: new Date("2026-09-01T00:00:00Z"),
+                    hod: { id: "u-hod", fullName: "Dr. Rajesh Nair", email: "rajesh@aisat.ac.in" },
+                    actingHod: { id: "u-act", fullName: "Prof. Deepa George", email: "deepa@aisat.ac.in" },
+                  },
+                ]),
+              }),
+            }),
+          }),
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          innerJoin: () => ({
+            where: () => ({
+              orderBy: vi.fn().mockResolvedValue([
+                {
+                  id: "mem-1",
+                  userId: "u-team-1",
+                  role: "coordinator",
+                  fullName: "Neha Thomas",
+                  email: "neha@aisat.ac.in",
+                  userRole: "staff",
+                  designation: "Assistant Professor",
+                },
+              ]),
+            }),
+          }),
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              limit: vi.fn().mockResolvedValue([
+                {
+                  id: "u-hod",
+                  fullName: "Dr. Rajesh Nair",
+                  email: "rajesh@aisat.ac.in",
+                  role: "hod",
+                  designation: "Professor & HOD",
+                  isActive: true,
+                },
+              ]),
+            }),
+          }),
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              limit: vi.fn().mockResolvedValue([
+                {
+                  id: "ev-1",
+                  title: "VLSI Workshop",
+                  slug: "vlsi-workshop",
+                  category: "Workshop",
+                  startTime: new Date("2026-12-15T09:00:00Z"),
+                  endTime: new Date("2026-12-15T12:00:00Z"),
+                  locationName: "Main Auditorium",
+                  status: "published",
+                },
+              ]),
+            }),
+          }),
+        }),
+      });
+
+    const res = await GET(new Request(`http://localhost/api/admin/departments/${deptId}`), {
+      params: Promise.resolve({ id: deptId }),
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.department.code).toBe("ECE");
+    expect(data.department.team_count).toBe(1);
+    expect(data.teamMembers).toHaveLength(1);
+    expect(data.users).toHaveLength(1);
+    expect(data.hasMoreUsers).toBe(false);
+    expect(data.events).toHaveLength(1);
   });
 });

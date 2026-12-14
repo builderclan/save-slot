@@ -1,10 +1,167 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
-import { departments, events } from "@/db/schema";
+import { departmentMembers, departments, events, users } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
 import { UpdateDepartmentSchema } from "@/lib/validations";
-import { and, eq, inArray } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, inArray } from "drizzle-orm";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const hodUsers = aliasedTable(users, "hod_users");
+const actingHodUsers = aliasedTable(users, "acting_hod_users");
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getCurrentUser();
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+    if (!session.isAdmin && !session.isPrincipal) {
+      return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+    }
+
+    const { id } = await params;
+    if (!UUID_REGEX.test(id)) {
+      return NextResponse.json({ error: "Invalid department ID" }, { status: 400 });
+    }
+
+    const result = await withDbRetry(async (client) => {
+      const [deptRows, memberRows, userRows, eventRows] = await Promise.all([
+        client
+          .select({
+            id: departments.id,
+            name: departments.name,
+            code: departments.code,
+            hodUserId: departments.hodUserId,
+            actingHodUserId: departments.actingHodUserId,
+            isActingHodActive: departments.isActingHodActive,
+            actingHodToggledBy: departments.actingHodToggledBy,
+            actingHodToggledAt: departments.actingHodToggledAt,
+            isActive: departments.isActive,
+            createdAt: departments.createdAt,
+            hod: {
+              id: hodUsers.id,
+              fullName: hodUsers.fullName,
+              email: hodUsers.email,
+            },
+            actingHod: {
+              id: actingHodUsers.id,
+              fullName: actingHodUsers.fullName,
+              email: actingHodUsers.email,
+            },
+          })
+          .from(departments)
+          .leftJoin(hodUsers, eq(hodUsers.id, departments.hodUserId))
+          .leftJoin(actingHodUsers, eq(actingHodUsers.id, departments.actingHodUserId))
+          .where(eq(departments.id, id))
+          .limit(1),
+        client
+          .select({
+            id: departmentMembers.id,
+            userId: departmentMembers.userId,
+            role: departmentMembers.role,
+            fullName: users.fullName,
+            email: users.email,
+            userRole: users.role,
+            designation: users.designation,
+          })
+          .from(departmentMembers)
+          .innerJoin(users, eq(users.id, departmentMembers.userId))
+          .where(
+            and(
+              eq(departmentMembers.departmentId, id),
+              eq(departmentMembers.status, "active")
+            )
+          )
+          .orderBy(asc(users.fullName)),
+        client
+          .select({
+            id: users.id,
+            fullName: users.fullName,
+            email: users.email,
+            role: users.role,
+            designation: users.designation,
+            isActive: users.isActive,
+          })
+          .from(users)
+          .where(eq(users.departmentId, id))
+          .orderBy(asc(users.fullName))
+          .limit(21),
+        client
+          .select({
+            id: events.id,
+            title: events.title,
+            slug: events.slug,
+            category: events.category,
+            startTime: events.startTime,
+            endTime: events.endTime,
+            locationName: events.locationName,
+            status: events.status,
+          })
+          .from(events)
+          .where(eq(events.departmentId, id))
+          .orderBy(desc(events.startTime))
+          .limit(15),
+      ]);
+
+      return { deptRows, memberRows, userRows, eventRows };
+    });
+
+    const row = result.deptRows[0];
+    if (!row) {
+      return NextResponse.json({ error: "Department not found" }, { status: 404 });
+    }
+
+    const department = formatDepartment({
+      ...row,
+      hod: row.hod?.id ? row.hod : null,
+      actingHod: row.actingHod?.id ? row.actingHod : null,
+    });
+
+    return NextResponse.json({
+      department: {
+        ...department,
+        team_count: result.memberRows.length,
+      },
+      teamMembers: result.memberRows.map((m) => ({
+        id: m.id,
+        user_id: m.userId,
+        role: m.role,
+        full_name: m.fullName,
+        email: m.email,
+        user_role: m.userRole,
+        designation: m.designation ?? null,
+      })),
+      users: result.userRows.slice(0, 20).map((u) => ({
+        id: u.id,
+        full_name: u.fullName,
+        email: u.email,
+        role: u.role,
+        designation: u.designation ?? null,
+        is_active: u.isActive,
+      })),
+      hasMoreUsers: result.userRows.length > 20,
+      events: result.eventRows.map((e) => ({
+        id: e.id,
+        title: e.title,
+        slug: e.slug,
+        category: e.category,
+        start_time: e.startTime.toISOString(),
+        end_time: e.endTime.toISOString(),
+        location_name: e.locationName,
+        status: e.status,
+      })),
+    });
+  } catch (err: unknown) {
+    console.error("[GET /api/admin/departments/[id]] Error:", err);
+    return NextResponse.json({ error: "Failed to load department" }, { status: 500 });
+  }
+}
 
 export async function PATCH(
   request: Request,

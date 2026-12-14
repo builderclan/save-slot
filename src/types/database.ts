@@ -69,8 +69,47 @@ export interface Department {
   acting_hod_toggled_at?: string | null;
   is_active: boolean;
   created_at?: string;
+  team_count?: number;
   hod?: { id: string; full_name: string; email: string } | null;
   acting_hod?: { id: string; full_name: string; email: string } | null;
+}
+
+export interface DepartmentDetailMember {
+  id: string;
+  user_id: string;
+  role: string;
+  full_name: string;
+  email: string;
+  user_role: string;
+  designation: string | null;
+}
+
+export interface DepartmentDetailUser {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  designation: string | null;
+  is_active: boolean;
+}
+
+export interface DepartmentDetailEvent {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  start_time: string;
+  end_time: string;
+  location_name: string;
+  status: string;
+}
+
+export interface DepartmentDetailResponse {
+  department: Department;
+  teamMembers: DepartmentDetailMember[];
+  users: DepartmentDetailUser[];
+  hasMoreUsers: boolean;
+  events: DepartmentDetailEvent[];
 }
 
 export interface Venue {
