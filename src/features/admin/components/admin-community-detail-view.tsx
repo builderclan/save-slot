@@ -113,6 +113,20 @@ function getEventStatusBadge(status: string) {
   );
 }
 
+function toSafeExternalUrl(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function ScopeBadge({ scope }: { scope: CommunityScope }) {
   const isExternal = scope === "external";
   return (
@@ -295,6 +309,7 @@ export function AdminCommunityDetailPanel({
   }
 
   const { community, hasMoreMembers } = detail;
+  const safeWebsiteUrl = toSafeExternalUrl(community.website);
   const isBusy =
     actionInProgress === community.id || savingLead || savingFics || savingProfile;
 
@@ -888,9 +903,9 @@ export function AdminCommunityDetailPanel({
               <section className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs">
               <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 flex items-center justify-between gap-2">
                 <h4 className="text-sm font-bold text-zinc-900">Profile &amp; Links</h4>
-                {website && (
+                {safeWebsiteUrl && (
                   <a
-                    href={website}
+                    href={safeWebsiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
