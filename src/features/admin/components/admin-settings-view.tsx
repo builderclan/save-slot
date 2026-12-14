@@ -151,11 +151,16 @@ export function AdminSettingsView({
   }, [isDirty]);
 
   const timezoneOptions = useMemo(() => {
-    if (!timezone || BASE_TIMEZONES.some((t) => t.value === timezone)) {
-      return BASE_TIMEZONES;
-    }
-    return [{ value: timezone, label: timezone }, ...BASE_TIMEZONES];
-  }, [timezone]);
+    const customZones = [settings?.timezone, timezone].filter(
+      (tz): tz is string =>
+        Boolean(tz) && !BASE_TIMEZONES.some((base) => base.value === tz)
+    );
+    const uniqueCustom = Array.from(new Set(customZones)).map((tz) => ({
+      value: tz,
+      label: tz,
+    }));
+    return uniqueCustom.length > 0 ? [...uniqueCustom, ...BASE_TIMEZONES] : BASE_TIMEZONES;
+  }, [settings?.timezone, timezone]);
 
   const safeLogoUrl = useMemo(() => toSafeHttpUrl(logoUrl), [logoUrl]);
   const previewAcademicYear = useMemo(
@@ -449,12 +454,12 @@ export function AdminSettingsView({
 
         {isDirty && (
           <div className="sticky bottom-4 z-30 mx-auto w-fit max-w-[calc(100%-1.5rem)] my-4 px-2">
-            <div className="flex items-center gap-2 sm:gap-3 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 backdrop-blur-md shadow-lg shadow-zinc-900/10">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 backdrop-blur-md shadow-lg shadow-zinc-900/10">
               <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 whitespace-nowrap pl-0.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
                 <span>Unsaved changes</span>
               </span>
-              <div className="h-4 w-px bg-zinc-200 shrink-0" aria-hidden="true" />
+              <div className="hidden sm:block h-4 w-px bg-zinc-200 shrink-0" aria-hidden="true" />
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
