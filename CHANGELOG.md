@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Admin Department Detail Workspace (`#149`)**: Clicking a department in `/admin` now opens an inline two-column detail panel (`?tab=departments&dept=<id>`) with inline Primary HOD and Acting HOD (Leave Cover) assignment, Event Team management, bounded department users and recent events, and status/deletion controls, backed by `GET /api/admin/departments/[id]` and grouped `team_count` on `GET /api/admin/departments`.
 - **Audience Conflict Refinement**: Event audiences now combine department scope, student-year selection, and separate Faculty/Staff groups. Audience clash warnings compare actual intersecting populations (for example, ECE 1st years do not clash with CSE 1st years or ECE 2nd years); College events target the full campus.
+
+### Changed
+
+- **Streamlined Academic Departments List (`#149`)**: Simplified the Departments table to four scannable columns (`Department`, `Approval Authority`, `Event Team`, `Status`), aligned department code badges, separated search-empty states from zero-department states, and added keyboard and modified-click navigation.
 
 ### Fixed
 
