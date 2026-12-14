@@ -1,7 +1,20 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Plus, Search, Edit2, Trash2, X, Compass, Globe, Building2, Calendar, UserCheck } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Plus,
+  Search,
+  X,
+  Compass,
+  Globe,
+  Building2,
+  Calendar,
+  UserCheck,
+  UserMinus,
+  ChevronRight,
+} from "lucide-react";
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, CommunityScope } from "@/types/database";
 import { AdminRefreshButton } from "./admin-refresh-button";
@@ -9,30 +22,64 @@ import { AdminRefreshButton } from "./admin-refresh-button";
 interface AdminCommunitiesViewProps {
   communities: AdminCommunityRow[];
   onAddCommunityClick: () => void;
-  onEditCommunityClick: (community: AdminCommunityRow) => void;
-  onDeleteCommunityClick: (community: AdminCommunityRow) => void;
+  onSelectCommunity?: (communityId: string) => void;
+  onEditCommunityClick?: (community: AdminCommunityRow) => void;
+  onDeleteCommunityClick?: (community: AdminCommunityRow) => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
   actionInProgress?: string | null;
 }
 
+function ScopeBadge({ scope }: { scope: CommunityScope }) {
+  const isExternal = scope === "external";
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+        isExternal
+          ? "bg-amber-50 text-amber-800 border-amber-200/80"
+          : "bg-indigo-50 text-indigo-700 border-indigo-200/80"
+      }`}
+    >
+      {isExternal ? (
+        <Globe className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+      ) : (
+        <Building2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+      )}
+      <span>{isExternal ? "External Chapter" : "Internal Club"}</span>
+    </span>
+  );
+}
+
 export function AdminCommunitiesView({
   communities,
   onAddCommunityClick,
-  onEditCommunityClick,
-  onDeleteCommunityClick,
+  onSelectCommunity,
   onRefresh,
   isRefreshing = false,
-  actionInProgress,
 }: AdminCommunitiesViewProps) {
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [scopeFilter, setScopeFilter] = useState<"all" | CommunityScope>("all");
 
+  const openCommunity = (communityId: string) => {
+    if (onSelectCommunity) {
+      onSelectCommunity(communityId);
+    } else {
+      router.push(`/admin?tab=communities&community=${communityId}`);
+    }
+  };
+
+  const isUnmodifiedPrimaryClick = (e: React.MouseEvent) =>
+    e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+  const trimmedQuery = searchQuery.trim();
+  const hasActiveFilters = Boolean(trimmedQuery) || scopeFilter !== "all";
+
   const filteredCommunities = useMemo(() => {
+    const q = trimmedQuery.toLowerCase();
     return communities.filter((c) => {
       if (scopeFilter !== "all" && c.scope !== scopeFilter) return false;
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
         (c.code || "").toLowerCase().includes(q) ||
@@ -41,7 +88,7 @@ export function AdminCommunitiesView({
         (c.fic_names || []).some((n) => n.toLowerCase().includes(q))
       );
     });
-  }, [communities, searchQuery, scopeFilter]);
+  }, [communities, trimmedQuery, scopeFilter]);
 
   const scopeOptions = useMemo(
     () => [
@@ -58,14 +105,19 @@ export function AdminCommunitiesView({
     [communities]
   );
 
+  const clearFilters = () => {
+    setSearchQuery("");
+    setScopeFilter("all");
+  };
+
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-zinc-50/50 relative">
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col gap-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
               <h3 className="text-base font-bold text-zinc-900 tracking-tight">
-                Communities & Chapters
+                Communities &amp; Chapters
               </h3>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
                 {filteredCommunities.length}{" "}
@@ -73,10 +125,10 @@ export function AdminCommunitiesView({
               </span>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0">
               <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
 
-              <div className="w-48 hidden md:block">
+              <div className="w-40 hidden md:block shrink-0">
                 <Select
                   value={scopeFilter}
                   onChange={(val) => setScopeFilter(val as "all" | CommunityScope)}
@@ -86,22 +138,28 @@ export function AdminCommunitiesView({
                 />
               </div>
 
-              <div className="relative flex-1 sm:w-56">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+              <div className="relative flex-1 min-w-[160px] sm:w-48 lg:flex-initial">
+                <Search
+                  className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
                 <input
                   type="text"
+                  name="communitySearch"
+                  autoComplete="off"
+                  spellCheck={false}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search name, code, FIC, lead…"
                   aria-label="Search communities"
-                  className="w-full pl-8.5 pr-8 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:bg-white focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-500/20 transition-colors h-8"
+                  className="w-full pl-8.5 pr-8 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-500 focus-visible:outline-none focus:bg-white focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-500/20 transition-colors h-8"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 p-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
                   >
                     <X className="w-3 h-3" aria-hidden="true" />
                   </button>
@@ -114,7 +172,7 @@ export function AdminCommunitiesView({
                 className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 h-8 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Add Club</span>
+                <span>Add Community</span>
               </button>
             </div>
           </div>
@@ -132,104 +190,257 @@ export function AdminCommunitiesView({
 
         <div className="p-0 md:p-5">
           {filteredCommunities.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl border border-dashed border-zinc-200 bg-white m-4 md:m-0 flex flex-col items-center justify-center">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mb-3 text-indigo-600">
-                <Compass className="w-6 h-6" />
-              </div>
-              <h4 className="text-sm font-bold text-zinc-800 mb-1">No communities found</h4>
-              <p className="text-xs text-zinc-500 max-w-xs mb-4">
-                Register internal student clubs and external society chapters with assigned Faculty-in-Charge.
-              </p>
-              <button
-                type="button"
-                onClick={onAddCommunityClick}
-                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Register First Community</span>
-              </button>
-            </div>
-          ) : (
-            <div className="bg-white md:rounded-2xl md:border md:border-zinc-200/80 md:shadow-2xs overflow-hidden divide-y divide-zinc-100">
-              {filteredCommunities.map((comm) => (
-                <div
-                  key={comm.id}
-                  className="p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-zinc-50/70 transition-colors"
-                >
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-zinc-900 text-white">
-                        {comm.code}
-                      </span>
-                      <span className="text-sm font-bold text-zinc-900 truncate">{comm.name}</span>
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                          comm.scope === "external"
-                            ? "bg-amber-50 text-amber-800 border-amber-200/80"
-                            : "bg-indigo-50 text-indigo-700 border-indigo-200/80"
-                        }`}
-                      >
-                        {comm.scope === "external" ? (
-                          <Globe className="w-2.5 h-2.5" />
-                        ) : (
-                          <Building2 className="w-2.5 h-2.5" />
-                        )}
-                        {comm.scope === "external" ? "External Chapter" : "Internal Club"}
-                      </span>
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600">
-                        {comm.category}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600">
-                      <span className="flex items-center gap-1">
-                        <UserCheck className="w-3.5 h-3.5 text-zinc-400" />
-                        <span className="text-zinc-500">Lead:</span>{" "}
-                        <strong className="font-medium text-zinc-800">
-                          {comm.lead_name || "Unassigned"}
-                        </strong>
-                      </span>
-
-                      <span>
-                        <span className="text-zinc-500">FIC(s):</span>{" "}
-                        <strong className="font-medium text-zinc-800">
-                          {comm.fic_names && comm.fic_names.length > 0
-                            ? comm.fic_names.join(", ")
-                            : "None"}
-                        </strong>
-                      </span>
-
-                      <span className="flex items-center gap-1 text-zinc-500 tabular-nums">
-                        <Calendar className="w-3.5 h-3.5 text-zinc-400" />
-                        {comm.event_count} events • {comm.member_count} members
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onEditCommunityClick(comm)}
-                      disabled={actionInProgress === comm.id}
-                      className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-medium text-zinc-700 transition-colors flex items-center gap-1 cursor-pointer"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteCommunityClick(comm)}
-                      disabled={actionInProgress === comm.id}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                      title="Delete Community"
-                      aria-label={`Delete ${comm.name}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+            hasActiveFilters ? (
+              <div className="p-10 text-center rounded-2xl border border-dashed border-zinc-200 bg-white m-4 md:m-0 flex flex-col items-center justify-center">
+                <div className="w-11 h-11 rounded-2xl bg-zinc-100 border border-zinc-200 flex items-center justify-center mb-3 text-zinc-500">
+                  <Search className="w-5 h-5" aria-hidden="true" />
                 </div>
-              ))}
-            </div>
+                <h4 className="text-sm font-bold text-zinc-800 mb-1">
+                  No matching communities
+                </h4>
+                <p className="text-xs text-zinc-500 max-w-xs mb-4">
+                  {trimmedQuery
+                    ? `No communities match “${trimmedQuery}” in the selected scope.`
+                    : "No communities found in the selected scope."}
+                </p>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                >
+                  Clear filters
+                </button>
+              </div>
+            ) : (
+              <div className="p-12 text-center rounded-2xl border border-dashed border-zinc-200 bg-white m-4 md:m-0 flex flex-col items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center mb-3 text-indigo-600">
+                  <Compass className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <h4 className="text-sm font-bold text-zinc-800 mb-1">
+                  No communities found
+                </h4>
+                <p className="text-xs text-zinc-500 max-w-xs mb-4">
+                  Register internal student clubs and external society chapters with assigned Faculty-in-Charge.
+                </p>
+                <button
+                  type="button"
+                  onClick={onAddCommunityClick}
+                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Register First Community</span>
+                </button>
+              </div>
+            )
+          ) : (
+            <>
+              {/* Mobile edge-to-edge list */}
+              <div className="md:hidden divide-y divide-zinc-200 bg-white border-y border-zinc-200">
+                {filteredCommunities.map((comm) => {
+                  const eventLabel = comm.event_count === 1 ? "event" : "events";
+                  const memberLabel = comm.member_count === 1 ? "member" : "members";
+                  return (
+                    <Link
+                      key={comm.id}
+                      href={`/admin?tab=communities&community=${comm.id}`}
+                      onClick={(e) => {
+                        if (onSelectCommunity && isUnmodifiedPrimaryClick(e)) {
+                          e.preventDefault();
+                          openCommunity(comm.id);
+                        }
+                      }}
+                      className="p-4 flex items-center justify-between gap-3 active:bg-slate-100/70 transition-colors"
+                    >
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              translate="no"
+                              className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80"
+                            >
+                              {comm.code}
+                            </span>
+                            <ScopeBadge scope={comm.scope} />
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600">
+                              {comm.category}
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-bold text-zinc-900 leading-snug">
+                            {comm.name}
+                          </h4>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600">
+                          <span className="inline-flex items-center gap-1.5">
+                            {comm.lead_name ? (
+                              <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <UserMinus className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+                            )}
+                            <span className="text-zinc-500">Lead:</span>
+                            <span className={comm.lead_name ? "font-medium text-zinc-800" : "text-zinc-500"}>
+                              {comm.lead_name || "Unassigned"}
+                            </span>
+                          </span>
+
+                          <span>
+                            <span className="text-zinc-500">FIC:</span>{" "}
+                            <span
+                              className={
+                                comm.fic_names && comm.fic_names.length > 0
+                                  ? "font-medium text-zinc-800"
+                                  : "text-zinc-500"
+                              }
+                            >
+                              {comm.fic_names && comm.fic_names.length > 0
+                                ? comm.fic_names.join(", ")
+                                : "None"}
+                            </span>
+                          </span>
+
+                          <span className="inline-flex items-center gap-1 text-zinc-500 tabular-nums">
+                            <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+                            <span>
+                              {comm.event_count} {eventLabel}, {comm.member_count} {memberLabel}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+
+                      <ChevronRight
+                        className="w-4 h-4 text-zinc-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {/* Desktop ledger table */}
+              <div className="hidden md:block rounded-xl border border-zinc-200/90 bg-white overflow-hidden shadow-2xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-zinc-200/80 bg-zinc-50/70 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                        <th className="py-2.5 px-4">Community</th>
+                        <th className="py-2.5 px-4">Scope</th>
+                        <th className="py-2.5 px-4">Leadership</th>
+                        <th className="py-2.5 px-4">Activity</th>
+                        <th className="py-2.5 px-4 text-right">Manage</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 text-xs">
+                      {filteredCommunities.map((comm) => {
+                        const eventLabel = comm.event_count === 1 ? "event" : "events";
+                        const memberLabel = comm.member_count === 1 ? "member" : "members";
+                        return (
+                          <tr
+                            key={comm.id}
+                            tabIndex={0}
+                            onClick={(e) => {
+                              if (!isUnmodifiedPrimaryClick(e)) return;
+                              openCommunity(comm.id);
+                            }}
+                            onKeyDown={(e) => {
+                              if (
+                                e.target !== e.currentTarget &&
+                                (e.target as HTMLElement).closest("a, button")
+                              ) {
+                                return;
+                              }
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openCommunity(comm.id);
+                              }
+                            }}
+                            className="hover:bg-zinc-50/80 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500/40"
+                          >
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span
+                                  translate="no"
+                                  className="min-w-14 text-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0"
+                                >
+                                  {comm.code}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-zinc-900 truncate">
+                                    {comm.name}
+                                  </div>
+                                  <div className="text-[11px] text-zinc-500 truncate">
+                                    {comm.category}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4">
+                              <ScopeBadge scope={comm.scope} />
+                            </td>
+
+                            <td className="py-3 px-4">
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-1.5 text-zinc-700">
+                                  {comm.lead_name ? (
+                                    <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <UserMinus className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span className="text-zinc-500">Lead:</span>
+                                  <span className={comm.lead_name ? "font-medium text-zinc-800 truncate" : "text-zinc-500"}>
+                                    {comm.lead_name || "Unassigned"}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-zinc-500 truncate">
+                                  FIC:{" "}
+                                  <span
+                                    className={
+                                      comm.fic_names && comm.fic_names.length > 0
+                                        ? "font-medium text-zinc-700"
+                                        : "text-zinc-500"
+                                    }
+                                  >
+                                    {comm.fic_names && comm.fic_names.length > 0
+                                      ? comm.fic_names.join(", ")
+                                      : "None"}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4">
+                              <div className="text-zinc-700 font-medium tabular-nums">
+                                {comm.event_count} {eventLabel}
+                              </div>
+                              <div className="text-[11px] text-zinc-500 tabular-nums">
+                                {comm.member_count} {memberLabel}
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-4 text-right">
+                              <Link
+                                href={`/admin?tab=communities&community=${comm.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (onSelectCommunity && isUnmodifiedPrimaryClick(e)) {
+                                    e.preventDefault();
+                                    openCommunity(comm.id);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 group-hover:text-indigo-600 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                              >
+                                <span>Manage</span>
+                                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
           )}
         </div>
       </div>

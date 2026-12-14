@@ -62,6 +62,8 @@ export function useAdminDashboard() {
     : "departments";
   const selectedDepartmentId =
     activeTab === "departments" ? searchParams.get("dept") : null;
+  const selectedCommunityId =
+    activeTab === "communities" ? searchParams.get("community") : null;
 
   const [allEvents, setAllEvents] = useState<CampusEvent[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -294,6 +296,7 @@ export function useAdminDashboard() {
       const params = new URLSearchParams(searchParams.toString());
       params.set("tab", tab);
       params.delete("dept");
+      params.delete("community");
       router.push(`/admin?${params.toString()}`, { scroll: false });
     },
     [router, searchParams],
@@ -307,6 +310,20 @@ export function useAdminDashboard() {
         params.set("dept", departmentId);
       } else {
         params.delete("dept");
+      }
+      router.push(`/admin?${params.toString()}`, { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  const handleSelectCommunity = useCallback(
+    (communityId: string | null) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", "communities");
+      if (communityId) {
+        params.set("community", communityId);
+      } else {
+        params.delete("community");
       }
       router.push(`/admin?${params.toString()}`, { scroll: false });
     },
@@ -810,8 +827,10 @@ export function useAdminDashboard() {
   return {
     activeTab,
     selectedDepartmentId,
+    selectedCommunityId,
     handleTabChange,
     handleSelectDepartment,
+    handleSelectCommunity,
     allEvents,
     users: hydratedUsers,
     venues,

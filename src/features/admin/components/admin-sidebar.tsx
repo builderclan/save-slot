@@ -104,7 +104,7 @@ export function AdminSidebar({
   return (
     <aside
       aria-label="Admin sections"
-      className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:px-3.5 lg:py-4 flex flex-col"
+      className="w-full lg:w-60 xl:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:px-3.5 lg:py-4 flex flex-col lg:h-full lg:overflow-y-auto"
     >
       {/* Grouped Navigation */}
       <nav className="flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 w-full scrollbar-none no-scrollbar">

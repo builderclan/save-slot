@@ -28,6 +28,12 @@ const AdminDepartmentDetailPanel = dynamic(
 const AdminCommunitiesView = dynamic(
   () => import("@/features/admin/components/admin-communities-view").then((m) => m.AdminCommunitiesView)
 );
+const AdminCommunityDetailPanel = dynamic(
+  () =>
+    import("@/features/admin/components/admin-community-detail-view").then(
+      (m) => m.AdminCommunityDetailPanel
+    )
+);
 const AdminUsersView = dynamic(
   () => import("@/features/admin/components/admin-users-view").then((m) => m.AdminUsersView)
 );
@@ -46,10 +52,6 @@ const AdminDepartmentModal = dynamic(
 );
 const AdminAddCommunityModal = dynamic(
   () => import("@/features/admin/components/admin-add-community-modal").then((m) => m.AdminAddCommunityModal),
-  { ssr: false }
-);
-const AdminEditCommunityModal = dynamic(
-  () => import("@/features/admin/components/admin-edit-community-modal").then((m) => m.AdminEditCommunityModal),
   { ssr: false }
 );
 const AdminAddUserModal = dynamic(
@@ -80,8 +82,10 @@ function AdminConsoleContent() {
   const {
     activeTab,
     selectedDepartmentId,
+    selectedCommunityId,
     handleTabChange,
     handleSelectDepartment,
+    handleSelectCommunity,
     allEvents,
     users,
     venues,
@@ -106,8 +110,6 @@ function AdminConsoleContent() {
     setEditingVenue,
     showAddCommunityModal,
     setShowAddCommunityModal,
-    editingCommunity,
-    setEditingCommunity,
     showDepartmentModal,
     setShowDepartmentModal,
     editingDepartment,
@@ -128,7 +130,6 @@ function AdminConsoleContent() {
     handleCreateUser,
     handleUpdateUser,
     handleCreateCommunity,
-    handleUpdateCommunity,
     handleCreateVenue,
     handleUpdateVenue,
     handleToggleVenueActive,
@@ -143,7 +144,7 @@ function AdminConsoleContent() {
 
   useEffect(() => {
     setDetailRefreshTrigger((n) => n + 1);
-  }, [departments]);
+  }, [departments, communities]);
 
   if (authLoading || isLoading) {
     return (
@@ -159,7 +160,7 @@ function AdminConsoleContent() {
   }
 
   return (
-    <div className="flex-1 bg-zinc-50/50 flex flex-col min-h-0">
+    <div className="flex-1 lg:flex-none bg-zinc-50/50 flex flex-col min-h-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
       {/* Full-bleed Sidebar + Workspace Surface */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         <AdminSidebar
@@ -175,7 +176,7 @@ function AdminConsoleContent() {
           currentUserEmail={user?.email}
         />
 
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
           {/* Inline Notice Banner */}
           {notice && (
             <div className="px-4 sm:px-5 pt-3">
@@ -238,17 +239,29 @@ function AdminConsoleContent() {
               />
             ))}
 
-          {activeTab === "communities" && (
-            <AdminCommunitiesView
-              communities={communities}
-              onAddCommunityClick={() => setShowAddCommunityModal(true)}
-              onEditCommunityClick={setEditingCommunity}
-              onDeleteCommunityClick={requestDeleteCommunity}
-              onRefresh={() => loadData(true)}
-              isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
-            />
-          )}
+          {activeTab === "communities" &&
+            (selectedCommunityId ? (
+              <AdminCommunityDetailPanel
+                communityId={selectedCommunityId}
+                eligibleUsers={eligibleUsers}
+                refreshTrigger={detailRefreshTrigger}
+                actionInProgress={actionInProgress}
+                onBack={() => handleSelectCommunity(null)}
+                onDeleteCommunityClick={requestDeleteCommunity}
+                onCommunityUpdated={() => loadData(true)}
+                onNotice={setNotice}
+              />
+            ) : (
+              <AdminCommunitiesView
+                communities={communities}
+                onAddCommunityClick={() => setShowAddCommunityModal(true)}
+                onSelectCommunity={handleSelectCommunity}
+                onDeleteCommunityClick={requestDeleteCommunity}
+                onRefresh={() => loadData(true)}
+                isRefreshing={isRefreshing}
+                actionInProgress={actionInProgress}
+              />
+            ))}
 
           {activeTab === "users" && (
             <AdminUsersView
@@ -341,15 +354,6 @@ function AdminConsoleContent() {
         isSubmitting={isSubmittingModal}
       />
 
-      <AdminEditCommunityModal
-        isOpen={Boolean(editingCommunity)}
-        onClose={() => setEditingCommunity(null)}
-        onSubmit={handleUpdateCommunity}
-        community={editingCommunity}
-        eligibleUsers={eligibleUsers}
-        isSubmitting={isSubmittingModal}
-      />
-
       <AdminAddUserModal
         isOpen={showAddUserModal}
         onClose={() => setShowAddUserModal(false)}
@@ -391,9 +395,18 @@ function AdminConsoleContent() {
         onConfirm={async () => {
           const deletedDeptId =
             deleteTarget?.type === "department" ? deleteTarget.id : null;
+          const deletedCommunityId =
+            deleteTarget?.type === "community" ? deleteTarget.id : null;
           const deleted = await handleConfirmDelete();
           if (deleted && deletedDeptId && deletedDeptId === selectedDepartmentId) {
             handleSelectDepartment(null);
+          }
+          if (
+            deleted &&
+            deletedCommunityId &&
+            deletedCommunityId === selectedCommunityId
+          ) {
+            handleSelectCommunity(null);
           }
         }}
         isDeleting={Boolean(actionInProgress && deleteTarget?.id === actionInProgress)}
