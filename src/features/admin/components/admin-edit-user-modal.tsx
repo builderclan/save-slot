@@ -119,12 +119,12 @@ export function AdminEditUserModal({
       onClose={onClose}
       title="Edit User Account"
       description={`Update profile, department, and role assignments for ${user.email}`}
-      maxWidth="md"
+      maxWidth="xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="edit-user-fullname" className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="edit-user-fullname" className="block text-xs font-semibold text-zinc-900 mb-1.5">
               Full Name *
             </label>
             <input
@@ -136,12 +136,12 @@ export function AdminEditUserModal({
               minLength={2}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+              className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
 
           <div>
-            <label htmlFor="edit-user-designation" className="block text-xs font-semibold text-zinc-900 mb-1">
+            <label htmlFor="edit-user-designation" className="block text-xs font-semibold text-zinc-900 mb-1.5">
               Designation
             </label>
             <input
@@ -152,12 +152,12 @@ export function AdminEditUserModal({
               value={designation}
               onChange={(e) => setDesignation(e.target.value)}
               placeholder="e.g. Professor & HOD, CSE"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+              className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="pt-4 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select
             label="Primary System Role *"
             value={role}
@@ -174,18 +174,20 @@ export function AdminEditUserModal({
         </div>
 
         {showCommunityLink ? (
-          <CommunityAssignmentsSelector
-            communities={communities}
-            assignments={communityAssignments}
-            onChange={setCommunityAssignments}
-            defaultRole={getDefaultCommunityRole(role)}
-          />
+          <div className="pt-4 border-t border-zinc-100">
+            <CommunityAssignmentsSelector
+              communities={communities}
+              assignments={communityAssignments}
+              onChange={setCommunityAssignments}
+              defaultRole={getDefaultCommunityRole(role)}
+            />
+          </div>
         ) : null}
 
-        <label className="flex items-center justify-between p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 cursor-pointer">
+        <label className="flex items-center justify-between gap-3 p-3 rounded-lg border border-zinc-200/80 bg-zinc-50/70 cursor-pointer">
           <div>
             <div className="text-xs font-semibold text-zinc-900">Account Active</div>
-            <div className="text-[11px] text-zinc-500">
+            <div className="text-[11px] text-zinc-500 mt-0.5">
               Inactive accounts are denied dashboard login while preserving audit history.
             </div>
           </div>
@@ -193,23 +195,23 @@ export function AdminEditUserModal({
             type="checkbox"
             checked={isActive}
             onChange={(e) => setIsActive(e.target.checked)}
-            className="h-4 w-4 accent-indigo-600 rounded"
+            className="h-4 w-4 accent-indigo-600 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           />
         </label>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-zinc-100">
+        <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-zinc-100">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+            className="px-4 py-2 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-4.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-2xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+            className="px-4.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
             {isSubmitting ? "Saving…" : "Save Changes"}
           </button>
