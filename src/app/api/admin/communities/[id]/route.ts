@@ -4,7 +4,7 @@ import { withDbRetry } from "@/lib/db";
 import { communities, communityMembers, users, events } from "@/db/schema";
 import { formatCommunity, formatAdminCommunity } from "@/db/adapters";
 import { UpdateCommunityFullSchema } from "@/lib/validations";
-import { and, eq, ne, inArray, asc, sql } from "drizzle-orm";
+import { and, eq, ne, inArray, asc, desc, sql } from "drizzle-orm";
 
 export async function GET(
   _request: Request,
@@ -21,7 +21,7 @@ export async function GET(
 
     const { id } = await params;
 
-    const [[community], ficRows] = await withDbRetry(async (client) => {
+    const [[community], ficRows, memberRows, eventRows] = await withDbRetry(async (client) => {
       const leadSubquery = client
         .selectDistinctOn([communityMembers.communityId], {
           communityId: communityMembers.communityId,
@@ -67,6 +67,36 @@ export async function GET(
           .from(communityMembers)
           .innerJoin(users, eq(users.id, communityMembers.userId))
           .where(and(eq(communityMembers.communityId, id), eq(communityMembers.role, "fic"))),
+        client
+          .select({
+            id: communityMembers.id,
+            userId: communityMembers.userId,
+            role: communityMembers.role,
+            status: communityMembers.status,
+            fullName: users.fullName,
+            email: users.email,
+            designation: users.designation,
+          })
+          .from(communityMembers)
+          .innerJoin(users, eq(users.id, communityMembers.userId))
+          .where(eq(communityMembers.communityId, id))
+          .orderBy(asc(communityMembers.role), asc(users.fullName))
+          .limit(31),
+        client
+          .select({
+            id: events.id,
+            title: events.title,
+            slug: events.slug,
+            category: events.category,
+            startTime: events.startTime,
+            endTime: events.endTime,
+            locationName: events.locationName,
+            status: events.status,
+          })
+          .from(events)
+          .where(eq(events.communityId, id))
+          .orderBy(desc(events.startTime))
+          .limit(15),
       ]);
     });
 
@@ -81,6 +111,26 @@ export async function GET(
         ficIds: ficRows.map((t) => t.userId),
         ficNames: ficRows.map((t) => t.fullName),
       }),
+      members: memberRows.slice(0, 30).map((m) => ({
+        id: m.id,
+        user_id: m.userId,
+        role: m.role,
+        status: m.status,
+        full_name: m.fullName,
+        email: m.email,
+        designation: m.designation ?? null,
+      })),
+      hasMoreMembers: memberRows.length > 30,
+      events: eventRows.map((e) => ({
+        id: e.id,
+        title: e.title,
+        slug: e.slug,
+        category: e.category,
+        start_time: e.startTime.toISOString(),
+        end_time: e.endTime.toISOString(),
+        location_name: e.locationName,
+        status: e.status,
+      })),
     });
   } catch (err: unknown) {
     console.error("[GET /api/admin/communities/[id]] Error:", err);

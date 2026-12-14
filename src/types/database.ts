@@ -74,6 +74,22 @@ export interface Department {
   acting_hod?: { id: string; full_name: string; email: string } | null;
 }
 
+export interface CommunityDetailResponse {
+  success: boolean;
+  community: AdminCommunityRow;
+  members: Array<{
+    id: string;
+    user_id: string;
+    role: "lead" | "fic" | "member";
+    status: string;
+    full_name: string;
+    email: string;
+    designation: string | null;
+  }>;
+  hasMoreMembers: boolean;
+  events: DepartmentDetailEvent[];
+}
+
 export interface DepartmentDetailMember {
   id: string;
   user_id: string;

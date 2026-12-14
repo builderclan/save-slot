@@ -88,10 +88,34 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
           }),
         };
       }
+      if (call === 2) {
+        return {
+          from: () => ({
+            innerJoin: () => ({
+              where: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        };
+      }
+      if (call === 3) {
+        return {
+          from: () => ({
+            innerJoin: () => ({
+              where: () => ({
+                orderBy: () => ({
+                  limit: vi.fn().mockResolvedValue([]),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
       return {
         from: () => ({
-          innerJoin: () => ({
-            where: vi.fn().mockResolvedValue([]),
+          where: () => ({
+            orderBy: () => ({
+              limit: vi.fn().mockResolvedValue([]),
+            }),
           }),
         }),
       };
@@ -132,12 +156,57 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
           }),
         };
       }
+      if (call === 2) {
+        return {
+          from: () => ({
+            innerJoin: () => ({
+              where: vi.fn().mockResolvedValue([
+                { userId: "u-fic-1", fullName: "Prof. Arun Kumar" },
+              ]),
+            }),
+          }),
+        };
+      }
+      if (call === 3) {
+        return {
+          from: () => ({
+            innerJoin: () => ({
+              where: () => ({
+                orderBy: () => ({
+                  limit: vi.fn().mockResolvedValue([
+                    {
+                      id: "cm-1",
+                      userId: "u-lead-1",
+                      role: "lead",
+                      status: "active",
+                      fullName: "Alex Chen",
+                      email: "alex@aisat.ac.in",
+                      designation: "S6 CSE",
+                    },
+                  ]),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
       return {
         from: () => ({
-          innerJoin: () => ({
-            where: vi.fn().mockResolvedValue([
-              { userId: "u-fic-1", fullName: "Prof. Arun Kumar" },
-            ]),
+          where: () => ({
+            orderBy: () => ({
+              limit: vi.fn().mockResolvedValue([
+                {
+                  id: "ev-1",
+                  title: "Hackathon",
+                  slug: "hackathon",
+                  category: "Tech",
+                  startTime: new Date("2026-12-20T09:00:00Z"),
+                  endTime: new Date("2026-12-20T17:00:00Z"),
+                  locationName: "Main Hall",
+                  status: "published",
+                },
+              ]),
+            }),
           }),
         }),
       };
@@ -148,6 +217,8 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
     const data = await res.json();
     expect(data.community.code).toBe("CC");
     expect(data.community.fic_names).toEqual(["Prof. Arun Kumar"]);
+    expect(data.members).toHaveLength(1);
+    expect(data.events).toHaveLength(1);
   });
 
   it("updates community scope, code, and FIC assignments on PATCH", async () => {
