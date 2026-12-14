@@ -60,6 +60,8 @@ export function useAdminDashboard() {
   const activeTab: AdminTab = isValidAdminTab(tabFromUrl)
     ? tabFromUrl
     : "departments";
+  const selectedDepartmentId =
+    activeTab === "departments" ? searchParams.get("dept") : null;
 
   const [allEvents, setAllEvents] = useState<CampusEvent[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -291,6 +293,21 @@ export function useAdminDashboard() {
     (tab: AdminTab) => {
       const params = new URLSearchParams(searchParams.toString());
       params.set("tab", tab);
+      params.delete("dept");
+      router.push(`/admin?${params.toString()}`, { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  const handleSelectDepartment = useCallback(
+    (departmentId: string | null) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", "departments");
+      if (departmentId) {
+        params.set("dept", departmentId);
+      } else {
+        params.delete("dept");
+      }
       router.push(`/admin?${params.toString()}`, { scroll: false });
     },
     [router, searchParams],
@@ -714,8 +731,8 @@ export function useAdminDashboard() {
     });
   }, []);
 
-  const handleConfirmDelete = useCallback(async () => {
-    if (!deleteTarget) return;
+  const handleConfirmDelete = useCallback(async (): Promise<boolean> => {
+    if (!deleteTarget) return false;
     setActionInProgress(deleteTarget.id);
     try {
       if (deleteTarget.type === "event") {
@@ -745,8 +762,10 @@ export function useAdminDashboard() {
         showNotice("Department removed.");
       }
       setDeleteTarget(null);
+      return true;
     } catch (err) {
       showNotice(err instanceof Error ? err.message : "Delete failed", "error");
+      return false;
     } finally {
       setActionInProgress(null);
     }
@@ -790,7 +809,9 @@ export function useAdminDashboard() {
 
   return {
     activeTab,
+    selectedDepartmentId,
     handleTabChange,
+    handleSelectDepartment,
     allEvents,
     users: hydratedUsers,
     venues,

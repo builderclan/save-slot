@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 import type { Department } from "@/types/database";
@@ -18,6 +18,12 @@ const DepartmentTeamModal = dynamic(
 );
 const AdminDepartmentsView = dynamic(
   () => import("@/features/admin/components/admin-departments-view").then((m) => m.AdminDepartmentsView)
+);
+const AdminDepartmentDetailPanel = dynamic(
+  () =>
+    import("@/features/admin/components/admin-department-detail-view").then(
+      (m) => m.AdminDepartmentDetailPanel
+    )
 );
 const AdminCommunitiesView = dynamic(
   () => import("@/features/admin/components/admin-communities-view").then((m) => m.AdminCommunitiesView)
@@ -69,10 +75,13 @@ const AdminConfirmDeleteModal = dynamic(
 
 function AdminConsoleContent() {
   const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
+  const [detailRefreshTrigger, setDetailRefreshTrigger] = useState(0);
 
   const {
     activeTab,
+    selectedDepartmentId,
     handleTabChange,
+    handleSelectDepartment,
     allEvents,
     users,
     venues,
@@ -131,6 +140,10 @@ function AdminConsoleContent() {
     handleConfirmDelete,
     user,
   } = useAdminDashboard();
+
+  useEffect(() => {
+    setDetailRefreshTrigger((n) => n + 1);
+  }, [departments]);
 
   if (authLoading || isLoading) {
     return (
@@ -195,19 +208,35 @@ function AdminConsoleContent() {
             </div>
           )}
 
-          {activeTab === "departments" && (
-            <AdminDepartmentsView
-              departments={departments}
-              onAddDepartmentClick={handleOpenCreateDepartment}
-              onEditDepartmentClick={handleOpenEditDepartment}
-              onManageTeamClick={setTeamDepartment}
-              onToggleActingHod={handleToggleActingHod}
-              onDeleteDepartmentClick={requestDeleteDepartment}
-              onRefresh={() => loadData(true)}
-              isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
-            />
-          )}
+          {activeTab === "departments" &&
+            (selectedDepartmentId ? (
+              <AdminDepartmentDetailPanel
+                departmentId={selectedDepartmentId}
+                eligibleUsers={eligibleUsers}
+                refreshTrigger={detailRefreshTrigger}
+                actionInProgress={actionInProgress}
+                onBack={() => handleSelectDepartment(null)}
+                onEditDepartmentClick={handleOpenEditDepartment}
+                onManageTeamClick={setTeamDepartment}
+                onToggleActingHod={handleToggleActingHod}
+                onDeleteDepartmentClick={requestDeleteDepartment}
+                onDepartmentUpdated={() => loadData(true)}
+                onNotice={setNotice}
+              />
+            ) : (
+              <AdminDepartmentsView
+                departments={departments}
+                onAddDepartmentClick={handleOpenCreateDepartment}
+                onSelectDepartment={handleSelectDepartment}
+                onEditDepartmentClick={handleOpenEditDepartment}
+                onManageTeamClick={setTeamDepartment}
+                onToggleActingHod={handleToggleActingHod}
+                onDeleteDepartmentClick={requestDeleteDepartment}
+                onRefresh={() => loadData(true)}
+                isRefreshing={isRefreshing}
+                actionInProgress={actionInProgress}
+              />
+            ))}
 
           {activeTab === "communities" && (
             <AdminCommunitiesView
@@ -297,7 +326,11 @@ function AdminConsoleContent() {
         isOpen={Boolean(teamDepartment)}
         onClose={() => setTeamDepartment(null)}
         department={teamDepartment}
-        onTeamChanged={(msg) => setNotice({ message: msg, type: "success" })}
+        onTeamChanged={(msg) => {
+          setNotice({ message: msg, type: "success" });
+          setDetailRefreshTrigger((n) => n + 1);
+          loadData(true);
+        }}
       />
 
       <AdminAddCommunityModal
@@ -355,7 +388,14 @@ function AdminConsoleContent() {
         isOpen={Boolean(deleteTarget)}
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
+        onConfirm={async () => {
+          const deletedDeptId =
+            deleteTarget?.type === "department" ? deleteTarget.id : null;
+          const deleted = await handleConfirmDelete();
+          if (deleted && deletedDeptId && deletedDeptId === selectedDepartmentId) {
+            handleSelectDepartment(null);
+          }
+        }}
         isDeleting={Boolean(actionInProgress && deleteTarget?.id === actionInProgress)}
       />
 
