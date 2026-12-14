@@ -9,11 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Admin Community Detail Workspace**: Clicking a community in `/admin` now opens a centered, tabbed detail panel (`?tab=communities&community=<id>`) with inline Student Lead and Multi-FIC assignment, **Members**, **Events** (`All` / `Active` filter), and **Settings** (inline profile/links form + Danger Zone), backed by `GET /api/admin/communities/[id]` returning bounded members and recent events.
 - **Admin Department Detail Workspace (`#149`)**: Clicking a department in `/admin` now opens an inline two-column detail panel (`?tab=departments&dept=<id>`) with inline Primary HOD and Acting HOD (Leave Cover) assignment, Event Team management, bounded department users and recent events, and status/deletion controls, backed by `GET /api/admin/departments/[id]` and grouped `team_count` on `GET /api/admin/departments`.
 - **Audience Conflict Refinement**: Event audiences now combine department scope, student-year selection, and separate Faculty/Staff groups. Audience clash warnings compare actual intersecting populations (for example, ECE 1st years do not clash with CSE 1st years or ECE 2nd years); College events target the full campus.
 
 ### Changed
 
+- **Unified Directory Detail & Static Admin Sidebar**: Aligned both Communities and Departments detail views to a single-line `<nav aria-label="Breadcrumb">` 2nd navbar, centered `max-w-5xl` tabbed workspace, and static desktop `AdminSidebar` scrolling; streamlined the Communities list into a 5-column scannable table with separated search/filter empty states.
 - **Streamlined Academic Departments List (`#149`)**: Simplified the Departments table to four scannable columns (`Department`, `Approval Authority`, `Event Team`, `Status`), aligned department code badges, separated search-empty states from zero-department states, and added keyboard and modified-click navigation.
 
 ### Fixed
