@@ -193,16 +193,16 @@ export function AdminSettingsView({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-zinc-50/50">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
       {/* Sticky 2nd Navbar */}
-      <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-5 sm:py-3 shadow-2xs flex items-center justify-between gap-3">
+      <div className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <h3 className="text-base font-bold text-zinc-900 tracking-tight">
             College Settings
           </h3>
           <span
             translate="no"
-            className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/70"
+            className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600"
           >
             {shortCode || "AISAT"}
           </span>
@@ -210,10 +210,10 @@ export function AdminSettingsView({
       </div>
 
       <form id="college-settings-form" onSubmit={handleSubmit} className="flex-1">
-        <div className="p-0 md:p-5 max-w-5xl mx-auto w-full">
-          <div className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs divide-y divide-zinc-200/70">
+        <div className="px-4 sm:px-8 lg:px-12 py-3 sm:py-6 max-w-6xl mx-auto w-full">
+          <div className="divide-y divide-zinc-200/70">
             {/* Section 1: College Identity */}
-            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
+            <section className="py-7 sm:py-9 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5 lg:gap-16 xl:gap-24 items-start">
               <div>
                 <h4 className="text-sm font-semibold text-zinc-900">College Identity</h4>
                 <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
@@ -221,7 +221,7 @@ export function AdminSettingsView({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="settings-college-name"
@@ -260,7 +260,7 @@ export function AdminSettingsView({
                     }
                     placeholder="AISAT"
                     spellCheck={false}
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono font-bold text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                   />
                 </div>
 
@@ -274,7 +274,7 @@ export function AdminSettingsView({
             </section>
 
             {/* Section 2: A4 Letterhead & Branding */}
-            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
+            <section className="py-7 sm:py-9 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5 lg:gap-16 xl:gap-24 items-start">
               <div>
                 <h4 className="text-sm font-semibold text-zinc-900">
                   A4 Letterhead &amp; Branding
@@ -284,7 +284,7 @@ export function AdminSettingsView({
                 </p>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <div>
                   <label
                     htmlFor="settings-letterhead-subtitle"
@@ -343,7 +343,7 @@ export function AdminSettingsView({
             </section>
 
             {/* Section 3: Academic Calendar */}
-            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
+            <section className="py-7 sm:py-9 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5 lg:gap-16 xl:gap-24 items-start">
               <div>
                 <h4 className="text-sm font-semibold text-zinc-900">Academic Calendar</h4>
                 <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
@@ -351,7 +351,7 @@ export function AdminSettingsView({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <Select
                   label="Academic Year Start Month"
                   value={academicYearStartMonth}
@@ -369,7 +369,7 @@ export function AdminSettingsView({
             </section>
 
             {/* Section 4: Scheduling Policy (Advisory Flags) */}
-            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
+            <section className="py-7 sm:py-9 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5 lg:gap-16 xl:gap-24 items-start">
               <div>
                 <h4 className="text-sm font-semibold text-zinc-900">Scheduling Policy</h4>
                 <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
@@ -377,8 +377,8 @@ export function AdminSettingsView({
                 </p>
               </div>
 
-              <div className="space-y-4">
-                <label className="flex items-start gap-3 p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/60 cursor-pointer">
+              <div className="space-y-5">
+                <label className="flex items-start gap-3 py-1 cursor-pointer group">
                   <input
                     type="checkbox"
                     checked={allowSundays}
@@ -395,7 +395,7 @@ export function AdminSettingsView({
                   </div>
                 </label>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <TimePicker
                     label="Campus Open Time"
                     value={campusOpenTime}
