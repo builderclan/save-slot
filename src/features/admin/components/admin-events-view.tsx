@@ -42,6 +42,12 @@ const CATEGORIES: EventCategory[] = [
 type EventSortField = AdminEventSortField;
 type SortDirection = "asc" | "desc";
 
+function isCompletedEvent(ev: CampusEvent, nowTimestamp: number): boolean {
+  if (ev.status === "completed") return true;
+  if (!nowTimestamp || !ev.end_time) return false;
+  return new Date(ev.end_time).getTime() < nowTimestamp;
+}
+
 export function AdminEventsView({
   allEvents,
   onDeleteEvent,
@@ -70,14 +76,11 @@ export function AdminEventsView({
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [hideCompleted, setHideCompleted] = useState<boolean>(true);
 
-  // Count concluded/past events
-  const completedCount = useMemo(() => {
-    if (!nowTimestamp) return 0;
-    return allEvents.filter((ev) => {
-      if (!ev.end_time) return false;
-      return new Date(ev.end_time).getTime() < nowTimestamp;
-    }).length;
-  }, [allEvents, nowTimestamp]);
+  // Count concluded/completed events
+  const completedCount = useMemo(
+    () => allEvents.filter((ev) => isCompletedEvent(ev, nowTimestamp)).length,
+    [allEvents, nowTimestamp]
+  );
 
   // Status counts for filter dropdown (respects hideCompleted)
   const counts = useMemo(() => {
@@ -87,9 +90,7 @@ export function AdminEventsView({
     let rejected = 0;
 
     for (const ev of allEvents) {
-      if (hideCompleted && nowTimestamp && ev.end_time) {
-        if (new Date(ev.end_time).getTime() < nowTimestamp) continue;
-      }
+      if (hideCompleted && isCompletedEvent(ev, nowTimestamp)) continue;
       all++;
       if (ev.status === "published" || ev.status === "completed") {
         published++;
@@ -150,11 +151,9 @@ export function AdminEventsView({
   // Filtered and sorted event pipeline
   const filteredEvents = useMemo(() => {
     let result = allEvents.filter((ev) => {
-      // Hide completed events if enabled
-      if (hideCompleted && nowTimestamp && ev.end_time) {
-        if (new Date(ev.end_time).getTime() < nowTimestamp) {
-          return false;
-        }
+      // Hide completed/past events if enabled
+      if (hideCompleted && isCompletedEvent(ev, nowTimestamp)) {
+        return false;
       }
 
       // Status filter
@@ -303,17 +302,20 @@ export function AdminEventsView({
 
           <button
             type="button"
+            disabled={completedCount === 0}
             onClick={() => setHideCompleted((prev) => !prev)}
             aria-pressed={!hideCompleted}
-            className={`h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors shrink-0 inline-flex items-center gap-1.5 active:scale-[0.98] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+            className={`h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors shrink-0 inline-flex items-center gap-1.5 active:scale-[0.98] cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
               hideCompleted
                 ? "bg-white text-zinc-700 border-zinc-200/90 hover:bg-zinc-50"
                 : "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100/70 font-semibold"
             }`}
             title={
-              hideCompleted
-                ? "Completed events are hidden. Click to show."
-                : "Completed events are visible. Click to hide."
+              completedCount === 0
+                ? "No completed events to hide or show."
+                : hideCompleted
+                  ? "Completed events are hidden. Click to show."
+                  : "Completed events are visible. Click to hide."
             }
           >
             {hideCompleted ? (
