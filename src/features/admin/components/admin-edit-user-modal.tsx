@@ -4,20 +4,14 @@ import { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, AdminUserRow, Department, UserRole } from "@/types/database";
-import {
-  CommunityAssignmentsSelector,
-  assignmentsMapToArray,
-  getDefaultCommunityRole,
-  type CommunityAssignmentPayload,
-  type CommunityAssignmentsMap,
-} from "./community-assignments-selector";
+import type { CommunityAssignmentPayload } from "./community-assignments-selector";
 
 export interface EditUserData {
   fullName: string;
   role: UserRole;
   designation: string;
   departmentId: string;
-  communityAssignments: CommunityAssignmentPayload[];
+  communityAssignments?: CommunityAssignmentPayload[];
   isActive: boolean;
 }
 
@@ -26,7 +20,7 @@ interface AdminEditUserModalProps {
   onClose: () => void;
   onSubmit: (id: string, data: EditUserData) => Promise<void>;
   user: AdminUserRow | null;
-  communities: AdminCommunityRow[];
+  communities?: AdminCommunityRow[];
   departments: Department[];
   isSubmitting?: boolean;
 }
@@ -41,30 +35,11 @@ const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
   { value: "admin", label: "IT / Ops Administrator" },
 ];
 
-function buildInitialAssignmentsMap(user: AdminUserRow | null): CommunityAssignmentsMap {
-  if (!user) return {};
-  if (user.community_memberships && user.community_memberships.length > 0) {
-    const map: CommunityAssignmentsMap = {};
-    for (const m of user.community_memberships) {
-      map[m.community_id] = m.role;
-    }
-    return map;
-  }
-  if (user.community_id) {
-    return {
-      [user.community_id]:
-        user.community_member_role || getDefaultCommunityRole(user.role),
-    };
-  }
-  return {};
-}
-
 export function AdminEditUserModal({
   isOpen,
   onClose,
   onSubmit,
   user,
-  communities,
   departments,
   isSubmitting = false,
 }: AdminEditUserModalProps) {
@@ -72,9 +47,6 @@ export function AdminEditUserModal({
   const [role, setRole] = useState<UserRole>(user?.role || "staff");
   const [designation, setDesignation] = useState(user?.designation || "");
   const [departmentId, setDepartmentId] = useState(user?.department_id || "");
-  const [communityAssignments, setCommunityAssignments] = useState<CommunityAssignmentsMap>(() =>
-    buildInitialAssignmentsMap(user)
-  );
   const [isActive, setIsActive] = useState(user?.is_active ?? true);
 
   useEffect(() => {
@@ -83,7 +55,6 @@ export function AdminEditUserModal({
       setRole(user.role || "staff");
       setDesignation(user.designation || "");
       setDepartmentId(user.department_id || "");
-      setCommunityAssignments(buildInitialAssignmentsMap(user));
       setIsActive(user.is_active ?? true);
     }
   }, [isOpen, user]);
@@ -104,14 +75,11 @@ export function AdminEditUserModal({
       role,
       designation,
       departmentId,
-      communityAssignments: assignmentsMapToArray(communityAssignments),
       isActive,
     });
   };
 
   if (!user) return null;
-
-  const showCommunityLink = role === "lead" || role === "fic" || role === "staff" || role === "hod";
 
   return (
     <Modal
@@ -172,17 +140,6 @@ export function AdminEditUserModal({
             options={departmentOptions}
           />
         </div>
-
-        {showCommunityLink ? (
-          <div className="pt-4 border-t border-zinc-100">
-            <CommunityAssignmentsSelector
-              communities={communities}
-              assignments={communityAssignments}
-              onChange={setCommunityAssignments}
-              defaultRole={getDefaultCommunityRole(role)}
-            />
-          </div>
-        ) : null}
 
         <label className="flex items-center justify-between gap-3 p-3 rounded-lg border border-zinc-200/80 bg-zinc-50/70 cursor-pointer">
           <div>
