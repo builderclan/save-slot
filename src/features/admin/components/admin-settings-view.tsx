@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Save } from "lucide-react";
 import type { CollegeSettings } from "@/types/database";
 import { Select } from "@/components/ui/select";
@@ -30,6 +30,55 @@ const MONTH_OPTIONS = [
   { value: "8", label: "August (Aug – Jul)" },
 ];
 
+const BASE_TIMEZONES = [
+  { value: "Asia/Kolkata", label: "Asia/Kolkata (IST, UTC+05:30)" },
+  { value: "UTC", label: "UTC (Coordinated Universal Time)" },
+  { value: "Asia/Dubai", label: "Asia/Dubai (GST, UTC+04:00)" },
+  { value: "Asia/Singapore", label: "Asia/Singapore (SGT, UTC+08:00)" },
+  { value: "Europe/London", label: "Europe/London (GMT/BST)" },
+  { value: "America/New_York", label: "America/New_York (ET)" },
+  { value: "America/Los_Angeles", label: "America/Los_Angeles (PT)" },
+];
+
+function toSafeHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function getPreviewAcademicYear(startMonth: number): string {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const startYear = currentMonth >= startMonth ? currentYear : currentYear - 1;
+  const endShort = String(startYear + 1).slice(-2);
+  return `${startYear}-${endShort}`;
+}
+
+function getSettingsBaseline(s: CollegeSettings | null) {
+  return {
+    collegeName: s?.college_name || "",
+    shortCode: s?.short_code || "AISAT",
+    letterheadSubtitle: s?.letterhead_subtitle || "",
+    logoUrl: s?.logo_url || "",
+    academicYearStartMonth: String(s?.academic_year_start_month || 7),
+    timezone: s?.timezone || "Asia/Kolkata",
+    allowSundays: s?.allow_sundays ?? false,
+    campusOpenTime:
+      s?.campus_open_time === undefined ? "08:00" : s.campus_open_time ?? "",
+    campusCloseTime:
+      s?.campus_close_time === undefined ? "18:00" : s.campus_close_time ?? "",
+  };
+}
+
 export function AdminSettingsView({
   settings,
   onSaveSettings,
@@ -39,6 +88,7 @@ export function AdminSettingsView({
   const [shortCode, setShortCode] = useState("AISAT");
   const [letterheadSubtitle, setLetterheadSubtitle] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
+  const [logoLoadError, setLogoLoadError] = useState(false);
   const [academicYearStartMonth, setAcademicYearStartMonth] = useState("7");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [allowSundays, setAllowSundays] = useState(false);
@@ -46,35 +96,81 @@ export function AdminSettingsView({
   const [campusCloseTime, setCampusCloseTime] = useState("18:00");
   const [hoursError, setHoursError] = useState<string | null>(null);
 
+  const syncFromSettings = useCallback((s: CollegeSettings | null) => {
+    const baseline = getSettingsBaseline(s);
+    setCollegeName(baseline.collegeName);
+    setShortCode(baseline.shortCode);
+    setLetterheadSubtitle(baseline.letterheadSubtitle);
+    setLogoUrl(baseline.logoUrl);
+    setLogoLoadError(false);
+    setAcademicYearStartMonth(baseline.academicYearStartMonth);
+    setTimezone(baseline.timezone);
+    setAllowSundays(baseline.allowSundays);
+    setCampusOpenTime(baseline.campusOpenTime);
+    setCampusCloseTime(baseline.campusCloseTime);
+    setHoursError(null);
+  }, []);
+
   useEffect(() => {
-    if (settings) {
-      setCollegeName(settings.college_name || "");
-      setShortCode(settings.short_code || "AISAT");
-      setLetterheadSubtitle(settings.letterhead_subtitle || "");
-      setLogoUrl(settings.logo_url || "");
-      setAcademicYearStartMonth(String(settings.academic_year_start_month || 7));
-      setTimezone(settings.timezone || "Asia/Kolkata");
-      setAllowSundays(settings.allow_sundays ?? false);
-      setCampusOpenTime(
-        settings.campus_open_time === undefined
-          ? "08:00"
-          : settings.campus_open_time ?? ""
-      );
-      setCampusCloseTime(
-        settings.campus_close_time === undefined
-          ? "18:00"
-          : settings.campus_close_time ?? ""
-      );
-      setHoursError(null);
+    syncFromSettings(settings);
+  }, [settings, syncFromSettings]);
+
+  const isDirty = useMemo(() => {
+    const baseline = getSettingsBaseline(settings);
+    return (
+      collegeName !== baseline.collegeName ||
+      shortCode !== baseline.shortCode ||
+      letterheadSubtitle !== baseline.letterheadSubtitle ||
+      logoUrl !== baseline.logoUrl ||
+      academicYearStartMonth !== baseline.academicYearStartMonth ||
+      timezone !== baseline.timezone ||
+      allowSundays !== baseline.allowSundays ||
+      campusOpenTime !== baseline.campusOpenTime ||
+      campusCloseTime !== baseline.campusCloseTime
+    );
+  }, [
+    settings,
+    collegeName,
+    shortCode,
+    letterheadSubtitle,
+    logoUrl,
+    academicYearStartMonth,
+    timezone,
+    allowSundays,
+    campusOpenTime,
+    campusCloseTime,
+  ]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
+
+  const timezoneOptions = useMemo(() => {
+    if (!timezone || BASE_TIMEZONES.some((t) => t.value === timezone)) {
+      return BASE_TIMEZONES;
     }
-  }, [settings]);
+    return [{ value: timezone, label: timezone }, ...BASE_TIMEZONES];
+  }, [timezone]);
+
+  const safeLogoUrl = useMemo(() => toSafeHttpUrl(logoUrl), [logoUrl]);
+  const previewAcademicYear = useMemo(
+    () => getPreviewAcademicYear(parseInt(academicYearStartMonth, 10) || 7),
+    [academicYearStartMonth]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const open = campusOpenTime.trim() || null;
     const close = campusCloseTime.trim() || null;
     if ((open && !close) || (!open && close)) {
-      setHoursError("Provide both campus open and close times, or clear both to disable.");
+      setHoursError(
+        "Provide both campus open and close times, or clear both to disable."
+      );
       return;
     }
     if (open && close && open >= close) {
@@ -97,244 +193,289 @@ export function AdminSettingsView({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-white">
-      {/* Sticky Section Header */}
-      <div className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-6 sm:py-3.5 flex items-center justify-between gap-3">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-zinc-50/50">
+      {/* Sticky 2nd Navbar */}
+      <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-5 sm:py-3 shadow-2xs flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <h3 className="text-base font-bold text-zinc-900 tracking-tight">
             College Settings
           </h3>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/70">
+          <span
+            translate="no"
+            className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/70"
+          >
             {shortCode || "AISAT"}
           </span>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex-1 flex flex-col justify-between">
-        <div className="divide-y divide-zinc-200/70">
-          {/* Section 1: College Identity */}
-          <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,560px)] gap-4 lg:gap-10 items-start">
-            <div>
-              <h4 className="text-sm font-semibold text-zinc-900">College Identity</h4>
-              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                Controls official notice board headers and the reference code prefix.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="settings-college-name"
-                  className="block text-xs font-semibold text-zinc-900 mb-1.5"
-                >
-                  Official College Name *
-                </label>
-                <input
-                  id="settings-college-name"
-                  type="text"
-                  required
-                  value={collegeName}
-                  onChange={(e) => setCollegeName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                />
-              </div>
-
+      <form id="college-settings-form" onSubmit={handleSubmit} className="flex-1">
+        <div className="p-0 md:p-5 max-w-5xl mx-auto w-full">
+          <div className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs divide-y divide-zinc-200/70">
+            {/* Section 1: College Identity */}
+            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
               <div>
-                <label
-                  htmlFor="settings-short-code"
-                  className="block text-xs font-semibold text-zinc-900 mb-1.5"
-                >
-                  Reference Prefix *
-                </label>
-                <input
-                  id="settings-short-code"
-                  type="text"
-                  required
-                  value={shortCode}
-                  onChange={(e) =>
-                    setShortCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))
-                  }
-                  placeholder="AISAT"
-                  spellCheck={false}
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono font-bold text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Section 2: A4 Letterhead & Branding */}
-          <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,560px)] gap-4 lg:gap-10 items-start">
-            <div>
-              <h4 className="text-sm font-semibold text-zinc-900">
-                A4 Letterhead &amp; Branding
-              </h4>
-              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                Appears on generated event closure dossiers and summary registers.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="settings-letterhead-subtitle"
-                  className="block text-xs font-semibold text-zinc-900 mb-1.5"
-                >
-                  Letterhead Subtitle
-                </label>
-                <input
-                  id="settings-letterhead-subtitle"
-                  type="text"
-                  value={letterheadSubtitle}
-                  onChange={(e) => setLetterheadSubtitle(e.target.value)}
-                  placeholder="e.g. Affiliated to APJ Abdul Kalam Technological University"
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                />
+                <h4 className="text-sm font-semibold text-zinc-900">College Identity</h4>
+                <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                  Controls official notice board headers and the reference code prefix.
+                </p>
               </div>
 
-              <div>
-                <label
-                  htmlFor="settings-logo-url"
-                  className="block text-xs font-semibold text-zinc-900 mb-1.5"
-                >
-                  College Logo URL (for A4 Dossiers)
-                </label>
-                <input
-                  id="settings-logo-url"
-                  type="url"
-                  value={logoUrl}
-                  onChange={(e) => setLogoUrl(e.target.value)}
-                  placeholder="https://…"
-                  spellCheck={false}
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Section 3: Academic Calendar */}
-          <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,560px)] gap-4 lg:gap-10 items-start">
-            <div>
-              <h4 className="text-sm font-semibold text-zinc-900">Academic Calendar</h4>
-              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                Controls academic year rollover and campus scheduling timezone.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Select
-                label="Academic Year Start Month"
-                value={academicYearStartMonth}
-                onChange={setAcademicYearStartMonth}
-                options={MONTH_OPTIONS}
-              />
-
-              <div>
-                <label
-                  htmlFor="settings-timezone"
-                  className="block text-xs font-semibold text-zinc-900 mb-1.5"
-                >
-                  Timezone *
-                </label>
-                <input
-                  id="settings-timezone"
-                  type="text"
-                  required
-                  value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  spellCheck={false}
-                  className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs font-mono text-zinc-900 focus-visible:outline-none focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                />
-              </div>
-            </div>
-          </section>
-          {/* Section 4: Scheduling Policy (Advisory Flags) */}
-          <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,560px)] gap-4 lg:gap-10 items-start">
-            <div>
-              <h4 className="text-sm font-semibold text-zinc-900">Scheduling Policy</h4>
-              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                Flags Sunday or after-hours event proposals with an advisory warning without blocking submission.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <label className="flex items-start gap-3 p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/60 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowSundays}
-                  onChange={(e) => setAllowSundays(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <div className="text-xs">
-                  <span className="font-semibold text-zinc-900 block">
-                    Allow Sunday Scheduling Without Warning
-                  </span>
-                  <span className="text-zinc-500">
-                    When unchecked, events proposed on Sundays are flagged in the Schedule step.
-                  </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="settings-college-name"
+                    className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                  >
+                    Official College Name *
+                  </label>
+                  <input
+                    id="settings-college-name"
+                    name="collegeName"
+                    autoComplete="off"
+                    type="text"
+                    required
+                    value={collegeName}
+                    onChange={(e) => setCollegeName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                  />
                 </div>
-              </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <TimePicker
-                  label="Campus Open Time"
-                  value={campusOpenTime}
-                  onChange={(val) => {
-                    setCampusOpenTime(val);
-                    setHoursError(null);
-                  }}
+                <div>
+                  <label
+                    htmlFor="settings-short-code"
+                    className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                  >
+                    Reference Prefix *
+                  </label>
+                  <input
+                    id="settings-short-code"
+                    name="shortCode"
+                    autoComplete="off"
+                    type="text"
+                    required
+                    value={shortCode}
+                    onChange={(e) =>
+                      setShortCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))
+                    }
+                    placeholder="AISAT"
+                    spellCheck={false}
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono font-bold text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                  />
+                </div>
+
+                <p
+                  translate="no"
+                  className="sm:col-span-3 text-[11px] font-mono text-zinc-500 tabular-nums"
+                >
+                  Preview Ref: {shortCode || "AISAT"}/{previewAcademicYear}/CSE/001
+                </p>
+              </div>
+            </section>
+
+            {/* Section 2: A4 Letterhead & Branding */}
+            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
+              <div>
+                <h4 className="text-sm font-semibold text-zinc-900">
+                  A4 Letterhead &amp; Branding
+                </h4>
+                <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                  Appears on generated event closure dossiers and summary registers.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="settings-letterhead-subtitle"
+                    className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                  >
+                    Letterhead Subtitle
+                  </label>
+                  <input
+                    id="settings-letterhead-subtitle"
+                    name="letterheadSubtitle"
+                    autoComplete="off"
+                    type="text"
+                    value={letterheadSubtitle}
+                    onChange={(e) => setLetterheadSubtitle(e.target.value)}
+                    placeholder="e.g. Affiliated to APJ Abdul Kalam Technological University"
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="settings-logo-url"
+                    className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                  >
+                    College Logo URL (for A4 Dossiers)
+                  </label>
+                  <div className="flex items-center gap-3">
+                    {safeLogoUrl && !logoLoadError && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={safeLogoUrl}
+                        alt="College logo preview"
+                        width={36}
+                        height={36}
+                        onError={() => setLogoLoadError(true)}
+                        className="w-9 h-9 rounded-lg border border-zinc-200 bg-zinc-50 object-contain shrink-0"
+                      />
+                    )}
+                    <input
+                      id="settings-logo-url"
+                      name="logoUrl"
+                      autoComplete="off"
+                      type="url"
+                      value={logoUrl}
+                      onChange={(e) => {
+                        setLogoUrl(e.target.value);
+                        setLogoLoadError(false);
+                      }}
+                      placeholder="https://…"
+                      spellCheck={false}
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 3: Academic Calendar */}
+            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
+              <div>
+                <h4 className="text-sm font-semibold text-zinc-900">Academic Calendar</h4>
+                <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                  Controls academic year rollover and campus scheduling timezone.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Select
+                  label="Academic Year Start Month"
+                  value={academicYearStartMonth}
+                  onChange={setAcademicYearStartMonth}
+                  options={MONTH_OPTIONS}
                 />
-                <TimePicker
-                  label="Campus Close Time"
-                  value={campusCloseTime}
-                  onChange={(val) => {
-                    setCampusCloseTime(val);
-                    setHoursError(null);
-                  }}
+
+                <Select
+                  label="Timezone *"
+                  value={timezone}
+                  onChange={setTimezone}
+                  options={timezoneOptions}
                 />
               </div>
-              {hoursError && (
-                <p role="alert" className="text-xs font-medium text-rose-600">
-                  {hoursError}
+            </section>
+
+            {/* Section 4: Scheduling Policy (Advisory Flags) */}
+            <section className="px-4 py-5 sm:px-6 sm:py-6 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 lg:gap-8 items-start">
+              <div>
+                <h4 className="text-sm font-semibold text-zinc-900">Scheduling Policy</h4>
+                <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                  Flags Sunday or after-hours event proposals with an advisory warning without blocking submission.
                 </p>
-              )}
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-zinc-500">
-                  {campusOpenTime && campusCloseTime
-                    ? `Events starting before ${campusOpenTime}, ending after ${campusCloseTime}, or running overnight are flagged as after-hours.`
-                    : "Campus operating hours check is disabled when open/close times are cleared."}
-                </p>
-                {(campusOpenTime || campusCloseTime) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCampusOpenTime("");
-                      setCampusCloseTime("");
+              </div>
+
+              <div className="space-y-4">
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/60 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allowSundays}
+                    onChange={(e) => setAllowSundays(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                  />
+                  <div className="text-xs">
+                    <span className="font-semibold text-zinc-900 block">
+                      Allow Sunday Scheduling Without Warning
+                    </span>
+                    <span className="text-zinc-500">
+                      When unchecked, events proposed on Sundays are flagged in the Schedule step.
+                    </span>
+                  </div>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <TimePicker
+                    label="Campus Open Time"
+                    value={campusOpenTime}
+                    onChange={(val) => {
+                      setCampusOpenTime(val);
                       setHoursError(null);
                     }}
-                    className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 underline shrink-0 cursor-pointer"
+                  />
+                  <TimePicker
+                    label="Campus Close Time"
+                    value={campusCloseTime}
+                    onChange={(val) => {
+                      setCampusCloseTime(val);
+                      setHoursError(null);
+                    }}
+                  />
+                </div>
+                {hoursError && (
+                  <p
+                    role="alert"
+                    aria-live="polite"
+                    className="text-xs font-medium text-rose-600"
                   >
-                    Clear hours
-                  </button>
+                    {hoursError}
+                  </p>
                 )}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-zinc-500">
+                    {campusOpenTime && campusCloseTime
+                      ? `Events starting before ${campusOpenTime}, ending after ${campusCloseTime}, or running overnight are flagged as after-hours.`
+                      : "Campus operating hours check is disabled when open/close times are cleared."}
+                  </p>
+                  {(campusOpenTime || campusCloseTime) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCampusOpenTime("");
+                        setCampusCloseTime("");
+                        setHoursError(null);
+                      }}
+                      className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 underline shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                    >
+                      Clear hours
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
 
-        {/* Sticky/Bottom Save Bar */}
-        <div className="px-4 py-3.5 sm:px-6 bg-zinc-50/80 border-t border-zinc-200/80 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-mono text-zinc-500">
-            Preview Ref: {shortCode || "AISAT"}/2026-27/CSE/001
-          </span>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-          >
-            <Save className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{isSaving ? "Saving…" : "Save Settings"}</span>
-          </button>
-        </div>
+        {isDirty && (
+          <div className="sticky bottom-4 z-30 mx-auto w-fit max-w-[calc(100%-1.5rem)] my-4 px-2">
+            <div className="flex items-center gap-2 sm:gap-3 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl border border-zinc-200/90 bg-white/95 backdrop-blur-md shadow-lg shadow-zinc-900/10">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 whitespace-nowrap pl-0.5">
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                <span>Unsaved changes</span>
+              </span>
+              <div className="h-4 w-px bg-zinc-200 shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => syncFromSettings(settings)}
+                  className="px-3 py-1.5 h-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 whitespace-nowrap"
+                >
+                  Reset
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="px-3.5 py-1.5 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-[0.98] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{isSaving ? "Saving…" : "Save Settings"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );
