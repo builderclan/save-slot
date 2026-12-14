@@ -79,23 +79,33 @@ export function AdminEventsView({
     }).length;
   }, [allEvents, nowTimestamp]);
 
-  // Status counts for badge tabs (respects hideCompleted)
+  // Status counts for filter dropdown (respects hideCompleted)
   const counts = useMemo(() => {
-    const pool =
-      hideCompleted && nowTimestamp
-        ? allEvents.filter((ev) => !ev.end_time || new Date(ev.end_time).getTime() >= nowTimestamp)
-        : allEvents;
-    const isPendingStage = (status: CampusEvent["status"]) =>
-      status === "pending_stage2" ||
-      status === "pending_executive" ||
-      status === "needs_reschedule" ||
-      status === "pending_report_verification";
-    return {
-      all: pool.length,
-      published: pool.filter((e) => e.status === "published" || e.status === "completed").length,
-      pending: pool.filter((e) => isPendingStage(e.status)).length,
-      rejected: pool.filter((e) => e.status === "rejected" || e.status === "cancelled").length,
-    };
+    let all = 0;
+    let published = 0;
+    let pending = 0;
+    let rejected = 0;
+
+    for (const ev of allEvents) {
+      if (hideCompleted && nowTimestamp && ev.end_time) {
+        if (new Date(ev.end_time).getTime() < nowTimestamp) continue;
+      }
+      all++;
+      if (ev.status === "published" || ev.status === "completed") {
+        published++;
+      } else if (
+        ev.status === "pending_stage2" ||
+        ev.status === "pending_executive" ||
+        ev.status === "needs_reschedule" ||
+        ev.status === "pending_report_verification"
+      ) {
+        pending++;
+      } else if (ev.status === "rejected" || ev.status === "cancelled") {
+        rejected++;
+      }
+    }
+
+    return { all, published, pending, rejected };
   }, [allEvents, hideCompleted, nowTimestamp]);
 
   const categoryOptions = useMemo(() => {
@@ -221,325 +231,183 @@ export function AdminEventsView({
     nowTimestamp,
   ]);
 
+  const hasActiveFilters =
+    categoryFilter !== "all" || statusFilter !== "all" || searchQuery.trim().length > 0;
+
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-zinc-50/50 relative">
-      <div className="flex-1 overflow-y-auto">
-        {/* Sticky Header Toolbar */}
-        <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col gap-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-zinc-900 tracking-tight">Master Calendar</h3>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
-                {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
-              </span>
-              <span className="hidden sm:inline-block text-zinc-300">•</span>
-              <p className="hidden sm:block text-xs text-zinc-500">
-                Comprehensive campus ledger
-              </p>
-            </div>
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
+      {/* Sticky 2nd Navbar */}
+      <div className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h3 className="text-base font-bold text-zinc-900 tracking-tight truncate">
+            Master Calendar
+          </h3>
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums shrink-0">
+            {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
+          </span>
+        </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 w-full lg:w-auto">
+          <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
 
-              <div className="relative flex-1 sm:w-64">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search events, clubs, venues…"
-                  aria-label="Search events"
-                  className="w-full pl-8.5 pr-8 py-1.5 rounded-xl border border-zinc-200/90 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus:bg-white focus:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20 shadow-2xs transition-colors h-7.5"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
-                  >
-                    <X className="w-3 h-3" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Mobile Compact Control Bar (< md) */}
-          <div className="flex md:hidden items-center gap-1.5 pt-0.5">
-            {/* Category Filter Select */}
-            <div className="flex-1 min-w-0">
-              <Select
-                value={categoryFilter}
-                onChange={setCategoryFilter}
-                options={categoryOptions}
-                size="sm"
-                aria-label="Filter events by category"
-                triggerClassName="bg-zinc-100/90 hover:bg-zinc-200/70 text-zinc-800 text-xs font-semibold h-7.5 py-1 px-2.5 rounded-lg border-zinc-200/80"
-              />
-            </div>
-
-            {/* Status Filter Select */}
-            <div className="flex-1 min-w-0">
-              <Select
-                value={statusFilter}
-                onChange={(val) =>
-                  setStatusFilter(val as "all" | "published" | "pending" | "rejected")
-                }
-                options={statusOptions}
-                size="sm"
-                aria-label="Filter events by status"
-                triggerClassName="bg-zinc-100/90 hover:bg-zinc-200/70 text-zinc-800 text-xs font-semibold h-7.5 py-1 px-2.5 rounded-lg border-zinc-200/80"
-              />
-            </div>
-
-            {/* Completed Events Toggle Icon Pill */}
-            <button
-              type="button"
-              onClick={() => setHideCompleted((prev) => !prev)}
-              className={`h-7.5 px-2.5 rounded-lg border text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 active:scale-95 cursor-pointer ${
-                hideCompleted
-                  ? "bg-zinc-900 text-white border-zinc-900 shadow-2xs"
-                  : "bg-white text-zinc-600 border-zinc-200/90 hover:bg-zinc-100"
-              }`}
-              title={
-                hideCompleted
-                  ? "Completed events hidden. Tap to show."
-                  : "Completed events visible. Tap to hide."
-              }
-            >
-              {hideCompleted ? (
-                <EyeOff className="w-3.5 h-3.5" />
-              ) : (
-                <Eye className="w-3.5 h-3.5 text-indigo-600" />
-              )}
-              {completedCount > 0 && (
-                <span className="text-[10px] tabular-nums font-bold">
-                  {completedCount}
-                </span>
-              )}
-            </button>
-
-            {/* Clear shortcut */}
-            {(categoryFilter !== "all" || statusFilter !== "all" || searchQuery) && (
+          <div className="relative flex-1 min-w-[150px] sm:w-52 lg:w-56">
+            <Search
+              className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              name="eventSearch"
+              autoComplete="off"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search events, clubs, venues…"
+              aria-label="Search events"
+              className="w-full pl-8.5 pr-7 py-1.5 rounded-lg border border-zinc-200/90 bg-zinc-50/70 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:bg-white focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20 transition-colors h-8"
+            />
+            {searchQuery && (
               <button
                 type="button"
-                onClick={() => {
-                  setCategoryFilter("all");
-                  setStatusFilter("all");
-                  setSearchQuery("");
-                }}
-                className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap px-1 cursor-pointer"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
               >
-                Clear
+                <X className="w-3 h-3" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          {/* Desktop Filter Strips (md+) */}
-          <div className="hidden md:flex flex-col gap-2.5">
-            {/* Category Filter Strip */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter("all")}
-                className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  categoryFilter === "all"
-                    ? "bg-zinc-900 text-white shadow-2xs font-semibold"
-                    : "bg-zinc-100/80 text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900"
+          <div className="w-34 sm:w-36 shrink-0">
+            <Select
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              options={categoryOptions}
+              size="sm"
+              aria-label="Filter events by category"
+              triggerClassName="bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium h-8 py-1 px-2.5 rounded-lg border-zinc-200/90"
+            />
+          </div>
+
+          <div className="w-36 sm:w-40 shrink-0">
+            <Select
+              value={statusFilter}
+              onChange={(val) =>
+                setStatusFilter(val as "all" | "published" | "pending" | "rejected")
+              }
+              options={statusOptions}
+              size="sm"
+              aria-label="Filter events by status"
+              triggerClassName="bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium h-8 py-1 px-2.5 rounded-lg border-zinc-200/90"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setHideCompleted((prev) => !prev)}
+            aria-pressed={!hideCompleted}
+            className={`h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors shrink-0 inline-flex items-center gap-1.5 active:scale-[0.98] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+              hideCompleted
+                ? "bg-white text-zinc-700 border-zinc-200/90 hover:bg-zinc-50"
+                : "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100/70 font-semibold"
+            }`}
+            title={
+              hideCompleted
+                ? "Completed events are hidden. Click to show."
+                : "Completed events are visible. Click to hide."
+            }
+          >
+            {hideCompleted ? (
+              <EyeOff className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+            ) : (
+              <Eye className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">
+              {hideCompleted ? "Completed Hidden" : "Showing Completed"}
+            </span>
+            {completedCount > 0 && (
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold tabular-nums ${
+                  hideCompleted ? "bg-zinc-100 text-zinc-600" : "bg-indigo-200/70 text-indigo-800"
                 }`}
               >
-                All Categories
-              </button>
-              {CATEGORIES.map((cat) => {
-                const isSelected = categoryFilter === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
-                      isSelected
-                        ? "bg-zinc-900 text-white shadow-2xs font-semibold"
-                        : "bg-zinc-100/80 text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Status Tabs & Completed Toggle Strip */}
-            <div className="flex items-center justify-between border-t border-zinc-100 pt-2 gap-2 pb-0.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("all")}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
-                    statusFilter === "all"
-                      ? "bg-zinc-900 text-white font-semibold shadow-2xs"
-                      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-                  }`}
-                >
-                  All ({counts.all})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("published")}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    statusFilter === "published"
-                      ? "bg-emerald-600 text-white font-semibold shadow-2xs"
-                      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-                  }`}
-                >
-                  <span>Published</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                      statusFilter === "published"
-                        ? "bg-emerald-700 text-white"
-                        : "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                    }`}
-                  >
-                    {counts.published}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("pending")}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    statusFilter === "pending"
-                      ? "bg-amber-500 text-white font-semibold shadow-2xs"
-                      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-                  }`}
-                >
-                  <span>Pending Review</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                      statusFilter === "pending"
-                        ? "bg-amber-600 text-white"
-                        : "bg-amber-50 text-amber-700 border border-amber-200/80"
-                    }`}
-                  >
-                    {counts.pending}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("rejected")}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    statusFilter === "rejected"
-                      ? "bg-rose-600 text-white font-semibold shadow-2xs"
-                      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-                  }`}
-                >
-                  <span>Declined</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                      statusFilter === "rejected"
-                        ? "bg-rose-700 text-white"
-                        : "bg-rose-50 text-rose-700 border border-rose-200/80"
-                    }`}
-                  >
-                    {counts.rejected}
-                  </span>
-                </button>
-              </div>
-
-              {/* Completed Events Filter Toggle */}
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setHideCompleted((prev) => !prev)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 border active:scale-[0.98] ${
-                    hideCompleted
-                      ? "bg-zinc-100 text-zinc-700 border-zinc-200/90 hover:bg-zinc-200/80"
-                      : "bg-indigo-50 text-indigo-700 border-indigo-200/90 hover:bg-indigo-100/80 font-semibold"
-                  }`}
-                  title={
-                    hideCompleted
-                      ? "Completed events are hidden. Click to show."
-                      : "Completed events are visible. Click to hide."
-                  }
-                >
-                  {hideCompleted ? (
-                    <>
-                      <EyeOff className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>Hide Completed</span>
-                      {completedCount > 0 && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-zinc-200 text-zinc-700 tabular-nums">
-                          {completedCount}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Showing Completed</span>
-                      {completedCount > 0 && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-indigo-200/70 text-indigo-800 tabular-nums">
-                          {completedCount}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
+                {completedCount}
+              </span>
+            )}
+          </button>
         </div>
+      </div>
 
-        {/* Content Area: Mobile Date-Rail List or Desktop Table */}
-        <div className="p-0 md:p-5">
-          {filteredEvents.length === 0 ? (
-            <div className="text-center py-16 p-6 rounded-xl border border-dashed border-zinc-200 bg-white m-4 md:m-0">
-              <Calendar className="w-9 h-9 text-zinc-300 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-zinc-800">No active events found</p>
-              <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-                {hideCompleted && completedCount > 0 ? (
-                  <>
-                    {completedCount} concluded {completedCount === 1 ? "event is" : "events are"} hidden from the master calendar.
-                  </>
-                ) : (
-                  "Try adjusting your search query, status, or category filter."
-                )}
-              </p>
+      {/* Content Area */}
+      <div className="flex-1 w-full">
+        {allEvents.length === 0 ? (
+          <div className="text-center py-16 px-6">
+            <Calendar className="w-9 h-9 text-zinc-300 mx-auto mb-2.5" aria-hidden="true" />
+            <p className="text-sm font-semibold text-zinc-900">No campus events yet</p>
+            <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+              Events proposed by clubs, departments, or coordinators will appear here.
+            </p>
+          </div>
+        ) : filteredEvents.length === 0 ? (
+          <div className="text-center py-16 px-6">
+            <Search className="w-8 h-8 text-zinc-300 mx-auto mb-2.5" aria-hidden="true" />
+            <p className="text-sm font-semibold text-zinc-900">No matching events</p>
+            <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+              {hideCompleted && completedCount > 0 && !hasActiveFilters ? (
+                <>
+                  {completedCount} concluded {completedCount === 1 ? "event is" : "events are"} hidden from the master calendar.
+                </>
+              ) : (
+                "No events match your current search, category, or status filter."
+              )}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryFilter("all");
+                    setStatusFilter("all");
+                    setSearchQuery("");
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                >
+                  Clear filters
+                </button>
+              )}
               {hideCompleted && completedCount > 0 && (
-                <div className="mt-3.5 flex items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setHideCompleted(false)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-zinc-200 text-zinc-700 transition-colors cursor-pointer shadow-2xs"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    Show completed events ({completedCount})
-                  </button>
-                  {onNavigateToArchive && (
-                    <button
-                      type="button"
-                      onClick={onNavigateToArchive}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors cursor-pointer shadow-2xs"
-                    >
-                      <Archive className="w-3.5 h-3.5" />
-                      Open Event Archive
-                    </button>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setHideCompleted(false)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                >
+                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Show completed ({completedCount})</span>
+                </button>
+              )}
+              {hideCompleted && completedCount > 0 && onNavigateToArchive && (
+                <button
+                  type="button"
+                  onClick={onNavigateToArchive}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-xs font-medium text-indigo-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                >
+                  <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Open Event Archive</span>
+                </button>
               )}
             </div>
-          ) : (
-            <AdminEventsList
-              events={filteredEvents}
-              onDeleteEvent={onDeleteEvent}
-              onPreviewEvent={onPreviewEvent}
-              actionInProgress={actionInProgress}
-              sortField={sortField}
-              sortDirection={sortDirection}
-              onSort={handleSort}
-              renderSortIndicator={renderSortIndicator}
-            />
-          )}
-        </div>
+          </div>
+        ) : (
+          <AdminEventsList
+            events={filteredEvents}
+            onDeleteEvent={onDeleteEvent}
+            onPreviewEvent={onPreviewEvent}
+            actionInProgress={actionInProgress}
+            sortField={sortField}
+            sortDirection={sortDirection}
+            onSort={handleSort}
+            renderSortIndicator={renderSortIndicator}
+          />
+        )}
       </div>
     </div>
   );
