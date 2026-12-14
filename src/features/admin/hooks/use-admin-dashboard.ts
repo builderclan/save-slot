@@ -797,10 +797,11 @@ export function useAdminDashboard() {
   );
 
   const archivedCount = useMemo(() => {
-    if (!nowTimestamp) return 0;
-    return allEvents.filter(
-      (e) => e.end_time && new Date(e.end_time).getTime() < nowTimestamp,
-    ).length;
+    return allEvents.filter((e) => {
+      if (e.status === "completed") return true;
+      if (!nowTimestamp || !e.end_time) return false;
+      return new Date(e.end_time).getTime() < nowTimestamp;
+    }).length;
   }, [allEvents, nowTimestamp]);
 
   const hydratedUsers = useMemo(() => {
