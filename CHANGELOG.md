@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **College Settings Workspace**: Redesigned the `/admin` College Settings view with a centered `max-w-5xl` two-column section layout, a floating bottom `Reset` / `Save Settings` dock that appears only on unsaved changes, a curated IANA timezone selector, safe `http:`/`https:` logo thumbnail preview, dynamic academic year preview, and `beforeunload` unsaved-changes protection.
+- **College Settings Workspace**: Redesigned the `/admin` College Settings view with a cardless pure-white `max-w-6xl` two-column section layout, a floating bottom `Reset` / `Save Settings` dock that appears only on unsaved changes, a curated IANA timezone selector, safe `http:`/`https:` logo thumbnail preview, dynamic academic year preview, and `beforeunload` unsaved-changes protection.
 - **Unified Directory Detail & Static Admin Sidebar**: Aligned both Communities and Departments detail views to a single-line `<nav aria-label="Breadcrumb">` 2nd navbar, centered `max-w-5xl` tabbed workspace, and static desktop `AdminSidebar` scrolling; streamlined the Communities list into a 5-column scannable table with separated search/filter empty states.
 - **Streamlined Academic Departments List (`#149`)**: Simplified the Departments table to four scannable columns (`Department`, `Approval Authority`, `Event Team`, `Status`), aligned department code badges, separated search-empty states from zero-department states, and added keyboard and modified-click navigation.
 
