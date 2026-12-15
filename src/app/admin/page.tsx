@@ -160,7 +160,7 @@ function AdminConsoleContent() {
   }
 
   return (
-    <div className="flex-1 lg:flex-none bg-zinc-50/50 flex flex-col min-h-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
+    <div className="flex-1 lg:flex-none bg-white flex flex-col min-h-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden">
       {/* Full-bleed Sidebar + Workspace Surface */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         <AdminSidebar
@@ -172,8 +172,6 @@ function AdminConsoleContent() {
           venuesCount={venues.length}
           publishedCount={publishedCount}
           archivedCount={archivedCount}
-          currentUserName={user?.fullName || "Campus Admin"}
-          currentUserEmail={user?.email}
         />
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
