@@ -187,7 +187,7 @@ export function AdminDepartmentDetailPanel({
 
   if (loading && !detail) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-zinc-50/50 p-12">
+      <div className="flex-1 flex items-center justify-center bg-white p-12">
         <div className="flex flex-col items-center gap-2.5 text-zinc-500">
           <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
           <span className="text-xs font-medium">Loading department details…</span>
@@ -198,8 +198,8 @@ export function AdminDepartmentDetailPanel({
 
   if (error || !detail) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-zinc-50/50 p-6">
-        <div className="max-w-md w-full bg-white border border-zinc-200 rounded-2xl p-6 text-center space-y-3">
+      <div className="flex-1 flex items-center justify-center bg-white p-6">
+        <div className="max-w-md w-full p-6 text-center space-y-3">
           <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
             <AlertCircle className="w-5 h-5" aria-hidden="true" />
           </div>
@@ -325,10 +325,10 @@ export function AdminDepartmentDetailPanel({
   ];
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-zinc-50/50 relative">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white relative">
       <div className="flex-1 overflow-y-auto overflow-x-hidden">
         {/* Sticky 2nd Navbar: Clean Breadcrumb */}
-        <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-5 sm:py-3 shadow-2xs flex items-center justify-between gap-3">
+        <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between gap-3">
           <nav
             aria-label="Breadcrumb"
             className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm"
@@ -366,15 +366,12 @@ export function AdminDepartmentDetailPanel({
           </div>
         </div>
 
-        <div className="p-0 md:p-5 max-w-5xl mx-auto space-y-4">
+        <div className="px-4 sm:px-8 lg:px-12 py-5 sm:py-6 max-w-5xl mx-auto w-full space-y-8">
           {/* Pinned Summary: Leadership & Approval Authority */}
-          <section
-            aria-labelledby="leadership-heading"
-            className="bg-white border-y md:border border-zinc-300/80 md:rounded-xl overflow-hidden shadow-2xs"
-          >
-            <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 bg-zinc-50/50 flex items-center justify-between gap-3 flex-wrap">
+          <section aria-labelledby="leadership-heading">
+            <div className="pb-4 border-b border-zinc-200/80 flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h4 id="leadership-heading" className="text-sm font-bold text-zinc-900">
+                <h4 id="leadership-heading" className="text-sm font-semibold text-zinc-900">
                   Leadership &amp; Approval Authority
                 </h4>
                 <p className="text-xs text-zinc-500 mt-0.5">
@@ -384,7 +381,7 @@ export function AdminDepartmentDetailPanel({
               <div className="flex items-center gap-1.5 shrink-0">
                 <span
                   translate="no"
-                  className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-teal-50 text-teal-700 border border-teal-200/80"
+                  className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-teal-50 text-teal-700 border border-teal-200/80"
                 >
                   {department.code}
                 </span>
@@ -400,9 +397,9 @@ export function AdminDepartmentDetailPanel({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-200/80">
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-200/80 border-b border-zinc-200/80">
               {/* Primary HOD */}
-              <div className="p-4 sm:p-5 flex flex-col justify-start gap-3">
+              <div className="py-5 md:pr-6 flex flex-col justify-start gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {department.hod ? (
@@ -490,7 +487,7 @@ export function AdminDepartmentDetailPanel({
               </div>
 
               {/* Acting HOD */}
-              <div className="p-4 sm:p-5 flex flex-col justify-start gap-3">
+              <div className="py-5 md:pl-6 flex flex-col justify-start gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-xs font-semibold text-zinc-600">
                     Acting HOD (Leave Cover)
@@ -610,7 +607,7 @@ export function AdminDepartmentDetailPanel({
           <div
             role="tablist"
             aria-label="Department sections"
-            className="flex items-center gap-1 border-b border-zinc-200 px-4 md:px-0 overflow-x-auto"
+            className="flex items-center gap-1 border-b border-zinc-200 overflow-x-auto"
           >
             {tabs.map((tab, idx) => {
               const isActive = activeTab === tab.id;
@@ -663,13 +660,9 @@ export function AdminDepartmentDetailPanel({
 
           {/* Tab Content */}
           {activeTab === "team" && (
-            <section
-              role="tabpanel"
-              aria-label="Department event team"
-              className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs"
-            >
-              <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 flex items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-zinc-900">Event Team</h4>
+            <section role="tabpanel" aria-label="Department event team">
+              <div className="pb-3 border-b border-zinc-200/80 flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-zinc-900">Event Team</h4>
                 {teamMembers.length > 0 && (
                   <button
                     type="button"
@@ -684,7 +677,7 @@ export function AdminDepartmentDetailPanel({
               </div>
 
               {teamMembers.length === 0 ? (
-                <div className="px-4 py-5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <p className="text-xs text-zinc-500">
                     No event coordinators or staff assigned to this department&apos;s team yet.
                   </p>
@@ -703,7 +696,7 @@ export function AdminDepartmentDetailPanel({
                   {teamMembers.map((member) => (
                     <li
                       key={member.id}
-                      className="px-4 py-3 sm:px-5 flex items-center justify-between gap-3"
+                      className="py-3.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-zinc-900 truncate">
@@ -725,13 +718,9 @@ export function AdminDepartmentDetailPanel({
           )}
 
           {activeTab === "users" && (
-            <section
-              role="tabpanel"
-              aria-label="Department users"
-              className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs"
-            >
-              <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 flex items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-zinc-900">Department Users</h4>
+            <section role="tabpanel" aria-label="Department users">
+              <div className="pb-3 border-b border-zinc-200/80 flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-zinc-900">Department Users</h4>
                 <Link
                   href="/admin?tab=users"
                   className="text-xs font-medium text-indigo-600 hover:text-indigo-700 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
@@ -741,7 +730,7 @@ export function AdminDepartmentDetailPanel({
               </div>
 
               {users.length > 5 && (
-                <div className="px-4 py-2 border-b border-zinc-100 bg-zinc-50/50">
+                <div className="py-3 border-b border-zinc-100">
                   <input
                     type="text"
                     name="departmentUserFilter"
@@ -750,13 +739,13 @@ export function AdminDepartmentDetailPanel({
                     onChange={(e) => setUserFilter(e.target.value)}
                     placeholder="Filter department users…"
                     aria-label="Filter department users"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                    className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                   />
                 </div>
               )}
 
               {filteredUsers.length === 0 ? (
-                <div className="px-4 py-5 sm:px-5 text-xs text-zinc-500">
+                <div className="py-6 text-xs text-zinc-500">
                   {users.length === 0
                     ? "No user accounts are assigned to this department."
                     : "No users match your filter."}
@@ -766,7 +755,7 @@ export function AdminDepartmentDetailPanel({
                   {filteredUsers.map((u) => (
                     <li
                       key={u.id}
-                      className="px-4 py-3 sm:px-5 flex items-center justify-between gap-3"
+                      className="py-3.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-zinc-900 truncate">
@@ -795,13 +784,9 @@ export function AdminDepartmentDetailPanel({
           )}
 
           {activeTab === "events" && (
-            <section
-              role="tabpanel"
-              aria-label="Department events"
-              className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs"
-            >
-              <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 flex items-center justify-between gap-2 flex-wrap">
-                <h4 className="text-sm font-bold text-zinc-900">Recent Events</h4>
+            <section role="tabpanel" aria-label="Department events">
+              <div className="pb-3 border-b border-zinc-200/80 flex items-center justify-between gap-2 flex-wrap">
+                <h4 className="text-sm font-semibold text-zinc-900">Recent Events</h4>
                 <div className="flex items-center gap-2.5">
                   {rawEvents.length > 0 && (
                     <div
@@ -843,7 +828,7 @@ export function AdminDepartmentDetailPanel({
               </div>
 
               {filteredEvents.length === 0 ? (
-                <div className="px-4 py-5 sm:px-5 text-xs text-zinc-500">
+                <div className="py-6 text-xs text-zinc-500">
                   {rawEvents.length === 0
                     ? "No events recorded for this department yet."
                     : "No active events for this department."}
@@ -857,7 +842,7 @@ export function AdminDepartmentDetailPanel({
                     return (
                       <li
                         key={ev.id}
-                        className="px-4 py-3 sm:px-5 flex items-start justify-between gap-3"
+                        className="py-3.5 flex items-start justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-zinc-900 leading-snug">
@@ -888,18 +873,14 @@ export function AdminDepartmentDetailPanel({
           )}
 
           {activeTab === "settings" && (
-            <section
-              role="tabpanel"
-              aria-label="Department settings"
-              className="bg-zinc-50/80 border-y md:border border-zinc-200/80 md:rounded-xl overflow-hidden"
-            >
-              <div className="px-4 py-2.5 sm:px-5 border-b border-zinc-200/70">
-                <h4 className="text-xs font-semibold text-zinc-600">
+            <section role="tabpanel" aria-label="Department settings">
+              <div className="pb-3 border-b border-zinc-200/80">
+                <h4 className="text-sm font-semibold text-zinc-900">
                   Department Status &amp; Danger Zone
                 </h4>
               </div>
               <div className="divide-y divide-zinc-200/70">
-                <div className="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <div className="text-xs font-semibold text-zinc-800">
                       {department.is_active ? "Deactivate department" : "Activate department"}
@@ -920,7 +901,7 @@ export function AdminDepartmentDetailPanel({
                   </button>
                 </div>
 
-                <div className="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <div className="text-xs font-semibold text-rose-700">Delete department</div>
                     <p className="text-[11px] text-zinc-500 mt-0.5">

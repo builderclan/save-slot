@@ -101,14 +101,18 @@ export function AdminDepartmentsView({
   }, [departments, trimmedQuery]);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-zinc-50/50 relative">
-      <div className="flex-1 overflow-y-auto">
-        <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white relative">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <h3 className="text-base font-bold text-zinc-900 tracking-tight">
               Academic Departments
             </h3>
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
+            <span
+              role="status"
+              aria-atomic="true"
+              className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
+            >
               {filteredDepartments.length}{" "}
               {filteredDepartments.length === 1 ? "dept" : "depts"}
             </span>
@@ -156,10 +160,10 @@ export function AdminDepartmentsView({
           </div>
         </div>
 
-        <div className="p-0 md:p-5">
+        <div>
           {filteredDepartments.length === 0 ? (
             trimmedQuery ? (
-              <div className="p-10 text-center rounded-2xl border border-dashed border-zinc-200 bg-white m-4 md:m-0 flex flex-col items-center justify-center">
+              <div className="px-6 py-16 text-center flex flex-col items-center justify-center">
                 <div className="w-11 h-11 rounded-2xl bg-zinc-100 border border-zinc-200 flex items-center justify-center mb-3 text-zinc-500">
                   <Search className="w-5 h-5" aria-hidden="true" />
                 </div>
@@ -178,7 +182,7 @@ export function AdminDepartmentsView({
                 </button>
               </div>
             ) : (
-              <div className="p-12 text-center rounded-2xl border border-dashed border-zinc-200 bg-white m-4 md:m-0 flex flex-col items-center justify-center">
+              <div className="px-6 py-16 text-center flex flex-col items-center justify-center">
                 <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center mb-3 text-teal-600">
                   <Building2 className="w-6 h-6" aria-hidden="true" />
                 </div>
@@ -201,7 +205,7 @@ export function AdminDepartmentsView({
           ) : (
             <>
               {/* Mobile edge-to-edge list */}
-              <div className="md:hidden divide-y divide-zinc-200 bg-white border-y border-zinc-200">
+              <div className="md:hidden divide-y divide-zinc-100 bg-white">
                 {filteredDepartments.map((dept) => {
                   const teamCount = dept.team_count ?? 0;
                   return (
@@ -256,17 +260,22 @@ export function AdminDepartmentsView({
               </div>
 
               {/* Desktop ledger table */}
-              <div className="hidden md:block rounded-xl border border-zinc-200/90 bg-white overflow-hidden shadow-2xs">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-zinc-200/80 bg-zinc-50/70 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                        <th className="py-2.5 px-4">Department</th>
-                        <th className="py-2.5 px-4">Approval Authority</th>
-                        <th className="py-2.5 px-4">Event Team</th>
-                        <th className="py-2.5 px-4 text-right">Status</th>
-                      </tr>
-                    </thead>
+              <div className="hidden md:block bg-white">
+                <table className="w-full table-fixed text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-200/80 text-[11px] font-medium text-zinc-500">
+                      <th className="py-3 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 w-[32%] lg:w-[34%]">
+                        Department
+                      </th>
+                      <th className="py-3 px-4 w-[26%] lg:w-[28%]">
+                        Approval Authority
+                      </th>
+                      <th className="py-3 px-4 w-28 lg:w-32">Event Team</th>
+                      <th className="py-3 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 w-44 lg:w-48 text-right">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
                     <tbody className="divide-y divide-zinc-100 text-xs">
                       {filteredDepartments.map((dept) => {
                         const teamCount = dept.team_count ?? 0;
@@ -294,11 +303,11 @@ export function AdminDepartmentsView({
                               !dept.is_active ? "opacity-65" : ""
                             }`}
                           >
-                            <td className="py-3 px-4">
+                            <td className="py-4.5 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12">
                               <div className="flex items-center gap-3 min-w-0">
                                 <span
                                   translate="no"
-                                  className="min-w-12 text-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-teal-50 text-teal-700 border border-teal-200/80 shrink-0"
+                                  className="min-w-12 text-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-teal-50 text-teal-700 border border-teal-200/80 shrink-0"
                                 >
                                   {dept.code}
                                 </span>
@@ -308,11 +317,11 @@ export function AdminDepartmentsView({
                               </div>
                             </td>
 
-                            <td className="py-3 px-4">
+                            <td className="py-4.5 px-4">
                               <AuthorityCell dept={dept} />
                             </td>
 
-                            <td className="py-3 px-4">
+                            <td className="py-4.5 px-4">
                               <span
                                 className={
                                   teamCount > 0
@@ -326,7 +335,7 @@ export function AdminDepartmentsView({
                               </span>
                             </td>
 
-                            <td className="py-3 px-4 text-right">
+                            <td className="py-4.5 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right">
                               <div className="inline-flex items-center gap-2.5">
                                 <span
                                   className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
@@ -356,9 +365,8 @@ export function AdminDepartmentsView({
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
-                </div>
+                  </tbody>
+                </table>
               </div>
             </>
           )}
