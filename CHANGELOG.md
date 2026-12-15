@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Collapsible Admin Sidebar**: Added a collapsible desktop icon rail (`w-16` / `w-60 xl:w-64`, persisted in `localStorage`) to `AdminSidebar`, unified the mobile active tab underline to indigo, set the `/admin` shell canvas to `bg-white`, and removed unused user props.
 - **Departments & Communities Workspaces**: Synced `/admin` Academic Departments, Communities & Chapters, and both inline detail views (`AdminDepartmentDetailPanel`, `AdminCommunityDetailPanel`) to the pure-white cardless layout with single-row sticky toolbars, edge-to-edge hairline dividers, balanced horizontal padding, single-pass scope counts, and cardless tabbed detail sections.
 - **Event Archive Workspace**: Streamlined `/admin` Event Archive into a pure-white cardless table matching Master Calendar, with a single-row sticky toolbar, dedicated **Type** column, `endDate` displayed under **Concluded On** with `tabular-nums`, edge-to-edge dividers with balanced side padding, live-region result counts (`role="status"`), and separated empty states.
 - **Master Calendar & Delete Confirmation Modal**: Streamlined `/admin` Master Calendar into a pure-white cardless table with a single-row sticky toolbar, dedicated **Type** column, human-readable status labels, edge-to-edge dividers with balanced side padding, separated empty states, and a cleaner aligned `AdminConfirmDeleteModal` displaying the full target title and subtitle without redundant badges.
