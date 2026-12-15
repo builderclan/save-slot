@@ -278,7 +278,7 @@ export function AdminCommunityDetailPanel({
 
   if (loading && !detail) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-zinc-50/50 p-12">
+      <div className="flex-1 flex items-center justify-center bg-white p-12">
         <div className="flex flex-col items-center gap-2.5 text-zinc-500">
           <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
           <span className="text-xs font-medium">Loading community details…</span>
@@ -289,8 +289,8 @@ export function AdminCommunityDetailPanel({
 
   if (error || !detail) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-zinc-50/50 p-6">
-        <div className="max-w-md w-full bg-white border border-zinc-200 rounded-2xl p-6 text-center space-y-3">
+      <div className="flex-1 flex items-center justify-center bg-white p-6">
+        <div className="max-w-md w-full p-6 text-center space-y-3">
           <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
             <AlertCircle className="w-5 h-5" aria-hidden="true" />
           </div>
@@ -435,10 +435,10 @@ export function AdminCommunityDetailPanel({
   ];
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-zinc-50/50 relative">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white relative">
       <div className="flex-1 overflow-y-auto overflow-x-hidden">
         {/* Sticky 2nd Navbar: Clean Breadcrumb */}
-        <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-5 sm:py-3 shadow-2xs flex items-center justify-between gap-3">
+        <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between gap-3">
           <nav
             aria-label="Breadcrumb"
             className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm"
@@ -467,17 +467,14 @@ export function AdminCommunityDetailPanel({
           </div>
         </div>
 
-        <div className="p-0 md:p-5 max-w-5xl mx-auto space-y-4">
+        <div className="px-4 sm:px-8 lg:px-12 py-5 sm:py-6 max-w-5xl mx-auto w-full space-y-8">
           {/* Pinned Summary: Leadership & Faculty Oversight */}
-          <section
-            aria-labelledby="community-leadership-heading"
-            className="bg-white border-y md:border border-zinc-300/80 md:rounded-xl overflow-hidden shadow-2xs"
-          >
-            <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 bg-zinc-50/50 flex items-center justify-between gap-3 flex-wrap">
+          <section aria-labelledby="community-leadership-heading">
+            <div className="pb-4 border-b border-zinc-200/80 flex items-center justify-between gap-3 flex-wrap">
               <div>
                 <h4
                   id="community-leadership-heading"
-                  className="text-sm font-bold text-zinc-900"
+                  className="text-sm font-semibold text-zinc-900"
                 >
                   Leadership &amp; Faculty Oversight
                 </h4>
@@ -488,7 +485,7 @@ export function AdminCommunityDetailPanel({
               <div className="flex items-center gap-1.5 shrink-0">
                 <span
                   translate="no"
-                  className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80"
+                  className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80"
                 >
                   {community.code}
                 </span>
@@ -496,9 +493,9 @@ export function AdminCommunityDetailPanel({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-200/80">
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-zinc-200/80 border-b border-zinc-200/80">
               {/* Student Lead */}
-              <div className="p-4 sm:p-5 flex flex-col justify-start gap-3">
+              <div className="py-5 md:pr-6 flex flex-col justify-start gap-3">
                 <div className="flex items-center gap-2">
                   {community.lead_name ? (
                     <UserCheck className="w-4 h-4 text-teal-600 shrink-0" aria-hidden="true" />
@@ -573,7 +570,7 @@ export function AdminCommunityDetailPanel({
               </div>
 
               {/* Faculty-in-Charge (Inline Multi-FIC) */}
-              <div className="p-4 sm:p-5 flex flex-col justify-start gap-3">
+              <div className="py-5 md:pl-6 flex flex-col justify-start gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-zinc-600">
                     Faculty-in-Charge (FIC)
@@ -684,7 +681,7 @@ export function AdminCommunityDetailPanel({
           <div
             role="tablist"
             aria-label="Community sections"
-            className="flex items-center gap-1 border-b border-zinc-200 px-4 md:px-0 overflow-x-auto"
+            className="flex items-center gap-1 border-b border-zinc-200 overflow-x-auto"
           >
             {tabs.map((tab, idx) => {
               const isActive = activeTab === tab.id;
@@ -737,13 +734,9 @@ export function AdminCommunityDetailPanel({
 
           {/* Tab Content */}
           {activeTab === "members" && (
-            <section
-              role="tabpanel"
-              aria-label="Community members"
-              className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs"
-            >
-              <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 flex items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-zinc-900">Members</h4>
+            <section role="tabpanel" aria-label="Community members">
+              <div className="pb-3 border-b border-zinc-200/80 flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-zinc-900">Members</h4>
                 <Link
                   href="/admin?tab=users"
                   className="text-xs font-medium text-indigo-600 hover:text-indigo-700 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
@@ -753,7 +746,7 @@ export function AdminCommunityDetailPanel({
               </div>
 
               {members.length > 5 && (
-                <div className="px-4 py-2 border-b border-zinc-100 bg-zinc-50/50">
+                <div className="py-3 border-b border-zinc-100">
                   <input
                     type="text"
                     name="communityMemberFilter"
@@ -762,13 +755,13 @@ export function AdminCommunityDetailPanel({
                     onChange={(e) => setMemberFilter(e.target.value)}
                     placeholder="Filter community members…"
                     aria-label="Filter community members"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                    className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                   />
                 </div>
               )}
 
               {filteredMembers.length === 0 ? (
-                <div className="px-4 py-5 sm:px-5 text-xs text-zinc-500 flex items-center gap-2">
+                <div className="py-6 text-xs text-zinc-500 flex items-center gap-2">
                   <Users className="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
                   <span>
                     {members.length === 0
@@ -781,7 +774,7 @@ export function AdminCommunityDetailPanel({
                   {filteredMembers.map((m) => (
                     <li
                       key={m.id}
-                      className="px-4 py-3 sm:px-5 flex items-center justify-between gap-3"
+                      className="py-3.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-zinc-900 truncate">
@@ -806,13 +799,9 @@ export function AdminCommunityDetailPanel({
           )}
 
           {activeTab === "events" && (
-            <section
-              role="tabpanel"
-              aria-label="Community events"
-              className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs"
-            >
-              <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 flex items-center justify-between gap-2 flex-wrap">
-                <h4 className="text-sm font-bold text-zinc-900">Recent Events</h4>
+            <section role="tabpanel" aria-label="Community events">
+              <div className="pb-3 border-b border-zinc-200/80 flex items-center justify-between gap-2 flex-wrap">
+                <h4 className="text-sm font-semibold text-zinc-900">Recent Events</h4>
                 <div className="flex items-center gap-2.5">
                   {rawEvents.length > 0 && (
                     <div
@@ -854,7 +843,7 @@ export function AdminCommunityDetailPanel({
               </div>
 
               {filteredEvents.length === 0 ? (
-                <div className="px-4 py-5 sm:px-5 text-xs text-zinc-500">
+                <div className="py-6 text-xs text-zinc-500">
                   {rawEvents.length === 0
                     ? "No events recorded for this community yet."
                     : "No active events for this community."}
@@ -868,7 +857,7 @@ export function AdminCommunityDetailPanel({
                     return (
                       <li
                         key={ev.id}
-                        className="px-4 py-3 sm:px-5 flex items-start justify-between gap-3"
+                        className="py-3.5 flex items-start justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-zinc-900 leading-snug">
@@ -899,215 +888,209 @@ export function AdminCommunityDetailPanel({
           )}
 
           {activeTab === "settings" && (
-            <div role="tabpanel" aria-label="Community settings" className="space-y-4">
-              <section className="bg-white border-y md:border border-zinc-200/90 md:rounded-xl overflow-hidden shadow-2xs">
-              <div className="px-4 py-3 sm:px-5 border-b border-zinc-200/80 flex items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-zinc-900">Profile &amp; Links</h4>
-                {safeWebsiteUrl && (
-                  <a
-                    href={safeWebsiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Visit Website</span>
-                  </a>
-                )}
-              </div>
-
-              <form onSubmit={handleSaveProfile} className="p-4 sm:p-5 space-y-4">
-                {profileError && (
-                  <div
-                    role="alert"
-                    aria-live="polite"
-                    className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs"
-                  >
-                    {profileError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label
-                      htmlFor="comm-detail-name"
-                      className="block text-xs font-semibold text-zinc-900 mb-1"
+            <div role="tabpanel" aria-label="Community settings" className="space-y-8">
+              <section>
+                <div className="pb-3 border-b border-zinc-200/80 flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-zinc-900">Profile &amp; Links</h4>
+                  {safeWebsiteUrl && (
+                    <a
+                      href={safeWebsiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
                     >
-                      Community Name *
-                    </label>
-                    <input
-                      id="comm-detail-name"
-                      name="communityName"
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                    />
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Visit Website</span>
+                    </a>
+                  )}
+                </div>
+
+                <form onSubmit={handleSaveProfile} className="pt-5 space-y-4">
+                  {profileError && (
+                    <div
+                      role="alert"
+                      aria-live="polite"
+                      className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs"
+                    >
+                      {profileError}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="comm-detail-name"
+                        className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                      >
+                        Community Name *
+                      </label>
+                      <input
+                        id="comm-detail-name"
+                        name="communityName"
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="comm-detail-code"
+                        className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                      >
+                        Ref. Code *
+                      </label>
+                      <input
+                        id="comm-detail-code"
+                        name="communityCode"
+                        type="text"
+                        required
+                        spellCheck={false}
+                        value={code}
+                        onChange={(e) =>
+                          setCode(
+                            e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "")
+                          )
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono font-medium text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                      />
+                    </div>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <Select
+                      label="Governance Scope *"
+                      value={scope}
+                      onChange={(v) => setScope(v as CommunityScope)}
+                      options={SCOPE_OPTIONS}
+                    />
+                    <Select
+                      label="Category *"
+                      value={category}
+                      onChange={(v) => setCategory(v as EventCategory)}
+                      options={CATEGORY_OPTIONS}
+                    />
+                    <div>
+                      <label
+                        htmlFor="comm-detail-slug"
+                        className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                      >
+                        URL Slug *
+                      </label>
+                      <input
+                        id="comm-detail-slug"
+                        name="communitySlug"
+                        type="text"
+                        required
+                        spellCheck={false}
+                        value={slug}
+                        onChange={(e) =>
+                          setSlug(
+                            e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")
+                          )
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm font-mono text-zinc-700 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label
-                      htmlFor="comm-detail-code"
-                      className="block text-xs font-semibold text-zinc-900 mb-1"
+                      htmlFor="comm-detail-logo"
+                      className="block text-xs font-semibold text-zinc-900 mb-1.5"
                     >
-                      Ref. Code *
+                      Logo URL
                     </label>
                     <input
-                      id="comm-detail-code"
-                      name="communityCode"
-                      type="text"
-                      required
-                      spellCheck={false}
-                      value={code}
-                      onChange={(e) =>
-                        setCode(
-                          e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "")
-                        )
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs sm:text-sm font-mono font-bold text-zinc-900 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <Select
-                    label="Governance Scope *"
-                    value={scope}
-                    onChange={(v) => setScope(v as CommunityScope)}
-                    options={SCOPE_OPTIONS}
-                  />
-                  <Select
-                    label="Category *"
-                    value={category}
-                    onChange={(v) => setCategory(v as EventCategory)}
-                    options={CATEGORY_OPTIONS}
-                  />
-                  <div>
-                    <label
-                      htmlFor="comm-detail-slug"
-                      className="block text-xs font-semibold text-zinc-900 mb-1"
-                    >
-                      URL Slug *
-                    </label>
-                    <input
-                      id="comm-detail-slug"
-                      name="communitySlug"
-                      type="text"
-                      required
-                      spellCheck={false}
-                      value={slug}
-                      onChange={(e) =>
-                        setSlug(
-                          e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")
-                        )
-                      }
-                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs sm:text-sm font-mono text-zinc-700 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="comm-detail-logo"
-                    className="block text-xs font-semibold text-zinc-900 mb-1"
-                  >
-                    Logo URL
-                  </label>
-                  <input
-                    id="comm-detail-logo"
-                    name="communityLogoUrl"
-                    type="url"
-                    value={logoUrl}
-                    onChange={(e) => setLogoUrl(e.target.value)}
-                    placeholder="https://…"
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="comm-detail-desc"
-                    className="block text-xs font-semibold text-zinc-900 mb-1"
-                  >
-                    Description
-                  </label>
-                  <textarea
-                    id="comm-detail-desc"
-                    name="communityDescription"
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Describe the community's mission and activities…"
-                    className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor="comm-detail-website"
-                      className="block text-xs font-semibold text-zinc-900 mb-1"
-                    >
-                      Website
-                    </label>
-                    <input
-                      id="comm-detail-website"
-                      name="communityWebsite"
+                      id="comm-detail-logo"
+                      name="communityLogoUrl"
                       type="url"
-                      value={website}
-                      onChange={(e) => setWebsite(e.target.value)}
+                      value={logoUrl}
+                      onChange={(e) => setLogoUrl(e.target.value)}
                       placeholder="https://…"
-                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                     />
                   </div>
+
                   <div>
                     <label
-                      htmlFor="comm-detail-instagram"
-                      className="block text-xs font-semibold text-zinc-900 mb-1"
+                      htmlFor="comm-detail-desc"
+                      className="block text-xs font-semibold text-zinc-900 mb-1.5"
                     >
-                      Instagram Handle
+                      Description
                     </label>
-                    <input
-                      id="comm-detail-instagram"
-                      name="communityInstagram"
-                      type="text"
-                      spellCheck={false}
-                      value={instagram}
-                      onChange={(e) => setInstagram(e.target.value)}
-                      placeholder="@aisat.chapter"
-                      className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                    <textarea
+                      id="comm-detail-desc"
+                      name="communityDescription"
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Describe the community's mission and activities…"
+                      className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                     />
                   </div>
-                </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
-                  <button
-                    type="button"
-                    disabled={savingProfile}
-                    onClick={() => syncProfileForm(community)}
-                    className="px-3 py-1.5 h-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                  >
-                    Reset
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingProfile}
-                    className="px-3.5 py-1.5 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                  >
-                    {savingProfile ? "Saving…" : "Save Changes"}
-                  </button>
-                </div>
-              </form>
-            </section>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="comm-detail-website"
+                        className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                      >
+                        Website
+                      </label>
+                      <input
+                        id="comm-detail-website"
+                        name="communityWebsite"
+                        type="url"
+                        value={website}
+                        onChange={(e) => setWebsite(e.target.value)}
+                        placeholder="https://…"
+                        className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="comm-detail-instagram"
+                        className="block text-xs font-semibold text-zinc-900 mb-1.5"
+                      >
+                        Instagram Handle
+                      </label>
+                      <input
+                        id="comm-detail-instagram"
+                        name="communityInstagram"
+                        type="text"
+                        spellCheck={false}
+                        value={instagram}
+                        onChange={(e) => setInstagram(e.target.value)}
+                        placeholder="@aisat.chapter"
+                        className="w-full px-3 py-2 rounded-lg border border-zinc-200/90 bg-white text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+                      />
+                    </div>
+                  </div>
 
-              <section
-                aria-label="Danger Zone"
-                className="bg-zinc-50/80 border-y md:border border-zinc-200/80 md:rounded-xl overflow-hidden"
-              >
-                <div className="px-4 py-2.5 sm:px-5 border-b border-zinc-200/70">
-                  <h4 className="text-xs font-semibold text-zinc-600">Danger Zone</h4>
-                </div>
-                <div className="px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
+                    <button
+                      type="button"
+                      disabled={savingProfile}
+                      onClick={() => syncProfileForm(community)}
+                      className="px-3 py-1.5 h-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingProfile}
+                      className="px-3.5 py-1.5 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
+                      {savingProfile ? "Saving…" : "Save Changes"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              <section aria-label="Danger Zone" className="pt-6 border-t border-zinc-200/80">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <div className="text-xs font-semibold text-rose-700">
                       Delete community
