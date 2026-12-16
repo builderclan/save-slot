@@ -523,7 +523,6 @@ function PrincipalClientDeskInner({
             communities={communities}
             onRefresh={loadExecutiveQueue}
             onNotify={(msg, type) => showToast(msg, type || "success")}
-            onOpenCollegeEventModal={() => setShowCollegeEventModal(true)}
           />
         )}
       </div>
