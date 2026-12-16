@@ -278,22 +278,22 @@ export function AdminVenuesView({
                 <tbody className="divide-y divide-zinc-100">
                   {filteredVenues.map((v) => (
                     <tr key={v.id} className="hover:bg-zinc-50/70 transition-colors">
-                      <td className="py-5 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12">
-                        <div className="font-semibold text-zinc-900 text-sm truncate">{v.name}</div>
-                        <div className="text-xs text-zinc-500 flex items-center gap-1.5 mt-1.5 min-w-0">
+                      <td className="py-4.5 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12">
+                        <div className="font-semibold text-zinc-900 truncate">{v.name}</div>
+                        <div className="text-[11px] text-zinc-500 flex items-center gap-1.5 mt-1 min-w-0">
                           <Building className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
                           <span className="truncate">{v.building || "Campus Facility"}</span>
                         </div>
                       </td>
 
-                      <td className="py-5 px-4 whitespace-nowrap">
+                      <td className="py-4.5 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 text-zinc-700 font-medium tabular-nums">
                           <Users className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
                           <span>{v.capacity} seats</span>
                         </div>
                       </td>
 
-                      <td className="py-5 px-4 whitespace-nowrap">
+                      <td className="py-4.5 px-4 whitespace-nowrap">
                         <button
                           type="button"
                           disabled={actionInProgress === v.id}
@@ -322,14 +322,14 @@ export function AdminVenuesView({
                         </button>
                       </td>
 
-                      <td className="py-5 px-4 min-w-0">
+                      <td className="py-4.5 px-4 min-w-0">
                         <div className="text-zinc-700 truncate">{v.address || "Main Campus Grounds"}</div>
                         {v.notes && (
                           <div className="text-[11px] text-zinc-400 truncate mt-1.5">{v.notes}</div>
                         )}
                       </td>
 
-                      <td className="py-5 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right whitespace-nowrap">
+                      <td className="py-4.5 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"

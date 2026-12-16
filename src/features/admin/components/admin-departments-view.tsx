@@ -167,7 +167,7 @@ export function AdminDepartmentsView({
                 <div className="w-11 h-11 rounded-2xl bg-zinc-100 border border-zinc-200 flex items-center justify-center mb-3 text-zinc-500">
                   <Search className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <h4 className="text-sm font-bold text-zinc-800 mb-1">
+                <h4 className="text-sm font-semibold text-zinc-900 mb-1">
                   No matching departments
                 </h4>
                 <p className="text-xs text-zinc-500 max-w-xs mb-4">
@@ -186,7 +186,7 @@ export function AdminDepartmentsView({
                 <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center mb-3 text-teal-600">
                   <Building2 className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <h4 className="text-sm font-bold text-zinc-800 mb-1">
+                <h4 className="text-sm font-semibold text-zinc-900 mb-1">
                   No departments found
                 </h4>
                 <p className="text-xs text-zinc-500 max-w-xs mb-4">
@@ -261,17 +261,17 @@ export function AdminDepartmentsView({
 
               {/* Desktop ledger table */}
               <div className="hidden md:block bg-white">
-                <table className="w-full table-fixed text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-zinc-200/80 text-[11px] font-medium text-zinc-500">
-                      <th className="py-3 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 w-[32%] lg:w-[34%]">
+                <table className="w-full table-fixed text-left text-xs text-zinc-700 border-collapse">
+                  <thead className="text-zinc-500 text-[11px] font-semibold tracking-wide border-b border-zinc-200/80 select-none">
+                    <tr>
+                      <th className="py-3.5 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 w-[32%] lg:w-[34%]">
                         Department
                       </th>
-                      <th className="py-3 px-4 w-[26%] lg:w-[28%]">
+                      <th className="py-3.5 px-4 w-[26%] lg:w-[28%]">
                         Approval Authority
                       </th>
-                      <th className="py-3 px-4 w-28 lg:w-32">Event Team</th>
-                      <th className="py-3 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 w-44 lg:w-48 text-right">
+                      <th className="py-3.5 px-4 w-28 lg:w-32">Event Team</th>
+                      <th className="py-3.5 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 w-44 lg:w-48 text-right">
                         Status
                       </th>
                     </tr>

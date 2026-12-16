@@ -305,7 +305,7 @@ export function AdminUsersView({
                             <UserAvatar name={u.full_name} role={u.role} size="sm" />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <span className="font-semibold text-zinc-900 text-sm truncate">
+                                <span className="font-semibold text-zinc-900 truncate">
                                   {u.full_name}
                                 </span>
                                 {isSelf && (
@@ -319,7 +319,7 @@ export function AdminUsersView({
                                   </span>
                                 )}
                               </div>
-                              <div className="text-xs text-zinc-500 truncate mt-1">
+                              <div className="text-[11px] text-zinc-500 truncate mt-0.5">
                                 {u.email}
                               </div>
                             </div>

@@ -236,12 +236,12 @@ export function AdminEventsList({
                       <button
                         type="button"
                         onClick={() => onPreviewEvent(ev)}
-                        className="block w-full text-left font-semibold text-zinc-900 text-sm truncate group-hover:text-indigo-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
+                        className="block w-full text-left font-semibold text-zinc-900 truncate group-hover:text-indigo-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
                       >
                         {ev.title}
                       </button>
                     ) : (
-                      <span className="block font-semibold text-zinc-900 text-sm truncate">
+                      <span className="block font-semibold text-zinc-900 truncate">
                         {ev.title}
                       </span>
                     )}
