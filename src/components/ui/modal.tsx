@@ -89,7 +89,15 @@ export function Modal({
       }
     }, 50);
 
+    const isTopmostDialog = () => {
+      if (!modalCardRef.current) return true;
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      return dialogs.length <= 1 || dialogs[dialogs.length - 1] === modalCardRef.current;
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isTopmostDialog()) return;
+
       if (e.key === "Escape") {
         if (disabledRef.current || e.defaultPrevented) return;
         e.preventDefault();
