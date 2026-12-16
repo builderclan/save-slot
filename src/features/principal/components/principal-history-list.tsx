@@ -59,7 +59,7 @@ export function PrincipalHistoryList({
   return (
     <>
       {/* MOBILE AUDIT LIST (< md) */}
-      <div className="md:hidden divide-y divide-zinc-100 bg-white border-y border-zinc-200/90">
+      <div className="md:hidden divide-y divide-zinc-100 bg-white">
         {events.map((ev) => {
           const isApproved = ev.status === "published";
           const decisionDate = ev.updated_at || ev.created_at || ev.start_time;
@@ -139,16 +139,16 @@ export function PrincipalHistoryList({
         })}
       </div>
 
-      {/* DESKTOP ELEVATED DATA TABLE (md+) */}
-      <div className="hidden md:block rounded-2xl border border-zinc-200/90 bg-white overflow-hidden shadow-2xs">
+      {/* DESKTOP CARDLESS DATA TABLE (md+) */}
+      <div className="hidden md:block bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-zinc-700">
-            <thead className="sticky top-0 z-10 bg-zinc-50/95 backdrop-blur-xs text-zinc-600 text-[11px] font-semibold tracking-wide border-b border-zinc-200/90 select-none">
+          <table className="w-full text-left text-xs text-zinc-700 border-collapse">
+            <thead className="text-zinc-500 text-[11px] font-medium border-b border-zinc-200/80 select-none">
               <tr>
                 <th
                   scope="col"
                   onClick={() => onSort("title")}
-                  className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th"
+                  className="py-3 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 cursor-pointer hover:text-zinc-900 transition-colors group/th"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Event & Category</span>
@@ -158,7 +158,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("club")}
-                  className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
+                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Host Club</span>
@@ -168,7 +168,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("scheduled")}
-                  className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
+                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Scheduled For</span>
@@ -178,7 +178,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("verdict")}
-                  className="py-2.5 px-3 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
+                  className="py-3 px-3 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Verdict</span>
@@ -188,7 +188,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("reviewer")}
-                  className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th whitespace-nowrap"
+                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Decision Author</span>
@@ -198,14 +198,14 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("decision_date")}
-                  className="py-2.5 px-4 cursor-pointer hover:bg-zinc-100/70 transition-colors group/th min-w-[280px]"
+                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th min-w-[260px]"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Decision & Remarks</span>
                     {renderSortIndicator("decision_date")}
                   </div>
                 </th>
-                <th scope="col" className="py-2.5 px-3 text-right w-10">
+                <th scope="col" className="py-3 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right w-12">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -219,9 +219,9 @@ export function PrincipalHistoryList({
                   <tr
                     key={ev.id}
                     onClick={() => onSelectEvent(ev)}
-                    className="hover:bg-zinc-50/90 transition-colors cursor-pointer group"
+                    className="hover:bg-zinc-50/80 transition-colors cursor-pointer group"
                   >
-                    <td className="py-2.5 px-4 max-w-xs">
+                    <td className="py-4 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 max-w-xs">
                       <div
                         className="font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors truncate text-xs"
                         title={ev.title}
@@ -321,7 +321,7 @@ export function PrincipalHistoryList({
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-3 text-right">
+                    <td className="py-4 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right">
                       <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all inline-block" />
                     </td>
                   </tr>

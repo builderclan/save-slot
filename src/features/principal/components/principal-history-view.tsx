@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { formatDisplayName } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
 import {
   PrincipalHistoryList,
   getInitials,
@@ -230,6 +231,15 @@ export function PrincipalHistoryView({
   const hasActiveFilters =
     historyStatusFilter !== "all" || Boolean(historySearch) || authorFilter !== "all";
 
+  const statusOptions = useMemo(
+    () => [
+      { value: "all", label: `All Outcomes (${historyCounts.all})` },
+      { value: "published", label: `Approved (${historyCounts.published})` },
+      { value: "rejected", label: `Declined (${historyCounts.rejected})` },
+    ],
+    [historyCounts]
+  );
+
   // Header Sort Icon helper
   const renderSortIndicator = (field: SortField) => {
     if (sortField === field) {
@@ -245,123 +255,54 @@ export function PrincipalHistoryView({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-zinc-50/40 relative">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white relative">
       {/* Scrollable Container with onScroll listener */}
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto"
+        className="flex-1 overflow-y-auto overflow-x-hidden"
       >
-        {/* Sticky Header Toolbar: Slides up on scroll down, slides down on scroll up */}
+        {/* Sticky Single-Row Header Toolbar: Slides up on scroll down, slides down on scroll up */}
         <div
-          className={`sticky top-0 z-30 transition-transform duration-300 ease-out border-b border-zinc-200/90 bg-white/95 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs ${
+          className={`sticky top-0 z-30 transition-transform duration-300 ease-out border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 ${
             toolbarVisible ? "translate-y-0" : "-translate-y-full"
           }`}
         >
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-zinc-900 tracking-tight">Decision History</h3>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
-                  {totalRecords} {totalRecords === 1 ? "record" : "records"}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 shrink-0">
+              <h3 className="text-base font-bold text-zinc-900 tracking-tight">
+                Decision History
+              </h3>
+              <span
+                role="status"
+                aria-atomic="true"
+                className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
+              >
+                {totalRecords} {totalRecords === 1 ? "record" : "records"}
+              </span>
+              {hasActiveFilters && (
+                <span className="inline-flex items-center text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
+                  Filtered
                 </span>
-                {hasActiveFilters && (
-                  <span className="inline-flex items-center text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
-                    Filtered
-                  </span>
-                )}
-              </div>
-              <p className="hidden md:block text-xs text-zinc-500 mt-0.5">
-                Audit trail of approved and declined campus proposals
-              </p>
+              )}
             </div>
 
-            {/* Toolbar Controls */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              {/* Standalone Status Filter Pills (Matching Calendar Category Pills Style) */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onStatusFilterChange("all");
+            {/* Single-Row Toolbar Controls */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto min-w-0">
+              <div className="w-40 shrink-0">
+                <Select
+                  value={historyStatusFilter}
+                  onChange={(val) => {
+                    onStatusFilterChange(val as "all" | "published" | "rejected");
                     setCurrentPage(1);
                   }}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 active:scale-[0.98] ${
-                    historyStatusFilter === "all"
-                      ? "bg-zinc-900 text-white shadow-2xs font-semibold"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900"
-                  }`}
-                >
-                  <span>All</span>
-                  <span
-                    className={`text-[10px] tabular-nums px-1.5 py-0.2 rounded-full font-bold ${
-                      historyStatusFilter === "all"
-                        ? "bg-white/20 text-white"
-                        : "bg-zinc-200/80 text-zinc-600"
-                    }`}
-                  >
-                    {historyCounts.all}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onStatusFilterChange("published");
-                    setCurrentPage(1);
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 active:scale-[0.98] ${
-                    historyStatusFilter === "published"
-                      ? "bg-zinc-900 text-white shadow-2xs font-semibold"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900"
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      historyStatusFilter === "published" ? "bg-emerald-400" : "bg-emerald-500"
-                    }`}
-                  />
-                  <span>Approved</span>
-                  <span
-                    className={`text-[10px] tabular-nums px-1.5 py-0.2 rounded-full font-bold ${
-                      historyStatusFilter === "published"
-                        ? "bg-white/20 text-white"
-                        : "bg-zinc-200/80 text-zinc-600"
-                    }`}
-                  >
-                    {historyCounts.published}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onStatusFilterChange("rejected");
-                    setCurrentPage(1);
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 active:scale-[0.98] ${
-                    historyStatusFilter === "rejected"
-                      ? "bg-zinc-900 text-white shadow-2xs font-semibold"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900"
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      historyStatusFilter === "rejected" ? "bg-rose-400" : "bg-rose-500"
-                    }`}
-                  />
-                  <span>Declined</span>
-                  <span
-                    className={`text-[10px] tabular-nums px-1.5 py-0.2 rounded-full font-bold ${
-                      historyStatusFilter === "rejected"
-                        ? "bg-white/20 text-white"
-                        : "bg-zinc-200/80 text-zinc-600"
-                    }`}
-                  >
-                    {historyCounts.rejected}
-                  </span>
-                </button>
+                  options={statusOptions}
+                  size="sm"
+                  aria-label="Filter decisions by outcome"
+                />
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2 flex-1 sm:flex-initial min-w-0">
                 {/* Custom Reviewer Dropdown UI */}
                 {availableReviewers.length > 0 && (
                   <div ref={dropdownRef} className="relative shrink-0 flex-1 sm:flex-initial">
@@ -517,9 +458,9 @@ export function PrincipalHistoryView({
         </div>
 
         {/* Content Area */}
-        <div className="p-0 md:p-5">
+        <div>
           {totalRecords === 0 ? (
-            <div className="text-center py-16 p-6 rounded-2xl border border-dashed border-zinc-200 bg-white m-4 md:m-0">
+            <div className="text-center py-16 px-6">
               <Clock className="w-9 h-9 text-zinc-300 mx-auto mb-2.5" />
               <p className="text-sm font-semibold text-zinc-800">No decision records found</p>
               <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
@@ -531,7 +472,7 @@ export function PrincipalHistoryView({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-black transition-colors cursor-pointer active:scale-95 shadow-xs"
+                  className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-black transition-colors cursor-pointer active:scale-95"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Clear All Filters
@@ -539,7 +480,7 @@ export function PrincipalHistoryView({
               )}
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col">
               <PrincipalHistoryList
                 events={paginatedEvents}
                 onSelectEvent={onSelectEvent}
@@ -548,7 +489,7 @@ export function PrincipalHistoryView({
               />
 
               {/* Bottom Pagination & Records Counter Bar */}
-              <div className="px-4 py-2.5 border border-zinc-200/80 bg-white rounded-xl flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-zinc-600 shadow-2xs">
+              <div className="px-4 sm:px-6 md:px-10 lg:px-12 py-3 border-t border-zinc-200/80 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-zinc-600">
                 <div className="flex items-center gap-2">
                   <span>
                     Showing <strong className="text-zinc-900 font-semibold">{startRecord}</strong> to{" "}
