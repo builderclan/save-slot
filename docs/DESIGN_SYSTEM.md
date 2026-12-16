@@ -3,7 +3,7 @@
 **System:** SaveSlot Design System (SDS)  
 **Philosophy**: Minimalist SaaS • Quiet Precision • High-Craft Ergonomics (Linear / Apple / Raycast aesthetic)  
 **Stack**: Next.js 16 (App Router), React 19, Tailwind CSS v4, Lucide Icons, date-fns  
-**Version**: 2.1.0 *(Aligned with SaveSlot v1.0.0 Full College System)*  
+**Version**: 2.2.0 *(Updated with Pure-White Cardless Workspace Architecture)*  
 **Target Institution**: Albertian Institute of Science & Technology (AISAT)  
 
 ---
@@ -26,10 +26,11 @@ SaveSlot is built for campus event scheduling, administrative sanctioning, and s
 
 | Surface Token | Light Theme Value | Usage |
 | :--- | :--- | :--- |
-| `surface-canvas` | `#FAFAFA` (`zinc-50`) | Global page canvas, secondary background behind floating cards |
-| `surface-card` | `#FFFFFF` (`white`) | Primary card background, active segmented pill, dialog windows |
-| `surface-muted` | `#F4F4F5` (`zinc-100`) | Input fields, inactive tab containers, table header bars |
-| `surface-hover` | `#F4F4F5` (`zinc-100`) | Row hover, secondary button hover, dropdown item hover |
+| `surface-workspace` | `#FFFFFF` (`white`) | Primary pure-white canvas for `/admin`, `/principal`, cardless tables, and inline detail flows |
+| `surface-canvas` | `#FAFAFA` (`zinc-50`) | Secondary canvas behind floating calendar grids / public notice board |
+| `surface-active-tint` | `#EEF0FF` (`bg-[#eef0ff]`) | Active sidebar nav pill & selected inbox queue item (`text-indigo-600`) |
+| `surface-muted` | `#F4F4F5` (`zinc-100`) | Input fields, inactive segmented containers, count pills |
+| `surface-hover` | `#F4F4F5` / `zinc-50/80` | Row hover, secondary button hover, dropdown item hover |
 | `surface-overlay` | `rgba(9, 9, 11, 0.45)` | Backdrop blur overlay for modals and sheets |
 
 ### 2.2 Typography System
@@ -282,25 +283,29 @@ Centrally focused dialog (`max-w-xl`, backdrop blur):
 
 ---
 
-### 4.7 Approval Desks (`/hod`, `/fic`, `/principal`)
+### 4.7 Approval & Admin Workspaces (`/principal`, `/admin`, `/hod`, `/fic`)
 
-Role-scoped approval queues sharing a consistent split-pane layout:
+Executive and administrative consoles share a pure-white, cardless command-center architecture (`bg-white`) with collapsible navigation, single-row sticky toolbars, and edge-to-edge hairline tables:
 
-1. **Header**: Summary count of proposals awaiting sign-off, post-event reports awaiting verification, and (on `/hod`) the **Acting HOD** leave toggle.
-2. **Segmented Tab Control**: `Pending Approvals (N)` • `Report Verification (N)` • `Decision History (N)` (plus `College Events` & `Reports` on `/principal`).
-3. **Pending Event Triage Card**:
-   - Origin & Internal/External badge, Primary Host + Co-host sign-off checklist (showing which HODs/FICs have already approved).
-   - Event title, description, planned Mentors (`Internal`/`External`), Estimated Budget, and intended audience.
-   - Proposed venue with live capacity utilization meter:
-     $$\text{Utilization} = \frac{\text{Expected Attendance}}{\text{Venue Capacity}} \times 100\%$$
-   - **Lead Time Status Badge**:
-     - `✓ 7+ Days Notice` (Emerald pill): Complies with institutional booking policy.
-     - `⚠ Short Notice (< 7 Days)` (Amber pill): Flags late submissions (overridable by P/VP with explicit confirmation).
-   - **Action Bar**:
-     - `Reject with Reason` (Rose outline button): Opens rationale modal.
-     - `Approve` / `Approve & Publish` (Emerald fill button): Advances Stage 2 or commits P/VP publication & reference number.
-4. **Historical Review Log**:
-   - Chronological audit table showing every Stage 2 & Executive action (`Actor Name`, `Role / Acting HOD`, `Timestamp`, `Remarks`, `Override Flags`), plus a `Print Dossier` shortcut.
+1. **Collapsible Desktop Icon Rail (`AdminSidebar`, `PrincipalNavSidebar`)**:
+   - **Desktop (`lg+`)**: Static full-height sidebar (`lg:h-full lg:overflow-y-auto border-r border-zinc-200/70 bg-white`), toggling between `w-60 xl:w-64` (expanded) and `w-16` (collapsed icon rail), persisted in `localStorage`.
+   - **Inline Toggle**: Collapse button (`PanelLeftClose`) sits inline on the right of the first group header (`Directory` / `Approvals`) when expanded; expand button (`PanelLeftOpen`) centers at the top of the rail when collapsed.
+   - **Accessible Names**: Collapsed desktop items retain screen-reader labels and counts via `hidden lg:inline lg:sr-only` / `lg:sr-only` plus hover `title` tooltips, while `< lg` mobile horizontal tabs preserve visible `shortLabel` text in their accessible name with an indigo bottom underline (`border-indigo-600 text-indigo-600`).
+2. **Single-Row Sticky 2nd Navbar**:
+   - `sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3` (shadow-free).
+   - Left side: view title (`text-base font-bold text-zinc-900`) + live-region count pill (`role="status" aria-atomic="true"`), or `<nav aria-label="Breadcrumb">` on inline detail views.
+   - Right side: `<Select>` filter(s), search input, and primary `indigo-600` CTA on a single responsive row (`flex-wrap sm:flex-nowrap`).
+3. **Cardless Edge-to-Edge Tables & Unboxed Empty States**:
+   - Omit outer `rounded-xl` / `rounded-2xl` card borders and `shadow-2xs` wrappers on desktop (`md+`) tables.
+   - Sentence-case `thead` (`text-[11px] font-medium text-zinc-500 border-b border-zinc-200/80`), `divide-y divide-zinc-100` rows with `py-4` / `py-4.5` vertical breathing room, and balanced horizontal side padding (`first:pl-6 md:first:pl-10 lg:first:pl-12`, `last:pr-6 md:last:pr-10 lg:last:pr-12`).
+   - Empty states render unboxed directly on `bg-white` (`py-16 px-6 text-center`), separating filtered/search empty states (with a `Clear filters` action) from zero-record states.
+4. **Principal Review Inbox (`/principal`)**:
+   - **Split Queue**: Pure-white left queue (`md:w-80 lg:w-92 border-r border-zinc-200/80`) with `bg-[#eef0ff]/55 border-l-2 border-indigo-600` selected state.
+   - **Cardless Inspector**: Header + description separated by hairline `border-b`, 3-column spec grid (`Target Schedule`, `Venue & Capacity`, `Target Audience`), dynamic lead-notice pill (`< 7d` amber vs `>= 7d` emerald), inline conflict/clearance strip, poster preview, and `Approve & Publish` (`bg-indigo-600`) / `Decline with Note` (`border-rose-200`) actions.
+5. **Cardless Flow Settings (`College Settings` & Detail Settings)**:
+   - Two-column `max-w-6xl` / `max-w-5xl` section flow (`divide-y divide-zinc-200/70`) on `bg-white`, with a floating bottom `Reset` / `Save Settings` dock appearing only when dirty (`College Settings`).
+6. **Role Approval Queues (`/hod`, `/fic`) & Audit History**:
+   - Stage 2 queues retain lead-time badges, venue/audience conflict checks, and chronological audit trails (`Actor Name`, `Role / Acting HOD`, `Timestamp`, `Remarks`, `Override Flags`) with `Dossier` links (`/reports/events/[id]`).
 
 ---
 
