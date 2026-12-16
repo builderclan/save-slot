@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Inline User Provisioning in Admin Setup Modals**: Added `+ New HOD` / `+ New Staff` triggers in `AdminDepartmentModal` and `+ New Lead` / `+ New FIC` triggers in `AdminAddCommunityModal` so admins can provision accounts without losing modal context, with stacked-dialog `Escape`/`Tab` scoping and automatic selection of eligible created users.
 - **Admin Console Overview (`?tab=overview`)**: Added a two-column **Console Overview** as the default `/admin` landing view (`AdminOverviewView`) featuring a prioritized **Needs Attention** queue (unassigned department HODs, communities missing a Lead or FIC, events awaiting approval or rescheduling, and inactive venues with 1-click entity chips and `?status=pending` deep links), **Quick Actions** wired to creation modals, and a compact **System Summary**.
 - **Admin Community Detail Workspace**: Clicking a community in `/admin` now opens a centered, tabbed detail panel (`?tab=communities&community=<id>`) with inline Student Lead and Multi-FIC assignment, **Members**, **Events** (`All` / `Active` filter), and **Settings** (inline profile/links form + Danger Zone), backed by `GET /api/admin/communities/[id]` returning bounded members and recent events.
 - **Admin Department Detail Workspace (`#149`)**: Clicking a department in `/admin` now opens an inline two-column detail panel (`?tab=departments&dept=<id>`) with inline Primary HOD and Acting HOD (Leave Cover) assignment, Event Team management, bounded department users and recent events, and status/deletion controls, backed by `GET /api/admin/departments/[id]` and grouped `team_count` on `GET /api/admin/departments`.
@@ -30,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Student Lead Role Enforcement & Admin Modal Polish**: Restricted community Student Lead selectors and `POST`/`PATCH /api/admin/communities` validation to `lead` accounts only, and widened `AdminDepartmentModal` (`maxWidth="lg"`) with single-line `Acting HOD` labels so dropdowns align cleanly.
 - **Lead Workspace Pending Filter**: Clicking the "Pending Review" card now shows events in `pending_stage2`, `pending_executive`, and `needs_reschedule` instead of an empty list.
 
 ## [1.1.0] - 2026-12-11
