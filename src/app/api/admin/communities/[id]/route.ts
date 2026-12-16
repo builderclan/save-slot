@@ -208,12 +208,12 @@ export async function PATCH(
         client
           .select({ id: users.id })
           .from(users)
-          .where(and(eq(users.id, leadUserId), inArray(users.role, ["lead", "staff"])))
+          .where(and(eq(users.id, leadUserId), eq(users.role, "lead")))
           .limit(1)
       );
       if (!leadUserCheck) {
         return NextResponse.json(
-          { error: "Assigned lead user must exist and hold a Lead or Staff account." },
+          { error: "Assigned lead user must exist and hold a Student Lead account." },
           { status: 400 }
         );
       }

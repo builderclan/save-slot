@@ -125,7 +125,7 @@ describe("Admin Communities API (/api/admin/communities)", () => {
     expect(data.communities[0].fic_names).toEqual(["Prof. Deepa George"]);
   });
 
-  it("rejects assigned leadUserId that is not a Lead or Staff account", async () => {
+  it("rejects assigned leadUserId that is not a Student Lead account", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     mockSelect.mockReturnValue({
       from: () => ({
@@ -148,7 +148,7 @@ describe("Admin Communities API (/api/admin/communities)", () => {
     );
     expect(res.status).toBe(400);
     const data = await res.json();
-    expect(data.error).toContain("Lead or Staff");
+    expect(data.error).toContain("Student Lead");
   });
 
   it("creates community with scope, code, lead, and multi-FIC links on POST", async () => {
