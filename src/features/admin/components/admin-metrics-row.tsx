@@ -3,6 +3,7 @@
 import { Building2, Users, Building, Compass, Settings } from "lucide-react";
 
 export type AdminTab =
+  | "overview"
   | "departments"
   | "communities"
   | "users"

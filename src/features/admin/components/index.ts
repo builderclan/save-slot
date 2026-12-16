@@ -11,6 +11,7 @@ export * from "./admin-edit-user-modal";
 export * from "./admin-edit-venue-modal";
 export * from "./admin-events-view";
 export * from "./admin-metrics-row";
+export * from "./admin-overview-view";
 export * from "./admin-settings-view";
 export * from "./admin-sidebar";
 export * from "./admin-users-view";
