@@ -6,6 +6,7 @@ import { CheckCircle2, AlertCircle, X } from "lucide-react";
 import type { Department } from "@/types/database";
 import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
 import { AdminEventsView } from "@/features/admin/components/admin-events-view";
+import { AdminOverviewView } from "@/features/admin/components/admin-overview-view";
 import { useAdminDashboard } from "@/features/admin/hooks/use-admin-dashboard";
 
 const EventDetailModal = dynamic(
@@ -43,9 +44,6 @@ const AdminVenuesView = dynamic(
 const AdminSettingsView = dynamic(
   () => import("@/features/admin/components/admin-settings-view").then((m) => m.AdminSettingsView)
 );
-const AdminArchiveView = dynamic(
-  () => import("@/features/admin/components/admin-archive-view").then((m) => m.AdminArchiveView)
-);
 const AdminDepartmentModal = dynamic(
   () => import("@/features/admin/components/admin-department-modal").then((m) => m.AdminDepartmentModal),
   { ssr: false }
@@ -81,6 +79,8 @@ function AdminConsoleContent() {
 
   const {
     activeTab,
+    initialEventsScope,
+    initialEventsStatusFilter,
     selectedDepartmentId,
     selectedCommunityId,
     handleTabChange,
@@ -120,6 +120,7 @@ function AdminConsoleContent() {
     setPreviewEvent,
     publishedCount,
     archivedCount,
+    nowTimestamp,
     eligibleUsers,
     loadData,
     handleSaveSettings,
@@ -171,7 +172,6 @@ function AdminConsoleContent() {
           usersCount={users.length}
           venuesCount={venues.length}
           publishedCount={publishedCount}
-          archivedCount={archivedCount}
         />
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
@@ -205,6 +205,28 @@ function AdminConsoleContent() {
                 </button>
               </div>
             </div>
+          )}
+
+          {activeTab === "overview" && (
+            <AdminOverviewView
+              departments={departments}
+              communities={communities}
+              users={users}
+              venues={venues}
+              allEvents={allEvents}
+              publishedCount={publishedCount}
+              archivedCount={archivedCount}
+              settings={settings}
+              onNavigateTab={handleTabChange}
+              onSelectDepartment={handleSelectDepartment}
+              onSelectCommunity={handleSelectCommunity}
+              onAddDepartmentClick={handleOpenCreateDepartment}
+              onAddCommunityClick={() => setShowAddCommunityModal(true)}
+              onAddUserClick={() => setShowAddUserModal(true)}
+              onAddVenueClick={() => setShowAddVenueModal(true)}
+              onRefresh={() => loadData(true)}
+              isRefreshing={isRefreshing}
+            />
           )}
 
           {activeTab === "departments" &&
@@ -300,18 +322,9 @@ function AdminConsoleContent() {
               allEvents={allEvents}
               onDeleteEvent={requestDeleteEvent}
               onPreviewEvent={setPreviewEvent}
-              onNavigateToArchive={() => handleTabChange("archive")}
-              onRefresh={() => loadData(true)}
-              isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
-            />
-          )}
-
-          {activeTab === "archive" && (
-            <AdminArchiveView
-              events={allEvents}
-              onDeleteEvent={requestDeleteEvent}
-              onPreviewEvent={setPreviewEvent}
+              initialScope={initialEventsScope}
+              initialStatusFilter={initialEventsStatusFilter}
+              nowTimestamp={nowTimestamp}
               onRefresh={() => loadData(true)}
               isRefreshing={isRefreshing}
               actionInProgress={actionInProgress}

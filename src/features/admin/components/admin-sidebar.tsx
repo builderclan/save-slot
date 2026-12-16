@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import {
+  LayoutDashboard,
   Building2,
   Calendar,
-  Archive,
   Users,
   Building,
   Compass,
@@ -24,7 +24,6 @@ interface AdminSidebarProps {
   usersCount: number;
   venuesCount: number;
   publishedCount: number;
-  archivedCount?: number;
 }
 
 export function AdminSidebar({
@@ -35,7 +34,6 @@ export function AdminSidebar({
   usersCount,
   venuesCount,
   publishedCount,
-  archivedCount = 0,
 }: AdminSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -61,6 +59,18 @@ export function AdminSidebar({
     });
   };
   const navGroups = [
+    {
+      label: "Console",
+      items: [
+        {
+          id: "overview" as AdminTab,
+          label: "Overview",
+          shortLabel: "Overview",
+          icon: LayoutDashboard,
+          count: null as number | null,
+        },
+      ],
+    },
     {
       label: "Directory",
       items: [
@@ -88,6 +98,18 @@ export function AdminSidebar({
       ],
     },
     {
+      label: "Schedule",
+      items: [
+        {
+          id: "all-events" as AdminTab,
+          label: "Master Calendar",
+          shortLabel: "Calendar",
+          icon: Calendar,
+          count: publishedCount,
+        },
+      ],
+    },
+    {
       label: "System",
       items: [
         {
@@ -106,31 +128,12 @@ export function AdminSidebar({
         },
       ],
     },
-    {
-      label: "Schedule",
-      items: [
-        {
-          id: "all-events" as AdminTab,
-          label: "Master Calendar",
-          shortLabel: "Calendar",
-          icon: Calendar,
-          count: publishedCount,
-        },
-        {
-          id: "archive" as AdminTab,
-          label: "Event Archive",
-          shortLabel: "Archive",
-          icon: Archive,
-          count: archivedCount,
-        },
-      ],
-    },
   ];
 
   return (
     <aside
       aria-label="Admin sections"
-      className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:py-4 flex flex-col lg:h-full lg:overflow-y-auto transition-[width] duration-200 ${
+      className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-2.5 lg:py-4 flex flex-col lg:h-full lg:overflow-y-auto transition-[width] duration-200 ${
         collapsed ? "lg:w-16 lg:px-2" : "lg:w-60 xl:w-64 lg:px-3.5"
       }`}
     >
@@ -193,10 +196,10 @@ export function AdminSidebar({
                   aria-current={isActive ? "page" : undefined}
                   title={collapsed ? itemAriaLabel : undefined}
                   onClick={() => onTabChange(item.id)}
-                  className={`shrink-0 lg:shrink h-10 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                  className={`shrink-0 lg:shrink h-9 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center gap-1.5 lg:gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
                     collapsed
-                      ? "px-2.5 lg:px-0 lg:w-10 lg:mx-auto justify-between lg:justify-center"
-                      : "px-2.5 lg:px-3 justify-between"
+                      ? "px-2 lg:px-0 lg:w-10 lg:mx-auto justify-between lg:justify-center"
+                      : "px-2 lg:px-3 justify-between"
                   } ${
                     isActive
                       ? "border-indigo-600 lg:border-transparent text-indigo-600 lg:bg-[#eef0ff] font-semibold lg:font-medium"

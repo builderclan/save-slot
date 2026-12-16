@@ -1,11 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Search,
   Calendar,
-  Eye,
-  EyeOff,
   Archive,
   X,
   ArrowUpDown,
@@ -17,15 +15,17 @@ import { Select } from "@/components/ui/select";
 import { AdminRefreshButton } from "./admin-refresh-button";
 import { AdminEventsList, type AdminEventSortField } from "./admin-events-list";
 
+export type AdminEventScope = "active" | "archive" | "all";
+
 interface AdminEventsViewProps {
   allEvents: CampusEvent[];
   onDeleteEvent: (id: string) => void;
   onPreviewEvent?: (event: CampusEvent) => void;
-  onNavigateToArchive?: () => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
   actionInProgress: string | null;
   initialStatusFilter?: "all" | "published" | "pending" | "rejected";
+  initialScope?: AdminEventScope;
   nowTimestamp?: number;
 }
 
@@ -52,18 +52,18 @@ export function AdminEventsView({
   allEvents,
   onDeleteEvent,
   onPreviewEvent,
-  onNavigateToArchive,
   onRefresh,
   isRefreshing = false,
   actionInProgress,
   initialStatusFilter = "all",
+  initialScope = "active",
   nowTimestamp: externalNow,
 }: AdminEventsViewProps) {
   const [internalNow, setInternalNow] = useState<number>(0);
 
   useEffect(() => {
     setInternalNow(Date.now());
-  }, []);
+  }, [allEvents]);
 
   const nowTimestamp = externalNow || internalNow;
 
@@ -72,9 +72,33 @@ export function AdminEventsView({
     initialStatusFilter
   );
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [scope, setScope] = useState<AdminEventScope>(initialScope);
   const [sortField, setSortField] = useState<EventSortField>("time");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
-  const [hideCompleted, setHideCompleted] = useState<boolean>(true);
+  const sortFieldRef = useRef<EventSortField>(sortField);
+  useEffect(() => {
+    sortFieldRef.current = sortField;
+  }, [sortField]);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(
+    initialScope === "archive" ? "desc" : "asc"
+  );
+
+  useEffect(() => {
+    setScope(initialScope);
+    if (sortFieldRef.current === "time") {
+      setSortDirection(initialScope === "archive" ? "desc" : "asc");
+    }
+  }, [initialScope]);
+
+  useEffect(() => {
+    setStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
+
+  const handleScopeChange = (nextScope: AdminEventScope) => {
+    setScope(nextScope);
+    if (sortField === "time") {
+      setSortDirection(nextScope === "archive" ? "desc" : "asc");
+    }
+  };
 
   // Count concluded/completed events
   const completedCount = useMemo(
@@ -82,7 +106,7 @@ export function AdminEventsView({
     [allEvents, nowTimestamp]
   );
 
-  // Status counts for filter dropdown (respects hideCompleted)
+  // Status counts for filter dropdown (respects scope)
   const counts = useMemo(() => {
     let all = 0;
     let published = 0;
@@ -90,7 +114,9 @@ export function AdminEventsView({
     let rejected = 0;
 
     for (const ev of allEvents) {
-      if (hideCompleted && isCompletedEvent(ev, nowTimestamp)) continue;
+      const completed = isCompletedEvent(ev, nowTimestamp);
+      if (scope === "active" && completed) continue;
+      if (scope === "archive" && !completed) continue;
       all++;
       if (ev.status === "published" || ev.status === "completed") {
         published++;
@@ -107,7 +133,7 @@ export function AdminEventsView({
     }
 
     return { all, published, pending, rejected };
-  }, [allEvents, hideCompleted, nowTimestamp]);
+  }, [allEvents, scope, nowTimestamp]);
 
   const categoryOptions = useMemo(() => {
     return [
@@ -151,10 +177,9 @@ export function AdminEventsView({
   // Filtered and sorted event pipeline
   const filteredEvents = useMemo(() => {
     let result = allEvents.filter((ev) => {
-      // Hide completed/past events if enabled
-      if (hideCompleted && isCompletedEvent(ev, nowTimestamp)) {
-        return false;
-      }
+      const completed = isCompletedEvent(ev, nowTimestamp);
+      if (scope === "active" && completed) return false;
+      if (scope === "archive" && !completed) return false;
 
       // Status filter
       if (statusFilter === "published" && ev.status !== "published" && ev.status !== "completed") {
@@ -226,7 +251,7 @@ export function AdminEventsView({
     searchQuery,
     sortField,
     sortDirection,
-    hideCompleted,
+    scope,
     nowTimestamp,
   ]);
 
@@ -300,42 +325,39 @@ export function AdminEventsView({
             />
           </div>
 
-          <button
-            type="button"
-            disabled={completedCount === 0}
-            onClick={() => setHideCompleted((prev) => !prev)}
-            aria-pressed={!hideCompleted}
-            className={`h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors shrink-0 inline-flex items-center gap-1.5 active:scale-[0.98] cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
-              hideCompleted
-                ? "bg-white text-zinc-700 border-zinc-200/90 hover:bg-zinc-50"
-                : "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100/70 font-semibold"
-            }`}
-            title={
-              completedCount === 0
-                ? "No completed events to hide or show."
-                : hideCompleted
-                  ? "Completed events are hidden. Click to show."
-                  : "Completed events are visible. Click to hide."
-            }
+          <div
+            role="group"
+            aria-label="Event timeline scope"
+            className="h-8 p-0.5 rounded-lg bg-zinc-100 border border-zinc-200/70 inline-flex items-center shrink-0"
           >
-            {hideCompleted ? (
-              <EyeOff className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
-            ) : (
-              <Eye className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">
-              {hideCompleted ? "Completed Hidden" : "Showing Completed"}
-            </span>
-            {completedCount > 0 && (
-              <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold tabular-nums ${
-                  hideCompleted ? "bg-zinc-100 text-zinc-600" : "bg-indigo-200/70 text-indigo-800"
-                }`}
-              >
-                {completedCount}
-              </span>
-            )}
-          </button>
+            {(
+              [
+                { id: "active" as const, label: "Active" },
+                {
+                  id: "archive" as const,
+                  label: completedCount > 0 ? `Archive (${completedCount})` : "Archive",
+                },
+                { id: "all" as const, label: "All" },
+              ] as const
+            ).map((option) => {
+              const isSelected = scope === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => handleScopeChange(option.id)}
+                  className={`h-full px-2.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                    isSelected
+                      ? "bg-white text-zinc-900 shadow-2xs font-semibold"
+                      : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -354,10 +376,13 @@ export function AdminEventsView({
             <Search className="w-8 h-8 text-zinc-300 mx-auto mb-2.5" aria-hidden="true" />
             <p className="text-sm font-semibold text-zinc-900">No matching events</p>
             <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-              {hideCompleted && completedCount > 0 && !hasActiveFilters ? (
+              {scope === "active" && completedCount > 0 && !hasActiveFilters ? (
                 <>
-                  {completedCount} concluded {completedCount === 1 ? "event is" : "events are"} hidden from the master calendar.
+                  No active events match. {completedCount} concluded{" "}
+                  {completedCount === 1 ? "event is" : "events are"} in the Archive.
                 </>
+              ) : scope === "archive" && completedCount === 0 && !hasActiveFilters ? (
+                "No concluded or past events have been archived yet."
               ) : (
                 "No events match your current search, category, or status filter."
               )}
@@ -376,24 +401,14 @@ export function AdminEventsView({
                   Clear filters
                 </button>
               )}
-              {hideCompleted && completedCount > 0 && (
+              {scope === "active" && completedCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setHideCompleted(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                >
-                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Show completed ({completedCount})</span>
-                </button>
-              )}
-              {hideCompleted && completedCount > 0 && onNavigateToArchive && (
-                <button
-                  type="button"
-                  onClick={onNavigateToArchive}
+                  onClick={() => handleScopeChange("archive")}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-xs font-medium text-indigo-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                 >
                   <Archive className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Open Event Archive</span>
+                  <span>View Archive ({completedCount})</span>
                 </button>
               )}
             </div>

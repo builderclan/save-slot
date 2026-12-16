@@ -27,6 +27,7 @@ import { eventsApi } from "@/features/events/api";
 import { useAuth } from "@/context/auth-context";
 
 const VALID_TABS: AdminTab[] = [
+  "overview",
   "departments",
   "communities",
   "users",
@@ -57,9 +58,22 @@ export function useAdminDashboard() {
   const { user, loading: authLoading, logout } = useAuth();
 
   const tabFromUrl = searchParams.get("tab");
-  const activeTab: AdminTab = isValidAdminTab(tabFromUrl)
-    ? tabFromUrl
-    : "departments";
+  const isArchiveAlias = tabFromUrl === "archive";
+  const activeTab: AdminTab = isArchiveAlias
+    ? "all-events"
+    : isValidAdminTab(tabFromUrl)
+      ? tabFromUrl
+      : "overview";
+  const initialEventsScope: "active" | "archive" = isArchiveAlias
+    ? "archive"
+    : "active";
+  const statusParam = searchParams.get("status");
+  const initialEventsStatusFilter: "all" | "published" | "pending" | "rejected" =
+    statusParam === "published" ||
+    statusParam === "pending" ||
+    statusParam === "rejected"
+      ? statusParam
+      : "all";
   const selectedDepartmentId =
     activeTab === "departments" ? searchParams.get("dept") : null;
   const selectedCommunityId =
@@ -139,6 +153,7 @@ export function useAdminDashboard() {
 
       const myGen = ++refreshGenerationRef.current;
       const startEpochs = { ...sectionEpochsRef.current };
+      setNowTimestamp(Date.now());
 
       try {
         const [
@@ -292,11 +307,16 @@ export function useAdminDashboard() {
   }, [authLoading, user, loadData]);
 
   const handleTabChange = useCallback(
-    (tab: AdminTab) => {
+    (tab: AdminTab, options?: { status?: "all" | "published" | "pending" | "rejected" }) => {
       const params = new URLSearchParams(searchParams.toString());
       params.set("tab", tab);
       params.delete("dept");
       params.delete("community");
+      if (options?.status && options.status !== "all") {
+        params.set("status", options.status);
+      } else {
+        params.delete("status");
+      }
       router.push(`/admin?${params.toString()}`, { scroll: false });
     },
     [router, searchParams],
@@ -827,6 +847,8 @@ export function useAdminDashboard() {
 
   return {
     activeTab,
+    initialEventsScope,
+    initialEventsStatusFilter,
     selectedDepartmentId,
     selectedCommunityId,
     handleTabChange,
@@ -868,6 +890,7 @@ export function useAdminDashboard() {
     setPreviewEvent,
     publishedCount,
     archivedCount,
+    nowTimestamp,
     eligibleUsers,
     loadData,
     handleSaveSettings,
