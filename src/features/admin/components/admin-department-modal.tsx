@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import type { AdminUserRow, Department } from "@/types/database";
+import type { AdminUserRow, Department, UserRole } from "@/types/database";
 
 export interface DepartmentFormData {
   name: string;
@@ -20,6 +20,11 @@ interface AdminDepartmentModalProps {
   onSubmit: (data: DepartmentFormData, existingId?: string) => Promise<void>;
   department: Department | null;
   users: AdminUserRow[];
+  onQuickProvisionUser?: (options: {
+    defaultRole: UserRole;
+    defaultDepartmentId?: string;
+    onCreated: (user: AdminUserRow) => void;
+  }) => void;
   isSubmitting?: boolean;
 }
 
@@ -29,6 +34,7 @@ export function AdminDepartmentModal({
   onSubmit,
   department,
   users,
+  onQuickProvisionUser,
   isSubmitting = false,
 }: AdminDepartmentModalProps) {
   const [name, setName] = useState("");
@@ -97,6 +103,7 @@ export function AdminDepartmentModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      maxWidth="lg"
       title={department ? `Edit Department (${department.code})` : "Register Academic Department"}
       description="Configure department identity, primary HOD, and leave-cover Acting HOD."
     >
@@ -141,18 +148,66 @@ export function AdminDepartmentModal({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Select
-            label="Primary HOD"
-            value={hodUserId}
-            onChange={setHodUserId}
-            options={facultyOptions}
-          />
-          <Select
-            label="Acting HOD (Leave Cover)"
-            value={actingHodUserId}
-            onChange={setActingHodUserId}
-            options={facultyOptions}
-          />
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-xs font-semibold text-zinc-900 whitespace-nowrap">Primary HOD</span>
+              {onQuickProvisionUser && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onQuickProvisionUser({
+                      defaultRole: "hod",
+                      defaultDepartmentId: department?.id,
+                      onCreated: (createdUser) => {
+                        if (["hod", "staff", "fic"].includes(createdUser.role)) {
+                          setHodUserId(createdUser.id);
+                        }
+                      },
+                    })
+                  }
+                  className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                >
+                  + New HOD
+                </button>
+              )}
+            </div>
+            <Select
+              aria-label="Primary HOD"
+              value={hodUserId}
+              onChange={setHodUserId}
+              options={facultyOptions}
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-xs font-semibold text-zinc-900 whitespace-nowrap">Acting HOD</span>
+              {onQuickProvisionUser && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onQuickProvisionUser({
+                      defaultRole: "staff",
+                      defaultDepartmentId: department?.id,
+                      onCreated: (createdUser) => {
+                        if (["hod", "staff", "fic"].includes(createdUser.role)) {
+                          setActingHodUserId(createdUser.id);
+                        }
+                      },
+                    })
+                  }
+                  className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                >
+                  + New Staff
+                </button>
+              )}
+            </div>
+            <Select
+              aria-label="Acting HOD"
+              value={actingHodUserId}
+              onChange={setActingHodUserId}
+              options={facultyOptions}
+            />
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50 border border-zinc-200/80 text-xs">

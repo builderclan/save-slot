@@ -192,7 +192,7 @@ export function AdminCommunityDetailPanel({
     () => [
       { value: "", label: "Unassigned (No Lead)" },
       ...eligibleUsers
-        .filter((u) => ["lead", "staff"].includes(u.role))
+        .filter((u) => u.role === "lead")
         .map((u) => ({
           value: u.id,
           label: `${u.full_name} (${u.role.toUpperCase()})`,

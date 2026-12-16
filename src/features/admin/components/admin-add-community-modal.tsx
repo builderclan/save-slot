@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import type { AdminUserRow, CommunityScope, EventCategory } from "@/types/database";
+import type { AdminUserRow, CommunityScope, EventCategory, UserRole } from "@/types/database";
 
 export interface NewCommunityData {
   name: string;
@@ -24,6 +24,10 @@ interface AdminAddCommunityModalProps {
   onClose: () => void;
   onSubmit: (data: NewCommunityData) => Promise<void>;
   eligibleUsers: AdminUserRow[];
+  onQuickProvisionUser?: (options: {
+    defaultRole: UserRole;
+    onCreated: (user: AdminUserRow) => void;
+  }) => void;
   isSubmitting?: boolean;
 }
 
@@ -54,6 +58,7 @@ export function AdminAddCommunityModal({
   onClose,
   onSubmit,
   eligibleUsers,
+  onQuickProvisionUser,
   isSubmitting = false,
 }: AdminAddCommunityModalProps) {
   const [name, setName] = useState("");
@@ -99,7 +104,7 @@ export function AdminAddCommunityModal({
     () => [
       { value: "", label: "Unassigned (No Lead Yet)" },
       ...eligibleUsers
-        .filter((u) => ["lead", "staff"].includes(u.role))
+        .filter((u) => u.role === "lead")
         .map((u) => ({ value: u.id, label: `${u.full_name} (${u.role.toUpperCase()})` })),
     ],
     [eligibleUsers]
@@ -233,12 +238,35 @@ export function AdminAddCommunityModal({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <Select
-            label="Primary Student Lead"
-            value={leadUserId}
-            onChange={setLeadUserId}
-            options={leadOptions}
-          />
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-semibold text-zinc-900">Primary Student Lead</span>
+              {onQuickProvisionUser && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onQuickProvisionUser({
+                      defaultRole: "lead",
+                      onCreated: (createdUser) => {
+                        if (createdUser.role === "lead") {
+                          setLeadUserId(createdUser.id);
+                        }
+                      },
+                    })
+                  }
+                  className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                >
+                  + New Lead
+                </button>
+              )}
+            </div>
+            <Select
+              aria-label="Primary Student Lead"
+              value={leadUserId}
+              onChange={setLeadUserId}
+              options={leadOptions}
+            />
+          </div>
 
           <div>
             <label htmlFor="add-community-logo" className="block text-xs font-semibold text-zinc-900 mb-1">
@@ -261,14 +289,60 @@ export function AdminAddCommunityModal({
             <label className="text-xs font-semibold text-zinc-900">
               Faculty-in-Charge (Multi-FIC)
             </label>
-            <span className="text-[11px] text-zinc-500">
-              {ficUserIds.length} selected
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="text-[11px] text-zinc-500">
+                {ficUserIds.length} selected
+              </span>
+              {onQuickProvisionUser && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onQuickProvisionUser({
+                      defaultRole: "fic",
+                      onCreated: (createdUser) => {
+                        if (["fic", "staff", "hod"].includes(createdUser.role)) {
+                          setFicUserIds((prev) =>
+                            prev.includes(createdUser.id)
+                              ? prev
+                              : [...prev, createdUser.id]
+                          );
+                        }
+                      },
+                    })
+                  }
+                  className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+                >
+                  + New FIC
+                </button>
+              )}
+            </div>
           </div>
           {facultyFicPool.length === 0 ? (
-            <p className="text-xs text-zinc-500 px-3 py-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50">
-              No faculty accounts available yet. Provision Staff or FIC users first.
-            </p>
+            <div className="text-xs text-zinc-500 px-3 py-2.5 rounded-xl border border-dashed border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2">
+              <span>No faculty accounts available yet.</span>
+              {onQuickProvisionUser && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onQuickProvisionUser({
+                      defaultRole: "fic",
+                      onCreated: (createdUser) => {
+                        if (["fic", "staff", "hod"].includes(createdUser.role)) {
+                          setFicUserIds((prev) =>
+                            prev.includes(createdUser.id)
+                              ? prev
+                              : [...prev, createdUser.id]
+                          );
+                        }
+                      },
+                    })
+                  }
+                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700 shrink-0 cursor-pointer"
+                >
+                  + Provision FIC
+                </button>
+              )}
+            </div>
           ) : (
             <div className="max-h-32 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded-xl border border-zinc-200/80 bg-zinc-50/70">
               {facultyFicPool.map((u) => {

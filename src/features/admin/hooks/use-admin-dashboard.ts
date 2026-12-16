@@ -478,10 +478,10 @@ export function useAdminDashboard() {
 
   // User Handlers
   const handleCreateUser = useCallback(
-    async (data: NewUserData) => {
+    async (data: NewUserData): Promise<AdminUserRow> => {
       setIsSubmittingModal(true);
       try {
-        await adminApi.createUser({
+        const res = await adminApi.createUser({
           fullName: data.fullName,
           email: data.email,
           password: data.password,
@@ -490,6 +490,8 @@ export function useAdminDashboard() {
           departmentId: data.departmentId || null,
           communityAssignments: data.communityAssignments,
         });
+        sectionEpochsRef.current.users += 1;
+        setUsers((prev) => upsertById(prev, res.user));
         const refreshed = await loadData(true);
         setShowAddUserModal(false);
         if (refreshed !== "superseded") {
@@ -500,6 +502,7 @@ export function useAdminDashboard() {
             refreshed === "ok" ? "success" : "error",
           );
         }
+        return res.user;
       } catch (err) {
         showNotice(
           err instanceof Error ? err.message : "Failed to create user",

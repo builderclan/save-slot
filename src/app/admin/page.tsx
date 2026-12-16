@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
-import type { Department } from "@/types/database";
+import type { AdminUserRow, Department, UserRole } from "@/types/database";
 import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
 import { AdminEventsView } from "@/features/admin/components/admin-events-view";
 import { AdminOverviewView } from "@/features/admin/components/admin-overview-view";
@@ -76,6 +76,22 @@ const AdminConfirmDeleteModal = dynamic(
 function AdminConsoleContent() {
   const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
   const [detailRefreshTrigger, setDetailRefreshTrigger] = useState(0);
+  const quickProvisionSessionRef = useRef(0);
+  const [quickProvision, setQuickProvision] = useState<{
+    sessionId: number;
+    defaultRole: UserRole;
+    defaultDepartmentId?: string;
+    onCreated: (user: AdminUserRow) => void;
+  } | null>(null);
+
+  const openQuickProvision = (options: {
+    defaultRole: UserRole;
+    defaultDepartmentId?: string;
+    onCreated: (user: AdminUserRow) => void;
+  }) => {
+    const sessionId = ++quickProvisionSessionRef.current;
+    setQuickProvision({ ...options, sessionId });
+  };
 
   const {
     activeTab,
@@ -343,6 +359,7 @@ function AdminConsoleContent() {
         onSubmit={handleSaveDepartment}
         department={editingDepartment}
         users={eligibleUsers}
+        onQuickProvisionUser={openQuickProvision}
         isSubmitting={isSubmittingModal}
       />
 
@@ -362,15 +379,36 @@ function AdminConsoleContent() {
         onClose={() => setShowAddCommunityModal(false)}
         onSubmit={handleCreateCommunity}
         eligibleUsers={eligibleUsers}
+        onQuickProvisionUser={openQuickProvision}
         isSubmitting={isSubmittingModal}
       />
 
       <AdminAddUserModal
-        isOpen={showAddUserModal}
-        onClose={() => setShowAddUserModal(false)}
-        onSubmit={handleCreateUser}
+        isOpen={showAddUserModal || Boolean(quickProvision)}
+        onClose={() => {
+          quickProvisionSessionRef.current += 1;
+          setShowAddUserModal(false);
+          setQuickProvision(null);
+        }}
+        onSubmit={async (data) => {
+          const activeSessionId = quickProvision?.sessionId;
+          const onCreatedCallback = quickProvision?.onCreated;
+          const created = await handleCreateUser(data);
+          if (
+            activeSessionId !== undefined &&
+            onCreatedCallback &&
+            activeSessionId === quickProvisionSessionRef.current
+          ) {
+            onCreatedCallback(created);
+            setQuickProvision((prev) =>
+              prev?.sessionId === activeSessionId ? null : prev
+            );
+          }
+        }}
         communities={communities}
         departments={departments}
+        defaultRole={quickProvision?.defaultRole}
+        defaultDepartmentId={quickProvision?.defaultDepartmentId}
         isSubmitting={isSubmittingModal}
       />
 

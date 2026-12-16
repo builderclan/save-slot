@@ -20,9 +20,11 @@ export interface NewUserData {
 interface AdminAddUserModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: NewUserData) => Promise<void>;
+  onSubmit: (data: NewUserData) => Promise<unknown>;
   communities: AdminCommunityRow[];
   departments: Department[];
+  defaultRole?: UserRole;
+  defaultDepartmentId?: string;
   isSubmitting?: boolean;
 }
 
@@ -41,6 +43,8 @@ export function AdminAddUserModal({
   onClose,
   onSubmit,
   departments,
+  defaultRole = "staff",
+  defaultDepartmentId = "",
   isSubmitting = false,
 }: AdminAddUserModalProps) {
   const [fullName, setFullName] = useState("");
@@ -57,11 +61,11 @@ export function AdminAddUserModal({
       setEmail("");
       setPassword("");
       setShowPassword(false);
-      setRole("staff");
+      setRole(defaultRole);
       setDesignation("");
-      setDepartmentId("");
+      setDepartmentId(defaultDepartmentId);
     }
-  }, [isOpen]);
+  }, [isOpen, defaultRole, defaultDepartmentId]);
 
   const departmentOptions = useMemo(
     () => [
@@ -88,6 +92,7 @@ export function AdminAddUserModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      disabled={isSubmitting}
       title="Provision User Account"
       description="Create a college faculty, executive, FIC, student lead, or IT admin account."
       maxWidth="xl"
