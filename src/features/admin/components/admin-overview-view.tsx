@@ -291,7 +291,7 @@ export function AdminOverviewView({
                         key={dept.id}
                         type="button"
                         onClick={() => onSelectDepartment(dept.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                        className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                       >
                         <span>{dept.code || dept.name}</span>
                         <ChevronRight className="w-3 h-3 text-zinc-400" aria-hidden="true" />
@@ -337,7 +337,7 @@ export function AdminOverviewView({
                         key={comm.id}
                         type="button"
                         onClick={() => onSelectCommunity(comm.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                        className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                       >
                         <span>{comm.name}</span>
                         <ChevronRight className="w-3 h-3 text-zinc-400" aria-hidden="true" />

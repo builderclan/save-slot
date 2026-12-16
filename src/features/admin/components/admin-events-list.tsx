@@ -125,15 +125,15 @@ export function AdminEventsList({
               </div>
 
               {/* Actions */}
-              <div className="shrink-0 flex items-center gap-1">
+              <div className="shrink-0 flex items-center gap-1.5">
                 {onPreviewEvent && (
                   <button
                     type="button"
                     onClick={() => onPreviewEvent(ev)}
                     aria-label={`Preview ${ev.title}`}
-                    className="p-1.5 rounded-lg border border-zinc-200/90 bg-white text-zinc-500 hover:text-indigo-600 hover:bg-zinc-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    className="w-11 h-11 flex items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-500 hover:text-indigo-600 hover:bg-zinc-50 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                   >
-                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Eye className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
                 <button
@@ -141,9 +141,9 @@ export function AdminEventsList({
                   disabled={actionInProgress === ev.id}
                   onClick={() => onDeleteEvent(ev.id)}
                   aria-label={`Delete ${ev.title}`}
-                  className="p-1.5 rounded-lg border border-zinc-200/90 bg-white text-zinc-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                  className="w-11 h-11 flex items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-[0.98] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             </div>

@@ -154,7 +154,8 @@ export function AdminSidebar({
       )}
 
       {/* Grouped Navigation */}
-      <nav className="flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 w-full scrollbar-none no-scrollbar">
+      <div className="relative lg:contents">
+        <nav className="flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 w-full pr-6 lg:pr-0 scrollbar-none no-scrollbar">
         {navGroups.map((group, groupIdx) => (
           <div key={group.label} className="flex lg:flex-col gap-1 lg:gap-0.5 shrink-0 lg:shrink">
             {collapsed ? (
@@ -196,7 +197,7 @@ export function AdminSidebar({
                   aria-current={isActive ? "page" : undefined}
                   title={collapsed ? itemAriaLabel : undefined}
                   onClick={() => onTabChange(item.id)}
-                  className={`shrink-0 lg:shrink h-9 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center gap-1.5 lg:gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                  className={`shrink-0 lg:shrink h-11 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center gap-1.5 lg:gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
                     collapsed
                       ? "px-2 lg:px-0 lg:w-10 lg:mx-auto justify-between lg:justify-center"
                       : "px-2 lg:px-3 justify-between"
@@ -235,7 +236,12 @@ export function AdminSidebar({
             })}
           </div>
         ))}
-      </nav>
+        </nav>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none lg:hidden absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white via-white/85 to-transparent"
+        />
+      </div>
     </aside>
   );
 }
