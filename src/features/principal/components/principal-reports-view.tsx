@@ -97,24 +97,28 @@ export function PrincipalReportsView({
   const visibleEvents = reportFilter === "pending" ? reportEvents : completedReportEvents;
 
   return (
-    <div className="flex-1 p-4 sm:p-6 lg:p-8 space-y-5 overflow-y-auto">
-      <div className="pb-4 border-b border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold text-zinc-900 tracking-tight">
-            Post-Event Closure Reports
-          </h2>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Verify pending NAAC/NBA closure reports or revisit completed reports for corrections.
-          </p>
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
+      <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <h3 className="text-base font-bold text-zinc-900 tracking-tight">
+            Closure Reports
+          </h3>
+          <span
+            role="status"
+            aria-atomic="true"
+            className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
+          >
+            {visibleEvents.length} {reportFilter === "pending" ? "pending" : "completed"}
+          </span>
         </div>
 
-        <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1 text-xs shrink-0 self-start">
+        <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs shrink-0 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setReportFilter("pending")}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap ${
               reportFilter === "pending"
-                ? "bg-white text-zinc-900 shadow-2xs"
+                ? "bg-white text-zinc-900 shadow-2xs font-semibold"
                 : "text-zinc-500 hover:text-zinc-800"
             }`}
           >
@@ -123,9 +127,9 @@ export function PrincipalReportsView({
           <button
             type="button"
             onClick={() => setReportFilter("completed")}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap ${
               reportFilter === "completed"
-                ? "bg-white text-zinc-900 shadow-2xs"
+                ? "bg-white text-zinc-900 shadow-2xs font-semibold"
                 : "text-zinc-500 hover:text-zinc-800"
             }`}
           >
@@ -135,21 +139,21 @@ export function PrincipalReportsView({
       </div>
 
       {visibleEvents.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-12 text-center space-y-2">
-          <FileCheck2 className="w-8 h-8 text-zinc-300 mx-auto" />
+        <div className="px-6 py-16 text-center space-y-2">
+          <FileCheck2 className="w-8 h-8 text-zinc-300 mx-auto" aria-hidden="true" />
           <p className="text-sm font-semibold text-zinc-800">
             {reportFilter === "pending"
               ? "No closure reports pending executive verification"
               : "No completed closure reports yet"}
           </p>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-500 max-w-sm mx-auto">
             {reportFilter === "pending"
               ? "Reports verified by HOD/FIC or submitted directly will appear here."
               : "Verified closure reports appear here so you can revisit or reopen them later."}
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-zinc-200/90 bg-white divide-y divide-zinc-100 overflow-hidden">
+        <div className="divide-y divide-zinc-100 bg-white">
           {visibleEvents.map((ev) => {
             const isBusy = busyIds.has(ev.id);
             const totalParticipants = ev.report
@@ -160,7 +164,7 @@ export function PrincipalReportsView({
             return (
               <div
                 key={ev.id}
-                className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-zinc-50/70 transition-colors"
+                className="px-4 sm:px-6 md:px-10 lg:px-12 py-4.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-zinc-50/70 transition-colors"
               >
                 <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
