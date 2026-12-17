@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
+  format,
   parseISO,
   isToday,
+  isValid,
   isWeekend,
   isWithinInterval,
   addDays,
@@ -64,10 +66,16 @@ export function useNoticeBoard({
   const [error, setError] = useState<string | null>(null);
 
   const calendar = useCalendar();
-  const activeDate = calendar?.activeDate || new Date();
-  const setActiveDate = calendar?.setActiveDate || (() => {});
+  const activeDate = useMemo(() => calendar?.activeDate || new Date(), [calendar?.activeDate]);
+  const setActiveDate = useMemo(
+    () => calendar?.setActiveDate || (() => {}),
+    [calendar?.setActiveDate]
+  );
   const viewMode = calendar?.viewMode || "month";
-  const setViewMode = calendar?.setViewMode || (() => {});
+  const setViewMode = useMemo(
+    () => calendar?.setViewMode || (() => {}),
+    [calendar?.setViewMode]
+  );
   const search = calendar?.search || "";
   const setSearch = useMemo(
     () => calendar?.setSearch || (() => {}),
@@ -89,6 +97,83 @@ export function useNoticeBoard({
 
   // Selected event for detail modal
   const [selectedEvent, setSelectedEvent] = useState<CampusEvent | null>(null);
+  const hasHydratedUrlRef = useRef(false);
+
+  // Hydrate calendar view, date, and filters from URL params on mount
+  useEffect(() => {
+    if (typeof window === "undefined" || hasHydratedUrlRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+
+    const urlView = params.get("view");
+    if (urlView === "month" || urlView === "week" || urlView === "cards") {
+      setViewMode(urlView);
+    }
+
+    const urlDate = params.get("date");
+    if (urlDate) {
+      const parsed = parseISO(urlDate);
+      if (isValid(parsed)) {
+        setActiveDate(parsed);
+      }
+    }
+
+    const urlOrigin = params.get("origin");
+    if (
+      urlOrigin === "college" ||
+      urlOrigin === "department" ||
+      urlOrigin === "community_internal" ||
+      urlOrigin === "community_external"
+    ) {
+      setSelectedOrigin(urlOrigin);
+    }
+
+    const urlDept = params.get("dept");
+    if (urlDept) {
+      setSelectedDepartmentId(urlDept);
+    }
+
+    const urlHorizon = params.get("horizon");
+    if (urlHorizon === "today" || urlHorizon === "week" || urlHorizon === "weekend") {
+      setSelectedHorizon(urlHorizon);
+    }
+
+    const urlQuery = params.get("q");
+    if (urlQuery) {
+      setSearch(urlQuery);
+    }
+
+    hasHydratedUrlRef.current = true;
+  }, [setViewMode, setActiveDate, setSearch]);
+
+  // Keep URL search params synced with active view, date, and filters
+  useEffect(() => {
+    if (typeof window === "undefined" || !hasHydratedUrlRef.current) return;
+    const url = new URL(window.location.href);
+
+    if (viewMode !== "month") url.searchParams.set("view", viewMode);
+    else url.searchParams.delete("view");
+
+    if (!isToday(activeDate)) url.searchParams.set("date", format(activeDate, "yyyy-MM-dd"));
+    else url.searchParams.delete("date");
+
+    if (selectedOrigin !== "all") url.searchParams.set("origin", selectedOrigin);
+    else url.searchParams.delete("origin");
+
+    if (selectedDepartmentId !== "all") url.searchParams.set("dept", selectedDepartmentId);
+    else url.searchParams.delete("dept");
+
+    if (selectedHorizon !== "all") url.searchParams.set("horizon", selectedHorizon);
+    else url.searchParams.delete("horizon");
+
+    if (search.trim()) url.searchParams.set("q", search.trim());
+    else url.searchParams.delete("q");
+
+    const next = url.pathname + (url.search ? url.search : "");
+    const current = window.location.pathname + window.location.search;
+    if (next !== current) {
+      window.history.replaceState({}, "", next);
+    }
+  }, [viewMode, activeDate, selectedOrigin, selectedDepartmentId, selectedHorizon, search]);
 
   const handleCloseDetailModal = useCallback(() => {
     setSelectedEvent(null);
@@ -159,7 +244,7 @@ export function useNoticeBoard({
     return events.filter((ev) => {
       // 1. Search Query
       if (search.trim() !== "") {
-        const q = search.toLowerCase();
+        const q = search.trim().toLowerCase();
         const matchesTitle = ev.title.toLowerCase().includes(q);
         const matchesDesc = ev.description.toLowerCase().includes(q);
         const matchesClub = ev.community?.name.toLowerCase().includes(q) || false;
