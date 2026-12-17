@@ -3,15 +3,17 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
-import type { AdminUserRow, Department, UserRole } from "@/types/database";
+import type { AdminUserRow, CampusEvent, Department, UserRole } from "@/types/database";
 import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
 import { AdminEventsView } from "@/features/admin/components/admin-events-view";
 import { AdminOverviewView } from "@/features/admin/components/admin-overview-view";
 import { useAdminDashboard } from "@/features/admin/hooks/use-admin-dashboard";
 
-const EventDetailModal = dynamic(
-  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
-  { ssr: false }
+const InternalEventDetailView = dynamic(
+  () =>
+    import("@/features/events/components/internal-event-detail-view").then(
+      (m) => m.InternalEventDetailView
+    )
 );
 const DepartmentTeamModal = dynamic(
   () => import("@/components/department-team-modal").then((m) => m.DepartmentTeamModal),
@@ -75,6 +77,7 @@ const AdminConfirmDeleteModal = dynamic(
 
 function AdminConsoleContent() {
   const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<CampusEvent | null>(null);
   const [detailRefreshTrigger, setDetailRefreshTrigger] = useState(0);
   const quickProvisionSessionRef = useRef(0);
   const [quickProvision, setQuickProvision] = useState<{
@@ -132,8 +135,6 @@ function AdminConsoleContent() {
     setEditingDepartment,
     deleteTarget,
     setDeleteTarget,
-    previewEvent,
-    setPreviewEvent,
     publishedCount,
     archivedCount,
     nowTimestamp,
@@ -333,19 +334,29 @@ function AdminConsoleContent() {
             />
           )}
 
-          {activeTab === "all-events" && (
-            <AdminEventsView
-              allEvents={allEvents}
-              onDeleteEvent={requestDeleteEvent}
-              onPreviewEvent={setPreviewEvent}
-              initialScope={initialEventsScope}
-              initialStatusFilter={initialEventsStatusFilter}
-              nowTimestamp={nowTimestamp}
-              onRefresh={() => loadData(true)}
-              isRefreshing={isRefreshing}
-              actionInProgress={actionInProgress}
-            />
-          )}
+          {activeTab === "all-events" &&
+            (selectedEvent ? (
+              <InternalEventDetailView
+                event={selectedEvent}
+                coordinator={null}
+                backHref="/admin?tab=all-events"
+                backLabel="Master Calendar"
+                onBack={() => setSelectedEvent(null)}
+                embedded
+              />
+            ) : (
+              <AdminEventsView
+                allEvents={allEvents}
+                onDeleteEvent={requestDeleteEvent}
+                onPreviewEvent={setSelectedEvent}
+                initialScope={initialEventsScope}
+                initialStatusFilter={initialEventsStatusFilter}
+                nowTimestamp={nowTimestamp}
+                onRefresh={() => loadData(true)}
+                isRefreshing={isRefreshing}
+                actionInProgress={actionInProgress}
+              />
+            ))}
         </div>
       </div>
 
@@ -460,8 +471,6 @@ function AdminConsoleContent() {
         }}
         isDeleting={Boolean(actionInProgress && deleteTarget?.id === actionInProgress)}
       />
-
-      <EventDetailModal event={previewEvent} onClose={() => setPreviewEvent(null)} />
     </div>
   );
 }

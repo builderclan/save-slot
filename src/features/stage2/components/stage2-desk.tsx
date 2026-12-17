@@ -29,10 +29,6 @@ import { Modal } from "@/components/ui/modal";
 import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
 import { stage2Api } from "../api";
 
-const EventDetailModal = dynamic(
-  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
-  { ssr: false }
-);
 const DepartmentTeamModal = dynamic(
   () => import("@/components/department-team-modal").then((m) => m.DepartmentTeamModal),
   { ssr: false }
@@ -69,7 +65,6 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
   const [revisingReportEvent, setRevisingReportEvent] = useState<CampusEvent | null>(null);
   const [revisionRemarks, setRevisionRemarks] = useState("");
   const [revisionError, setRevisionError] = useState<string | null>(null);
-  const [previewEvent, setPreviewEvent] = useState<CampusEvent | null>(null);
   const [notice, setNotice] = useState<{ type: "success" | "error"; message: string } | null>(
     null
   );
@@ -521,12 +516,12 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
                       </span>
                     </div>
 
-                    <h3
-                      onClick={() => setPreviewEvent(ev)}
-                      className="text-sm font-bold text-zinc-900 hover:text-indigo-600 cursor-pointer truncate"
+                    <Link
+                      href={`/events/${ev.id}`}
+                      className="block text-sm font-bold text-zinc-900 hover:text-indigo-600 truncate"
                     >
                       {ev.title}
-                    </h3>
+                    </Link>
 
                     <div className="flex flex-wrap items-center gap-3.5 text-xs text-zinc-500">
                       <span className="inline-flex items-center gap-1">
@@ -575,14 +570,13 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewEvent(ev)}
-                      className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 cursor-pointer"
+                    <Link
+                      href={`/events/${ev.id}`}
+                      className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5"
                     >
                       <Eye className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>Preview</span>
-                    </button>
+                      <span>Full Details</span>
+                    </Link>
 
                     {activeTab === "reports" && ev.status === "pending_report_verification" && (
                       <>
@@ -713,8 +707,6 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
           </div>
         </form>
       </Modal>
-
-      <EventDetailModal event={previewEvent} onClose={() => setPreviewEvent(null)} />
 
       {/* Closure Report Revision Remarks Modal */}
       <RevisionRemarksModal

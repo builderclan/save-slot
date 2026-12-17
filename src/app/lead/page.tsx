@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Calendar,
   Plus,
@@ -39,12 +40,9 @@ const ClosureReportModal = dynamic(
   () => import("@/features/lead/components/closure-report-modal").then((m) => m.ClosureReportModal),
   { ssr: false }
 );
-const EventDetailModal = dynamic(
-  () => import("@/features/events/components/event-detail-modal").then((m) => m.EventDetailModal),
-  { ssr: false }
-);
 
 function LeadWorkspaceContent() {
+  const router = useRouter();
   const {
     user,
     overdueReports,
@@ -64,8 +62,6 @@ function LeadWorkspaceContent() {
     setIsProposeOpen,
     editingEvent,
     setEditingEvent,
-    previewEvent,
-    setPreviewEvent,
     selectedRejectedEvent,
     setSelectedRejectedEvent,
     withdrawingEvent,
@@ -240,7 +236,7 @@ function LeadWorkspaceContent() {
             setEditingEvent(e);
             setIsProposeOpen(true);
           }}
-          onPreview={(e: CampusEvent) => setPreviewEvent(e)}
+          onPreview={(e: CampusEvent) => router.push(`/events/${e.id}`)}
           onShowRejectionNotice={(e: CampusEvent) => setSelectedRejectedEvent(e)}
           onSubmitDraft={handleSubmitDraft}
           onCancelPublished={(e: CampusEvent) => setCancellingEvent(e)}
@@ -300,12 +296,6 @@ function LeadWorkspaceContent() {
           }}
         />
       )}
-
-      {/* Public Event Detail Preview Modal */}
-      <EventDetailModal
-        event={previewEvent}
-        onClose={() => setPreviewEvent(null)}
-      />
 
       {/* Feedback & Rejection Reason Modal */}
       {selectedRejectedEvent && (
