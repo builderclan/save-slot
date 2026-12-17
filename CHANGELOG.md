@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Navbar Profile Dropdown**: Fixed the truncated role badge in the desktop avatar menu (`"Campus"` → `"IT Admin"`, `"College"` → `"Principal"`, `"Head"` → `"HOD"`, etc.), removed duplicate center-bar navigation links, and added a **Reset Password** shortcut alongside destructive-hover **Sign out**.
 - **Student Lead Role Enforcement & Admin Modal Polish**: Restricted community Student Lead selectors and `POST`/`PATCH /api/admin/communities` validation to `lead` accounts only, and widened `AdminDepartmentModal` (`maxWidth="lg"`) with single-line `Acting HOD` labels so dropdowns align cleanly.
 - **Lead Workspace Pending Filter**: Clicking the "Pending Review" card now shows events in `pending_stage2`, `pending_executive`, and `needs_reschedule` instead of an empty list.
 
