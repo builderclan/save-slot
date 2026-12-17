@@ -98,7 +98,7 @@ export function EventCard({ event, onSelect }: EventCardProps) {
               <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 leading-tight pt-1">
                 {format(startDate, "MMM")}
               </span>
-              <span className="text-base font-extrabold text-zinc-900 leading-none pb-1">
+              <span className="text-base font-bold text-zinc-900 leading-none pb-1">
                 {format(startDate, "d")}
               </span>
             </div>
@@ -108,7 +108,7 @@ export function EventCard({ event, onSelect }: EventCardProps) {
               <h3 className="text-sm font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors line-clamp-2 leading-snug">
                 {event.title}
               </h3>
-              <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 font-mono">
+              <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 <span className="truncate font-medium">
                   {isSameDayEvent

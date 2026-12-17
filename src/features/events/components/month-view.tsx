@@ -16,6 +16,7 @@ import {
 import { X, Calendar as CalendarIcon, Clock, MapPin } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { CATEGORY_STYLES, CategoryBadge } from "./category-badge";
+import { getEventHostLabel } from "./event-origin-badge";
 
 interface MonthViewProps {
   events: CampusEvent[];
@@ -147,7 +148,7 @@ export function MonthView({
   const selectedDayEvents = getEventsForDay(activeDate);
 
   return (
-    <div className="w-full h-full bg-white flex flex-col select-none min-h-0 overflow-hidden">
+    <div className="w-full h-full bg-white flex flex-col select-none min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Weekday Names Header */}
       <div className="grid grid-cols-7 border-b border-zinc-200/80 divide-x divide-zinc-200/80 text-center py-2 bg-white text-xs font-semibold text-zinc-500 shrink-0 sticky top-0 z-10 shadow-2xs">
         <div><span className="sm:hidden">Sun</span><span className="hidden sm:inline">Sunday</span></div>
@@ -369,7 +370,7 @@ export function MonthView({
                     <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
                     <span className="truncate">{ev.venue?.name || ev.location_name}</span>
                     <span className="text-zinc-300">•</span>
-                    <span className="text-zinc-600 font-medium truncate">{ev.community?.name}</span>
+                    <span className="text-zinc-600 font-medium truncate">{getEventHostLabel(ev)}</span>
                   </div>
                 </div>
               );
@@ -439,7 +440,7 @@ export function MonthView({
                     <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
                     <span className="truncate">{ev.venue?.name || ev.location_name}</span>
                     <span className="text-zinc-300">•</span>
-                    <span className="text-zinc-600 font-medium truncate">{ev.community?.name}</span>
+                    <span className="text-zinc-600 font-medium truncate">{getEventHostLabel(ev)}</span>
                   </div>
                 </div>
               ))}

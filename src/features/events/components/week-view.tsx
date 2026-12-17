@@ -13,6 +13,7 @@ import {
 import { MapPin, Clock, Calendar as CalendarIcon } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { CATEGORY_STYLES, CategoryBadge } from "./category-badge";
+import { getEventHostLabel } from "./event-origin-badge";
 
 interface WeekViewProps {
   events: CampusEvent[];
@@ -28,11 +29,11 @@ function toDate(val: string | Date): Date {
 export function WeekView({
   events,
   onSelectEvent,
-  currentDate = new Date(),
+  currentDate,
   onDateChange,
 }: WeekViewProps) {
-  const activeDate = currentDate;
-  const [selectedMobileDay, setSelectedMobileDay] = useState<Date>(activeDate);
+  const [internalDate, setInternalDate] = useState<Date>(() => currentDate ?? new Date());
+  const activeDate = currentDate ?? internalDate;
 
   const weekStart = startOfWeek(activeDate);
   const weekEnd = endOfWeek(activeDate);
@@ -63,12 +64,12 @@ export function WeekView({
   );
 
   const handleSelectDay = (day: Date) => {
-    setSelectedMobileDay(day);
+    setInternalDate(day);
     onDateChange?.(day);
   };
 
   // Events for active mobile day
-  const mobileDayEvents = getEventsForDay(selectedMobileDay);
+  const mobileDayEvents = getEventsForDay(activeDate);
 
   return (
     <div className="w-full h-full bg-white flex flex-col flex-1 select-none min-h-0 overflow-hidden">
@@ -81,7 +82,7 @@ export function WeekView({
           <div className="grid grid-cols-7 gap-1">
             {days.map((day) => {
               const dayEvents = getEventsForDay(day);
-              const isSelected = isSameDay(day, selectedMobileDay);
+              const isSelected = isSameDay(day, activeDate);
               const isCurrentDay = isToday(day);
 
               return (
@@ -128,7 +129,7 @@ export function WeekView({
           <div className="flex items-center gap-2">
             <CalendarIcon className="w-4 h-4 text-zinc-700" />
             <h3 className="text-xs font-semibold text-zinc-900">
-              {format(selectedMobileDay, "EEEE, MMMM d, yyyy")}
+              {format(activeDate, "EEEE, MMMM d, yyyy")}
             </h3>
           </div>
           <span className="text-[11px] font-medium text-zinc-500">
@@ -159,7 +160,7 @@ export function WeekView({
                 >
                   <div className="flex items-center justify-between mb-2">
                     <CategoryBadge category={ev.category} size="sm" showDot />
-                    <span className="text-xs font-medium text-zinc-600 flex items-center gap-1 font-mono">
+                    <span className="text-xs font-medium text-zinc-600 flex items-center gap-1 tabular-nums">
                       <Clock className="w-3.5 h-3.5 text-zinc-400" />
                       {startStr} – {endStr}
                     </span>
@@ -173,7 +174,7 @@ export function WeekView({
                     <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
                     <span className="truncate">{ev.venue?.name || ev.location_name}</span>
                     <span className="text-zinc-300">•</span>
-                    <span className="text-zinc-600 font-medium truncate">{ev.community?.name}</span>
+                    <span className="text-zinc-600 font-medium truncate">{getEventHostLabel(ev)}</span>
                   </div>
                 </div>
               );
@@ -251,12 +252,12 @@ export function WeekView({
                         }}
                         className={`p-2.5 rounded-xl border ${catStyle.border} ${catStyle.bg} hover:shadow-2xs transition-all cursor-pointer group`}
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className={`text-[10px] font-semibold ${catStyle.text} flex items-center gap-1`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${catStyle.dot}`} />
-                            {ev.category}
+                        <div className="flex items-center justify-between gap-1.5 mb-1">
+                          <span className={`text-[10px] font-semibold ${catStyle.text} flex items-center gap-1 min-w-0 truncate`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${catStyle.dot} shrink-0`} />
+                            <span className="truncate">{ev.category}</span>
                           </span>
-                          <span className="text-[10px] text-zinc-500 font-mono">
+                          <span className="text-[10px] text-zinc-500 tabular-nums whitespace-nowrap shrink-0">
                             {startStr}
                           </span>
                         </div>

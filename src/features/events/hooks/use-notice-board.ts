@@ -220,7 +220,7 @@ export function useNoticeBoard({
       }
 
       // 4. Category multi-select
-      if (selectedCategories.length > 0 && !selectedCategories.includes(ev.category)) {
+      if (!selectedCategories.includes(ev.category)) {
         return false;
       }
 

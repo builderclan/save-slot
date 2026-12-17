@@ -271,7 +271,10 @@ export function NoticeBoardClient({
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-zinc-400 pointer-events-none" />
             <input
+              id="mobile-calendar-search"
+              name="search"
               type="text"
+              aria-label="Search events by club or venue"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search club or venue..."
@@ -359,6 +362,9 @@ export function NoticeBoardClient({
 
         {/* Search Input */}
         <Input
+          id="desktop-calendar-search"
+          name="search"
+          aria-label="Search events by club or venue"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search club or venue..."
@@ -558,11 +564,11 @@ export function NoticeBoardClient({
       {/* ============================================================== */}
       <section
         style={{ height: "100%", maxHeight: "100%" }}
-        className="flex-1 flex flex-col min-w-0 min-h-0 bg-white overflow-hidden"
+        className="flex-1 flex flex-col min-w-0 min-h-0 bg-white overflow-y-auto lg:overflow-hidden"
       >
         <div
           style={{ height: "100%", maxHeight: "100%" }}
-          className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white"
+          className="flex-1 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden bg-white"
         >
           {loading ? (
             <div className="p-16 text-center">
@@ -636,9 +642,9 @@ export function NoticeBoardClient({
               {viewMode === "cards" && (
                 <div
                   style={{ height: "100%", maxHeight: "100%" }}
-                  className="flex-1 min-h-0 overflow-y-auto p-6"
+                  className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6"
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
                     {filteredEvents.map((event) => (
                       <EventCard
                         key={event.id}
