@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { format, parseISO, differenceInMinutes, isSameDay } from "date-fns";
 import {
   X,
@@ -22,6 +23,7 @@ import { CategoryBadge } from "./category-badge";
 import { EventOriginBadge, getEventHostLabel } from "./event-origin-badge";
 import { getGoogleCalendarUrl, downloadIcsFile } from "@/lib/calendar-export";
 import { formatDisplayName } from "@/lib/utils";
+import { useAuth } from "@/context/auth-context";
 
 interface EventDetailModalProps {
   event: CampusEvent | null;
@@ -39,6 +41,7 @@ function isElementVisible(el: HTMLElement): boolean {
 }
 
 export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
   const [imageError, setImageError] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -478,26 +481,39 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
             </button>
           </div>
 
-          {/* Primary Action Button */}
-          {event.external_registration_url ? (
-            <a
-              href={event.external_registration_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-[0.98]"
-            >
-              <span>Register & RSVP</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          ) : (
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 sm:py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition-all shadow-2xs cursor-pointer text-center active:scale-[0.98]"
-            >
-              Close
-            </button>
-          )}
+          {/* Primary & Internal Actions */}
+          <div className="flex items-center gap-2">
+            {user && (
+              <Link
+                href={`/events/${event.id}`}
+                onClick={onClose}
+                className="px-3 py-2 sm:py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-700 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 whitespace-nowrap"
+              >
+                <span>Full Details</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </Link>
+            )}
+
+            {event.external_registration_url ? (
+              <a
+                href={event.external_registration_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-[0.98]"
+              >
+                <span>Register &amp; RSVP</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition-all shadow-2xs cursor-pointer text-center active:scale-[0.98]"
+              >
+                Close
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

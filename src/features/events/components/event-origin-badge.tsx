@@ -27,11 +27,11 @@ export function EventOriginBadge({ event, showScope = true }: EventOriginBadgePr
   }
 
   if (event.origin_type === "department") {
-    const code = event.department?.code || "Dept";
+    const label = event.department?.code ? `Dept · ${event.department.code}` : "Department";
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-teal-200 bg-teal-50/90 text-teal-800 text-[10px] font-semibold whitespace-nowrap">
         <Building2 className="w-2.5 h-2.5 text-teal-600 shrink-0" />
-        <span>Dept · {code}</span>
+        <span>{label}</span>
       </span>
     );
   }
