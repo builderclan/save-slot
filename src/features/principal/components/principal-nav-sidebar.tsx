@@ -155,11 +155,12 @@ export function PrincipalNavSidebar({
           </div>
         )}
 
-        <nav
-          role="tablist"
-          aria-label="Principal desk view switcher"
-          className="flex-1 min-w-0 flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 scrollbar-none no-scrollbar"
-        >
+        <div className="relative flex-1 min-w-0 lg:contents">
+          <nav
+            role="tablist"
+            aria-label="Principal desk view switcher"
+            className="flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 w-full pr-6 lg:pr-0 scrollbar-none no-scrollbar"
+          >
           {navGroups.map((group, groupIdx) => (
             <div
               key={group.label}
@@ -206,7 +207,7 @@ export function PrincipalNavSidebar({
                     aria-current={isActive ? "page" : undefined}
                     title={collapsed ? itemTitle : undefined}
                     onClick={() => onTabChange(item.id)}
-                    className={`shrink-0 lg:shrink h-10 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                    className={`shrink-0 lg:shrink h-11 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
                       collapsed
                         ? "px-2.5 lg:px-0 lg:w-10 lg:mx-auto justify-between lg:justify-center"
                         : "px-2.5 lg:px-3 justify-between"
@@ -245,14 +246,19 @@ export function PrincipalNavSidebar({
               })}
             </div>
           ))}
-        </nav>
+          </nav>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none lg:hidden absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white via-white/85 to-transparent"
+          />
+        </div>
 
         {onCreateCollegeEvent && (
           <button
             type="button"
             onClick={onCreateCollegeEvent}
             title="Schedule College Event"
-            className="lg:hidden shrink-0 ml-2 pl-2.5 border-l border-zinc-200/70 h-7 flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 whitespace-nowrap cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
+            className="lg:hidden shrink-0 ml-1 pl-2.5 border-l border-zinc-200/70 h-11 min-w-[44px] flex items-center justify-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 whitespace-nowrap cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 rounded"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Event</span>

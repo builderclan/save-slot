@@ -174,8 +174,14 @@ export function PrincipalInboxView({
                     <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-400">
                       <span className="truncate max-w-[120px]">{ev.venue?.name}</span>
                       <span className="text-[10px] text-zinc-300">•</span>
-                      <span className="text-[10px] text-emerald-800 font-semibold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 shrink-0">
-                        ✓ Safe Slot
+                      <span
+                        className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border shrink-0 ${
+                          leadNotice < 7
+                            ? "text-amber-800 bg-amber-50 border-amber-200"
+                            : "text-emerald-800 bg-emerald-50 border-emerald-200"
+                        }`}
+                      >
+                        {leadNotice < 7 ? `${leadNotice}d notice` : "✓ Safe Slot"}
                       </span>
                     </div>
                   </div>
@@ -325,8 +331,12 @@ export function PrincipalInboxView({
                   <div className="font-semibold text-zinc-900 mt-1">
                     {activeEvent.venue?.name || "Campus Venue"}
                   </div>
-                  <div className="text-zinc-500 mt-0.5">
-                    {activeEvent.venue?.building} • Capacity: {activeEvent.venue?.capacity || "N/A"}
+                  <div className="text-zinc-500 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                    <span>{activeEvent.venue?.building}</span>
+                    <span aria-hidden="true">•</span>
+                    <span className="whitespace-nowrap">
+                      Capacity: {activeEvent.venue?.capacity || "N/A"}
+                    </span>
                   </div>
                 </div>
 

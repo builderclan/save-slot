@@ -31,7 +31,11 @@ export function PrincipalReportsView({
   onNotify,
   onSelectEvent,
 }: PrincipalReportsViewProps) {
-  const [reportFilter, setReportFilter] = useState<"pending" | "completed">("pending");
+  const [reportFilter, setReportFilter] = useState<"pending" | "completed">(() =>
+    reportEvents.length === 0 && completedReportEvents.length > 0
+      ? "completed"
+      : "pending"
+  );
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
   const [revisingEvent, setRevisingEvent] = useState<CampusEvent | null>(null);
   const [revisionRemarks, setRevisionRemarks] = useState("");
@@ -204,8 +208,11 @@ export function PrincipalReportsView({
                     {ev.report && (
                       <span className="inline-flex items-center gap-1">
                         <Users className="w-3.5 h-3.5 text-zinc-400" />
-                        {totalParticipants} participants · ₹
-                        {Number(ev.report.actual_fund_used ?? 0).toLocaleString("en-IN")} used
+                        {totalParticipants} participants ·{" "}
+                        {Number(ev.report.actual_fund_used ?? 0) === 0 &&
+                        ev.report.funding_source === "No Cost"
+                          ? "No cost"
+                          : `₹${Number(ev.report.actual_fund_used ?? 0).toLocaleString("en-IN")} used`}
                       </span>
                     )}
                   </div>

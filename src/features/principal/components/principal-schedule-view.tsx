@@ -256,7 +256,7 @@ export function PrincipalScheduleView({
                 type="text"
                 value={calendarSearch}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search events, clubs, venues..."
+                placeholder="Search events, clubs…"
                 aria-label="Search campus schedule"
                 className="w-full pl-8.5 pr-8 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 placeholder:text-zinc-500 focus-visible:outline-none focus:bg-white focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-500/20 transition-colors h-8"
               />
@@ -481,7 +481,7 @@ export function PrincipalScheduleView({
                                 className="font-medium text-zinc-700 truncate max-w-[150px]"
                                 title={ev.community?.name || "Campus Community"}
                               >
-                                {ev.community?.name || "—"}
+                                {ev.community?.name || "Campus Community"}
                               </span>
                             </div>
                           </td>

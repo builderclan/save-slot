@@ -142,13 +142,13 @@ export function PrincipalHistoryList({
       {/* DESKTOP CARDLESS DATA TABLE (md+) */}
       <div className="hidden md:block bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-zinc-700 border-collapse">
-            <thead className="text-zinc-500 text-[11px] font-medium border-b border-zinc-200/80 select-none">
+          <table className="w-full min-w-[880px] table-fixed text-left text-xs text-zinc-700 border-collapse">
+            <thead className="text-zinc-500 text-[11px] font-semibold tracking-wide border-b border-zinc-200/80 select-none">
               <tr>
                 <th
                   scope="col"
                   onClick={() => onSort("title")}
-                  className="py-3 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 cursor-pointer hover:text-zinc-900 transition-colors group/th"
+                  className="w-[22%] py-3.5 px-3 first:pl-6 lg:first:pl-8 cursor-pointer hover:text-zinc-900 transition-colors group/th"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Event & Category</span>
@@ -158,7 +158,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("club")}
-                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
+                  className="w-[15%] py-3.5 px-3 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Host Club</span>
@@ -168,7 +168,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("scheduled")}
-                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
+                  className="w-[17%] py-3.5 px-3 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Scheduled For</span>
@@ -178,7 +178,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("verdict")}
-                  className="py-3 px-3 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
+                  className="w-[11%] py-3.5 px-3 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Verdict</span>
@@ -188,7 +188,7 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("reviewer")}
-                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
+                  className="w-[15%] py-3.5 px-3 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Decision Author</span>
@@ -198,14 +198,14 @@ export function PrincipalHistoryList({
                 <th
                   scope="col"
                   onClick={() => onSort("decision_date")}
-                  className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th min-w-[260px]"
+                  className="w-[16%] py-3.5 px-3 cursor-pointer hover:text-zinc-900 transition-colors group/th"
                 >
                   <div className="flex items-center gap-1.5">
                     <span>Decision & Remarks</span>
                     {renderSortIndicator("decision_date")}
                   </div>
                 </th>
-                <th scope="col" className="py-3 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right w-12">
+                <th scope="col" className="w-10 py-3.5 px-3 last:pr-6 lg:last:pr-8 text-right">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -221,7 +221,7 @@ export function PrincipalHistoryList({
                     onClick={() => onSelectEvent(ev)}
                     className="hover:bg-zinc-50/80 transition-colors cursor-pointer group"
                   >
-                    <td className="py-4 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 max-w-xs">
+                    <td className="py-4 px-3 first:pl-6 lg:first:pl-8 min-w-0">
                       <div
                         className="font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors truncate text-xs"
                         title={ev.title}
@@ -233,13 +233,13 @@ export function PrincipalHistoryList({
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
+                    <td className="py-2.5 px-3 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         <div className="w-5 h-5 rounded-md bg-zinc-100 border border-zinc-200 flex items-center justify-center text-[9px] font-bold text-zinc-600 shrink-0">
                           {getClubInitials(ev.community?.name)}
                         </div>
                         <span
-                          className="font-medium text-zinc-700 truncate max-w-[150px]"
+                          className="font-medium text-zinc-700 truncate"
                           title={ev.community?.name || "Campus Community"}
                         >
                           {ev.community?.name || "Campus Community"}
@@ -247,18 +247,18 @@ export function PrincipalHistoryList({
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-zinc-800 font-medium text-xs">
+                    <td className="py-2.5 px-3 min-w-0">
+                      <div className="flex items-center gap-1.5 text-zinc-800 font-medium text-xs whitespace-nowrap">
                         <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         <span>{format(parseISO(ev.start_time), "MMM d, yyyy")}</span>
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500">
+                      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500 min-w-0">
                         <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
-                        <span className="truncate max-w-[120px]" title={ev.venue?.name || "Venue"}>
+                        <span className="truncate" title={ev.venue?.name || "Venue"}>
                           {ev.venue?.name || "Campus Venue"}
                         </span>
-                        <span className="text-zinc-300">•</span>
-                        <span>{format(parseISO(ev.start_time), "h:mm a")}</span>
+                        <span className="text-zinc-300 shrink-0">•</span>
+                        <span className="shrink-0">{format(parseISO(ev.start_time), "h:mm a")}</span>
                       </div>
                     </td>
 
@@ -284,33 +284,33 @@ export function PrincipalHistoryList({
                       </span>
                     </td>
 
-                    <td className="py-2.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
+                    <td className="py-2.5 px-3 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         <div className="w-6 h-6 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center text-[10px] font-bold text-zinc-700 shrink-0">
                           {getInitials(ev.reviewer?.full_name)}
                         </div>
                         <div className="min-w-0">
                           <div
-                            className="font-medium text-zinc-900 text-xs truncate max-w-[130px]"
+                            className="font-medium text-zinc-900 text-xs truncate"
                             title={formatDisplayName(ev.reviewer?.full_name) || "Campus Executive"}
                           >
                             {formatDisplayName(ev.reviewer?.full_name) || "Campus Executive"}
                           </div>
-                          <div className="text-[10px] text-zinc-400 leading-tight">
+                          <div className="text-[10px] text-zinc-400 leading-tight truncate">
                             {getRoleLabel(ev.reviewer?.role)}
                           </div>
                         </div>
                       </div>
                     </td>
 
-                    <td className="py-2.5 px-4 min-w-[280px] max-w-lg">
+                    <td className="py-2.5 px-3 min-w-0">
                       <div className="text-[11px] font-medium text-zinc-500">
                         {format(parseISO(decisionTimestamp), "MMM d, yyyy")}
                       </div>
                       <div className="mt-0.5 text-[11px] leading-relaxed">
                         {ev.status === "rejected" ? (
                           <p
-                            className="text-rose-700 font-medium italic break-words"
+                            className="text-rose-700 font-medium italic line-clamp-2 break-words"
                             title={ev.rejection_reason || "Declined without remarks"}
                           >
                             &ldquo;{ev.rejection_reason || "Declined without remarks"}&rdquo;
@@ -321,7 +321,7 @@ export function PrincipalHistoryList({
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right">
+                    <td className="py-4 px-3 last:pr-6 lg:last:pr-8 text-right">
                       <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all inline-block" />
                     </td>
                   </tr>
