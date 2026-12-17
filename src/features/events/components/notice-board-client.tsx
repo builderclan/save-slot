@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useRef, Suspense } from "react";
+import { useEffect, useMemo, useRef, Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
@@ -9,19 +9,19 @@ import {
   X,
   Filter,
   SlidersHorizontal,
-  PanelLeftClose,
   Calendar as CalendarIcon,
   CalendarDays,
   LayoutGrid,
 } from "lucide-react";
 import { CampusEvent, Department, Venue, EventCategory } from "@/types/database";
-import { Button, Input } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { MiniCalendar } from "./mini-calendar";
 import { SidebarCategoryFilter } from "./sidebar-category-filter";
 import { SidebarHorizonFilter } from "./sidebar-horizon-filter";
 import { SidebarOriginFilter } from "./sidebar-origin-filter";
+import { DesktopFilterBar } from "./desktop-filter-bar";
 import { MonthView } from "./month-view";
-import { EventCard } from "./event-card";
+import { BoardAgendaView } from "./board-agenda-view";
 
 const WeekView = dynamic(() => import("./week-view").then((m) => m.WeekView));
 const EventDetailModal = dynamic(
@@ -37,7 +37,6 @@ import {
   NOTICE_BOARD_CATEGORIES as CATEGORIES,
   type UserSessionState,
 } from "../hooks/use-notice-board";
-import { useCalendar } from "@/context/calendar-context";
 
 export { type UserSessionState };
 
@@ -119,11 +118,6 @@ export function NoticeBoardClient({
     initialDepartments,
     initialUserSession,
   });
-
-  const calendar = useCalendar();
-  const [localSidebarOpen, setLocalSidebarOpen] = useState(true);
-  const isSidebarOpen = calendar?.isSidebarOpen ?? localSidebarOpen;
-  const toggleSidebar = calendar?.toggleSidebar ?? (() => setLocalSidebarOpen((p) => !p));
 
   const mobileFiltersTriggerRef = useRef<HTMLButtonElement | null>(null);
   const mobileFiltersModalRef = useRef<HTMLDivElement | null>(null);
@@ -211,7 +205,7 @@ export function NoticeBoardClient({
     (search.trim() ? 1 : 0);
 
   return (
-    <div className="calendar-shell w-full flex-1 flex flex-col lg:flex-row bg-white min-h-0 relative">
+    <div className="calendar-shell w-full flex-1 flex flex-col bg-white min-h-0 relative">
       {/* Mobile Secondary Bar (Visible only on < lg) */}
       <div className="lg:hidden border-b border-zinc-200/80 bg-white shrink-0">
         {/* On mobile (< md), show the dedicated View Switcher */}
@@ -325,128 +319,31 @@ export function NoticeBoardClient({
       </div>
 
       {/* ============================================================== */}
-      {/* DESKTOP LEFT SIDEBAR (Utility Command Rail) */}
+      {/* DESKTOP SLIM FILTER BAR (Visible only on lg+) */}
       {/* ============================================================== */}
-      <aside
-        className={`hidden lg:flex flex-col border-r border-zinc-200/70 bg-white transition-all duration-200 shrink-0 select-none overflow-y-auto ${
-          isSidebarOpen ? "w-72 px-3.5 py-2.5 gap-2.5" : "w-0 p-0 border-r-0 overflow-hidden"
-        }`}
-      >
-        {/* Sidebar Header & Collapse Toggle */}
-        <div className="flex items-center justify-between px-0.5">
-          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
-            Events Explorer
-          </span>
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title="Collapse sidebar"
-            className="w-6 h-6 rounded-md hover:bg-zinc-100 flex items-center justify-center text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
-            aria-label="Collapse sidebar"
-          >
-            <PanelLeftClose className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Primary Action Button */}
-        {isPrivileged && (
-          <button
-            type="button"
-            onClick={handleCreateEventClick}
-            className="w-full h-9 px-3 rounded-[10px] border border-indigo-200/80 bg-[#eef0ff]/70 hover:bg-[#eef0ff] text-indigo-600 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors active:scale-[0.98]"
-          >
-            <Plus className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Create Event</span>
-          </button>
-        )}
-
-        {/* Search Input */}
-        <Input
-          id="desktop-calendar-search"
-          name="search"
-          aria-label="Search events by club or venue"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search club or venue..."
-          leftIcon={<Search className="w-3.5 h-3.5 text-zinc-400" />}
-          rightElement={
-            search ? (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer p-0.5"
-                aria-label="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : undefined
-          }
-          className="bg-zinc-50/70 text-xs py-1.5"
-        />
-
-        {/* Mini Calendar */}
-        <div className="pt-2.5 border-t border-zinc-200/70">
-          <MiniCalendar
-            currentDate={activeDate}
-            onSelectDate={(newDate) => setActiveDate(newDate)}
-          />
-        </div>
-
-        {/* Category Filter with Live Counts & 'Only' isolation */}
-        <div className="pt-2.5 border-t border-zinc-200/70">
-          <SidebarCategoryFilter
-            categories={CATEGORIES}
-            selectedCategories={selectedCategories as EventCategory[]}
-            onToggleCategory={toggleCategory as (cat: EventCategory) => void}
-            onSelectAll={selectAllCategories}
-            onClear={clearCategories}
-            onSelectOnly={handleSelectOnlyCategory}
-            categoryCounts={categoryCounts}
-          />
-        </div>
-
-        {/* Origin & Department Filter */}
-        <div className="pt-2.5 border-t border-zinc-200/70">
-          <SidebarOriginFilter
-            selectedOrigin={selectedOrigin}
-            onChangeOrigin={setSelectedOrigin}
-            selectedDepartmentId={selectedDepartmentId}
-            onChangeDepartmentId={setSelectedDepartmentId}
-            departments={departments}
-            idPrefix="desktop"
-          />
-        </div>
-
-        {/* Time Horizon Filter */}
-        <div className="pt-2.5 border-t border-zinc-200/70">
-          <SidebarHorizonFilter
-            selectedHorizon={selectedHorizon}
-            onChangeHorizon={setSelectedHorizon}
-          />
-        </div>
-
-        {/* Desktop Sidebar Bottom Status */}
-        <div className="mt-auto pt-2.5 border-t border-zinc-200/70 flex flex-col gap-0.5 pb-0.5">
-          <div className="flex items-center justify-between text-[11px]">
-            <a
-              href="https://builderclan.org"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-zinc-600 hover:text-indigo-600 transition-colors inline-flex items-center gap-1"
-              title="Visit BuilderClan (builderclan.org)"
-            >
-              <span>SaveSlot by BuilderClan</span>
-            </a>
-            <span className="inline-flex items-center gap-1.5 text-zinc-500 font-medium text-[10px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Active
-            </span>
-          </div>
-          <p className="text-[10px] text-zinc-400 leading-tight">
-            Automated conflict-prevention enabled for all campus venues.
-          </p>
-        </div>
-      </aside>
+      <DesktopFilterBar
+        search={search}
+        onChangeSearch={setSearch}
+        categories={CATEGORIES}
+        selectedCategories={selectedCategories as EventCategory[]}
+        onToggleCategory={toggleCategory as (cat: EventCategory) => void}
+        onSelectAllCategories={selectAllCategories}
+        onClearCategories={clearCategories}
+        onSelectOnlyCategory={handleSelectOnlyCategory}
+        categoryCounts={categoryCounts}
+        selectedOrigin={selectedOrigin}
+        onChangeOrigin={setSelectedOrigin}
+        selectedDepartmentId={selectedDepartmentId}
+        onChangeDepartmentId={setSelectedDepartmentId}
+        departments={departments}
+        selectedHorizon={selectedHorizon}
+        onChangeHorizon={setSelectedHorizon}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+        filteredCount={filteredEvents.length}
+        isPrivileged={isPrivileged}
+        onCreateEventClick={handleCreateEventClick}
+      />
 
       {/* ============================================================== */}
       {/* MOBILE FILTER BOTTOM SHEET (< lg) */}
@@ -562,14 +459,8 @@ export function NoticeBoardClient({
       {/* ============================================================== */}
       {/* MAIN CALENDAR SECTION (Month/Week/Board Views) */}
       {/* ============================================================== */}
-      <section
-        style={{ height: "100%", maxHeight: "100%" }}
-        className="flex-1 flex flex-col min-w-0 min-h-0 bg-white overflow-y-auto lg:overflow-hidden"
-      >
-        <div
-          style={{ height: "100%", maxHeight: "100%" }}
-          className="flex-1 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden bg-white"
-        >
+      <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-white overflow-y-auto lg:overflow-hidden">
+        <div className="flex-1 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden bg-white">
           {loading ? (
             <div className="p-16 text-center">
               <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
@@ -640,20 +531,12 @@ export function NoticeBoardClient({
               )}
 
               {viewMode === "cards" && (
-                <div
-                  style={{ height: "100%", maxHeight: "100%" }}
-                  className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
-                    {filteredEvents.map((event) => (
-                      <EventCard
-                        key={event.id}
-                        event={event}
-                        onSelect={(ev) => setSelectedEvent(ev)}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <BoardAgendaView
+                  events={filteredEvents}
+                  onSelectEvent={(ev) => setSelectedEvent(ev)}
+                  hasActiveFilters={hasActiveFilters}
+                  onResetFilters={handleResetFilters}
+                />
               )}
             </>
           )}

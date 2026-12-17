@@ -150,19 +150,19 @@ export function MonthView({
   return (
     <div className="w-full h-full bg-white flex flex-col select-none min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Weekday Names Header */}
-      <div className="grid grid-cols-7 border-b border-zinc-200/80 divide-x divide-zinc-200/80 text-center py-2 bg-white text-xs font-semibold text-zinc-500 shrink-0 sticky top-0 z-10 shadow-2xs">
-        <div><span className="sm:hidden">Sun</span><span className="hidden sm:inline">Sunday</span></div>
-        <div><span className="sm:hidden">Mon</span><span className="hidden sm:inline">Monday</span></div>
-        <div><span className="sm:hidden">Tue</span><span className="hidden sm:inline">Tuesday</span></div>
-        <div><span className="sm:hidden">Wed</span><span className="hidden sm:inline">Wednesday</span></div>
-        <div><span className="sm:hidden">Thu</span><span className="hidden sm:inline">Thursday</span></div>
-        <div><span className="sm:hidden">Fri</span><span className="hidden sm:inline">Friday</span></div>
-        <div><span className="sm:hidden">Sat</span><span className="hidden sm:inline">Saturday</span></div>
+      <div className="grid grid-cols-7 border-b border-zinc-200/70 divide-x divide-zinc-200/70 text-center py-2 bg-white text-[11px] font-semibold uppercase tracking-wider text-zinc-400 shrink-0 sticky top-0 z-10">
+        <div><span className="sm:hidden">Sun</span><span className="hidden sm:inline">Sun</span></div>
+        <div><span className="sm:hidden">Mon</span><span className="hidden sm:inline">Mon</span></div>
+        <div><span className="sm:hidden">Tue</span><span className="hidden sm:inline">Tue</span></div>
+        <div><span className="sm:hidden">Wed</span><span className="hidden sm:inline">Wed</span></div>
+        <div><span className="sm:hidden">Thu</span><span className="hidden sm:inline">Thu</span></div>
+        <div><span className="sm:hidden">Fri</span><span className="hidden sm:inline">Fri</span></div>
+        <div><span className="sm:hidden">Sat</span><span className="hidden sm:inline">Sat</span></div>
       </div>
 
       {/* Days Grid: Compact on mobile (< lg), full-height flex-1 on desktop (lg+) */}
       <div
-        className="calendar-month-grid grid grid-cols-7 divide-x divide-y divide-zinc-200/80 bg-white flex-1 min-h-0 overflow-hidden"
+        className="calendar-month-grid grid grid-cols-7 divide-x divide-y divide-zinc-200/70 bg-white flex-1 min-h-0 overflow-hidden"
         style={{
           ["--week-rows" as string]: weekCount,
         }}
@@ -186,25 +186,25 @@ export function MonthView({
                   handleDateChange(day);
                 }
               }}
-              className={`min-h-[46px] sm:min-h-[64px] lg:min-h-0 h-full p-1 sm:p-1.5 lg:p-2 flex flex-col transition-colors cursor-pointer group focus:outline-none focus:bg-zinc-50/80 overflow-hidden ${
+              className={`min-h-[46px] sm:min-h-[64px] lg:min-h-0 h-full p-1 sm:p-1.5 flex flex-col transition-colors cursor-pointer group focus:outline-none focus:bg-zinc-50/80 overflow-hidden ${
                 !isCurrentMonth ? "bg-zinc-50/40 text-zinc-400" : "hover:bg-zinc-50/70"
               }`}
             >
               {/* Day header inside cell */}
-              <div className="text-center mb-1 sm:mb-1.5 flex items-center justify-center">
+              <div className="text-center mb-1 flex items-center justify-center">
                 {isSelected ? (
-                  <span className="h-6 sm:h-7 px-1.5 sm:px-2 min-w-6 sm:min-w-7 rounded-lg bg-indigo-600 text-white font-bold text-[11px] sm:text-xs flex items-center justify-center shadow-xs">
+                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-600 text-white font-semibold text-[11px] tabular-nums flex items-center justify-center shadow-2xs">
                     {isDay1 ? format(day, "MMM d") : format(day, "d")}
                   </span>
                 ) : isCurrentDay ? (
-                  <span className="h-6 sm:h-7 px-1.5 sm:px-2 min-w-6 sm:min-w-7 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[11px] sm:text-xs flex items-center justify-center border border-indigo-200/90">
+                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-50 text-indigo-700 font-semibold text-[11px] tabular-nums flex items-center justify-center border border-indigo-200/90">
                     {isDay1 ? format(day, "MMM d") : format(day, "d")}
                   </span>
                 ) : (
                   <span
-                    className={`text-[11px] sm:text-xs font-semibold px-1 sm:px-2 py-0.5 rounded-md ${
+                    className={`h-6 px-1.5 min-w-6 text-[11px] font-medium tabular-nums rounded-md flex items-center justify-center ${
                       isCurrentMonth
-                        ? "text-zinc-800 group-hover:text-indigo-600"
+                        ? "text-zinc-700 group-hover:text-indigo-600"
                         : "text-zinc-400"
                     }`}
                   >
@@ -215,7 +215,7 @@ export function MonthView({
 
               {/* Event Chips inside Day Cell */}
               <div className="flex-1 overflow-hidden mt-0.5">
-                {/* Desktop (lg+): Full readable chips with time & title */}
+                {/* Desktop (lg+): Compact hairline pills with category dot, time & title */}
                 <div className="hidden lg:block space-y-1">
                   {dayEvents.slice(0, 3).map((ev) => {
                     const startTime = format(toDate(ev.start_time), "h:mm a");
@@ -223,6 +223,7 @@ export function MonthView({
                       bg: "bg-indigo-50/80",
                       text: "text-indigo-700",
                       border: "border-indigo-100",
+                      dot: "bg-indigo-500",
                     };
 
                     return (
@@ -233,13 +234,14 @@ export function MonthView({
                           e.stopPropagation();
                           onSelectEvent(ev);
                         }}
-                        className={`w-full text-left px-2 py-1 rounded-md text-[11px] font-medium truncate block transition-all ${catStyle.bg} ${catStyle.text} border ${catStyle.border} hover:opacity-90 hover:shadow-2xs cursor-pointer`}
+                        className={`w-full text-left px-1.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1.5 transition-all ${catStyle.bg} ${catStyle.text} border ${catStyle.border} hover:brightness-95 cursor-pointer`}
                         title={`${startTime} ${ev.title} (${ev.venue?.name || ev.location_name})`}
                       >
-                        <span className="font-semibold text-[10px] opacity-80 mr-1">
+                        <span className={`w-1.5 h-1.5 rounded-full ${catStyle.dot} shrink-0`} />
+                        <span className="text-[10px] font-medium opacity-75 tabular-nums shrink-0">
                           {startTime}
                         </span>
-                        <span>{ev.title}</span>
+                        <span className="truncate">{ev.title}</span>
                       </button>
                     );
                   })}
@@ -318,26 +320,26 @@ export function MonthView({
       </div>
 
       {/* Selected Day Agenda (Visible on Mobile & Tablet: lg:hidden) */}
-      <div className="lg:hidden border-t border-zinc-200/80 bg-zinc-50/50 p-4 sm:p-5">
-        <div className="flex items-center justify-between mb-3">
+      <div className="lg:hidden border-t border-zinc-200/70 bg-white">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-zinc-50/70 border-b border-zinc-200/70">
           <div className="flex items-center gap-2">
-            <CalendarIcon className="w-4 h-4 text-zinc-700" />
-            <h3 className="text-xs sm:text-sm font-semibold text-zinc-900">
+            <CalendarIcon className="w-3.5 h-3.5 text-zinc-600" />
+            <h3 className="text-xs font-semibold text-zinc-900">
               {format(activeDate, "EEEE, MMM d, yyyy")}
             </h3>
           </div>
-          <span className="text-[11px] font-medium text-zinc-500">
+          <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
             {selectedDayEvents.length} {selectedDayEvents.length === 1 ? "event" : "events"}
           </span>
         </div>
 
         {selectedDayEvents.length === 0 ? (
-          <div className="py-6 px-4 text-center rounded-xl border border-dashed border-zinc-200 bg-white text-zinc-400">
+          <div className="py-8 px-4 text-center text-zinc-400">
             <p className="text-xs font-medium text-zinc-600">No events scheduled on this day</p>
             <p className="text-[11px] text-zinc-400 mt-0.5">Tap another date with colored dots above</p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-zinc-200/70">
             {selectedDayEvents.map((ev) => {
               const startTime = format(toDate(ev.start_time), "h:mm a");
               const endTime = format(toDate(ev.end_time), "h:mm a");
@@ -354,16 +356,16 @@ export function MonthView({
                       onSelectEvent(ev);
                     }
                   }}
-                  className="p-3 rounded-xl border border-zinc-200/80 bg-white hover:border-zinc-300 hover:shadow-xs active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                  className="px-4 py-3 bg-white hover:bg-zinc-50/80 active:bg-slate-100/70 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between mb-1.5">
                     <CategoryBadge category={ev.category} size="sm" showDot />
-                    <span className="text-xs font-medium text-zinc-600 flex items-center gap-1">
+                    <span className="text-[11px] font-medium text-zinc-600 tabular-nums flex items-center gap-1">
                       <Clock className="w-3 h-3 text-zinc-400" />
                       {startTime} – {endTime}
                     </span>
                   </div>
-                  <h4 className="text-xs font-semibold text-zinc-900 mb-1">
+                  <h4 className="text-[13px] font-semibold text-zinc-900 mb-1 leading-snug">
                     {ev.title}
                   </h4>
                   <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">

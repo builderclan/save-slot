@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Calendar as CalendarIcon,
@@ -7,6 +8,7 @@ import {
   LayoutGrid,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   GraduationCap,
   Shield,
   Building2,
@@ -15,6 +17,7 @@ import {
 import { format, startOfWeek, endOfWeek, isSameMonth, isSameYear } from "date-fns";
 import { useCalendar } from "@/context/calendar-context";
 import type { AuthUser } from "@/context/auth-context";
+import { MiniCalendar } from "@/features/events/components/mini-calendar";
 
 function getDateHeading(
   date: Date,
@@ -41,18 +44,76 @@ function getDateHeading(
  */
 export function CalendarDateControls() {
   const calendar = useCalendar();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+
+    const handlePointerDown = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPickerOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [pickerOpen]);
+
   if (!calendar) return null;
 
   return (
     <div className="flex items-center gap-1 sm:gap-2.5 border-l border-zinc-200/80 pl-2 sm:pl-3 min-w-0">
-      <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 tracking-tight select-none truncate">
-        <span className="md:hidden">
-          {getDateHeading(calendar.activeDate, calendar.viewMode, true)}
-        </span>
-        <span className="hidden md:inline">
-          {getDateHeading(calendar.activeDate, calendar.viewMode, false)}
-        </span>
-      </h2>
+      <div className="relative min-w-0" ref={pickerRef}>
+        <button
+          type="button"
+          onClick={() => setPickerOpen((prev) => !prev)}
+          aria-expanded={pickerOpen}
+          aria-haspopup="dialog"
+          title="Jump to date"
+          className="inline-flex items-center gap-1 px-1.5 py-1 -ml-1.5 rounded-lg hover:bg-zinc-100/80 transition-colors cursor-pointer min-w-0"
+        >
+          <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 tracking-tight select-none truncate">
+            <span className="md:hidden">
+              {getDateHeading(calendar.activeDate, calendar.viewMode, true)}
+            </span>
+            <span className="hidden md:inline">
+              {getDateHeading(calendar.activeDate, calendar.viewMode, false)}
+            </span>
+          </h2>
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform duration-150 ${
+              pickerOpen ? "rotate-180 text-zinc-600" : ""
+            }`}
+          />
+        </button>
+
+        {pickerOpen && (
+          <div
+            role="dialog"
+            aria-label="Jump to date"
+            className="absolute left-0 top-full mt-2 w-64 p-3 rounded-xl border border-zinc-200/90 bg-white shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150"
+          >
+            <MiniCalendar
+              currentDate={calendar.activeDate}
+              onSelectDate={(newDate) => {
+                calendar.setActiveDate(newDate);
+                setPickerOpen(false);
+              }}
+            />
+          </div>
+        )}
+      </div>
 
       <div className="flex items-center gap-0.5 shrink-0">
         <button
