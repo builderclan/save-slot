@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Public Calendar (`/`) Redesign**: Redesigned the root campus notice board into a full-width layout by removing the left sidebar in favor of a slim `DesktopFilterBar` (search, multi-select `Categories` popover, origin, department, and horizon filters), a clickable `MiniCalendar` date-picker popover on the navbar date heading, URL-synced view/date/filter state (`?view=`, `?date=`, `?origin=`, `?dept=`, `?horizon=`, `?q=`), hairline `MonthView` and `WeekView` grids, edge-to-edge mobile day agendas, and `BoardAgendaView` with a **Cards | List** density toggle.
 - **Desk Event Inspection**: Removed `EventDetailModal` from Principal Desk, Admin Console, HOD/FIC Stage 2 Desk, and Lead/Staff Workspace in favor of inline desk detail views and `/events/[id]`, while keeping the public `EventDetailModal` on `/`.
 
 - **Unified Master Calendar & Archive**: Consolidated the separate `Event Archive` sidebar tab into `Master Calendar` (`AdminEventsView`) using an **Active / Archive / All** scope toggle with `?tab=archive` URL compatibility, refreshed timestamp evaluation on reload, and tightened mobile sidebar tab spacing.
