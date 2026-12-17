@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Internal Event Detail Page (`/events/[id]`) & Inline Desk Views**: Added an auth-gated two-column event detail view (`InternalEventDetailView`) displaying full schedule, venue, organizers/audience, budget/finance, `Post-Event Closure Report` (prioritized immediately after `Overview` when submitted), `Approval & Audit Trail`, `Mentors`, and a **Printable Dossier** link. Embedded the view inline inside Principal Desk (`?event=<id>`) and Admin Console (`Master Calendar`) with background dossier hydration (`GET /api/reports/events/[id]`), routed Stage 2 and Lead workspaces to `/events/[id]`, and added a signed-in **Full Details** link to `EventDetailModal`.
+
 - **Inline User Provisioning in Admin Setup Modals**: Added `+ New HOD` / `+ New Staff` triggers in `AdminDepartmentModal` and `+ New Lead` / `+ New FIC` triggers in `AdminAddCommunityModal` so admins can provision accounts without losing modal context, with stacked-dialog `Escape`/`Tab` scoping and automatic selection of eligible created users.
 - **Admin Console Overview (`?tab=overview`)**: Added a two-column **Console Overview** as the default `/admin` landing view (`AdminOverviewView`) featuring a prioritized **Needs Attention** queue (unassigned department HODs, communities missing a Lead or FIC, events awaiting approval or rescheduling, and inactive venues with 1-click entity chips and `?status=pending` deep links), **Quick Actions** wired to creation modals, and a compact **System Summary**.
 - **Admin Community Detail Workspace**: Clicking a community in `/admin` now opens a centered, tabbed detail panel (`?tab=communities&community=<id>`) with inline Student Lead and Multi-FIC assignment, **Members**, **Events** (`All` / `Active` filter), and **Settings** (inline profile/links form + Danger Zone), backed by `GET /api/admin/communities/[id]` returning bounded members and recent events.
@@ -16,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Audience Conflict Refinement**: Event audiences now combine department scope, student-year selection, and separate Faculty/Staff groups. Audience clash warnings compare actual intersecting populations (for example, ECE 1st years do not clash with CSE 1st years or ECE 2nd years); College events target the full campus.
 
 ### Changed
+
+- **Desk Event Inspection**: Removed `EventDetailModal` from Principal Desk, Admin Console, HOD/FIC Stage 2 Desk, and Lead/Staff Workspace in favor of inline desk detail views and `/events/[id]`, while keeping the public `EventDetailModal` on `/`.
 
 - **Unified Master Calendar & Archive**: Consolidated the separate `Event Archive` sidebar tab into `Master Calendar` (`AdminEventsView`) using an **Active / Archive / All** scope toggle with `?tab=archive` URL compatibility, refreshed timestamp evaluation on reload, and tightened mobile sidebar tab spacing.
 - **Principal Desk Redesign**: Synced `/principal` (`PrincipalNavSidebar`, `PrincipalInboxView`, `PrincipalReportsView`, `PrincipalScheduleView`, `PrincipalHistoryView`, `PrincipalHistoryList`, and `PrincipalGovernanceView`) to the pure-white cardless layout with a collapsible desktop sidebar icon rail (`localStorage`-persisted), inline `Approvals` collapse toggle, cardless split Review Inbox with dynamic lead-notice status, and edge-to-edge hairline tables across Reports, Master Calendar, Decision History, and Governance.
