@@ -102,6 +102,7 @@ export default async function PrincipalDeskPage() {
           role: true,
         },
       },
+      report: true,
     } as const;
 
     const [pendingEventRows, recentEventRows, deptRows, commRows, venueRows, staffRows] =
