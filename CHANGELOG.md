@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **HOD Desk (`/hod`) Redesign**: Replaced the single-column `Stage2Desk` view on `/hod` with a dedicated sidebar-nav desk (`HodDesk`, `HodNavSidebar`, `HodInboxView`, `HodReportsView`, `HodHistoryView`, `HodDepartmentView`) featuring a collapsible desktop icon rail, URL-synced tabs and inline `InternalEventDetailView` (`?tab=...&event=...`), `Pending`/`Completed` closure report filters, searchable history table with mobile edge-to-edge rows, and a full-width `Department & Team` workspace with `<UserAvatar />` rows, 1-click inline role switching (`Coordinator` ↔ `Department Staff`), and an animated slide-over same-department Roster drawer.
 - **Public Calendar (`/`) Redesign**: Redesigned the root campus notice board into a full-width layout by removing the left sidebar in favor of a slim `DesktopFilterBar` (search, multi-select `Categories` popover, origin, department, and horizon filters), a clickable `MiniCalendar` date-picker popover on the navbar date heading, URL-synced view/date/filter state (`?view=`, `?date=`, `?origin=`, `?dept=`, `?horizon=`, `?q=`), hairline `MonthView` and `WeekView` grids, edge-to-edge mobile day agendas, and `BoardAgendaView` with a **Cards | List** density toggle.
 - **Desk Event Inspection**: Removed `EventDetailModal` from Principal Desk, Admin Console, HOD/FIC Stage 2 Desk, and Lead/Staff Workspace in favor of inline desk detail views and `/events/[id]`, while keeping the public `EventDetailModal` on `/`.
 
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Department Team Scoping & Audit Role Labels**: Scoped `GET` and `POST /api/admin/departments/[id]/members` strictly to active users belonging to the target department (returning `400` on cross-department assignments), returned `avatarUrl` for team member rows, and formatted `HOD`/`FIC` actor roles in uppercase inside `ApprovalLogTable`.
 - **Public Calendar (`/`) Audit Fixes**: Fixed dangling `•` host separators on Department/College events in mobile Month and Week agendas (`getEventHostLabel`), synced mobile `WeekView` day selection with navbar `Today` / `Prev` / `Next` controls, prevented desktop `WeekView` time wrapping, made the sidebar `Clear` category filter hide all events instead of showing all, and aligned `EventCard` clock typography (`tabular-nums`), mobile scroll behavior, and search input accessibility attributes.
 - **Navbar Profile Dropdown**: Fixed the truncated role badge in the desktop avatar menu (`"Campus"` → `"IT Admin"`, `"College"` → `"Principal"`, `"Head"` → `"HOD"`, etc.), removed duplicate center-bar navigation links, and added a **Reset Password** shortcut alongside destructive-hover **Sign out**.
 - **Student Lead Role Enforcement & Admin Modal Polish**: Restricted community Student Lead selectors and `POST`/`PATCH /api/admin/communities` validation to `lead` accounts only, and widened `AdminDepartmentModal` (`maxWidth="lg"`) with single-line `Acting HOD` labels so dropdowns align cleanly.
