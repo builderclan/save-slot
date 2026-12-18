@@ -89,6 +89,7 @@ export async function GET(
             email: users.email,
             userRole: users.role,
             designation: users.designation,
+            avatarUrl: users.avatarUrl,
           })
           .from(departmentMembers)
           .innerJoin(users, eq(users.id, departmentMembers.userId))
@@ -107,11 +108,13 @@ export async function GET(
             role: users.role,
             designation: users.designation,
             departmentId: users.departmentId,
+            avatarUrl: users.avatarUrl,
           })
           .from(users)
           .where(
             and(
               eq(users.isActive, true),
+              eq(users.departmentId, departmentId),
               notInArray(users.role, ["admin", "principal", "vice_principal"]),
             ),
           )
@@ -176,7 +179,11 @@ export async function POST(
           .where(eq(departments.id, departmentId))
           .limit(1),
         client
-          .select({ id: users.id, isActive: users.isActive })
+          .select({
+            id: users.id,
+            isActive: users.isActive,
+            departmentId: users.departmentId,
+          })
           .from(users)
           .where(eq(users.id, userId))
           .limit(1),
@@ -187,6 +194,15 @@ export async function POST(
       }
       if (!userRows[0] || userRows[0].isActive === false) {
         return { error: "Active user not found", status: 404 as const };
+      }
+      if (
+        !userRows[0].departmentId ||
+        userRows[0].departmentId.toLowerCase() !== departmentId
+      ) {
+        return {
+          error: "Only users belonging to this department can be added to its team",
+          status: 400 as const,
+        };
       }
 
       const [member] = await client

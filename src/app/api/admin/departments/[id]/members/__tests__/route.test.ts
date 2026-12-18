@@ -130,7 +130,9 @@ describe("Department Members API (/api/admin/departments/[id]/members)", () => {
         select: vi.fn().mockImplementation(() => ({
           from: () => ({
             where: () => ({
-              limit: vi.fn().mockResolvedValue([{ id: USER_ID, isActive: true }]),
+              limit: vi.fn().mockResolvedValue([
+                { id: USER_ID, isActive: true, departmentId: DEPT_ID },
+              ]),
             }),
           }),
         })),
@@ -157,6 +159,42 @@ describe("Department Members API (/api/admin/departments/[id]/members)", () => {
     expect(res.status).toBe(201);
     const data = await res.json();
     expect(data.member.role).toBe("coordinator");
+  });
+
+  it("rejects adding a user from a different department", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      ...baseSession,
+      isHod: true,
+      hodDepartments: [
+        { id: DEPT_ID, name: "CSE", code: "CSE", isActing: false },
+      ],
+    });
+
+    vi.mocked(withDbRetry).mockImplementation(async (op) => {
+      const mockClient = {
+        select: vi.fn().mockImplementation(() => ({
+          from: () => ({
+            where: () => ({
+              limit: vi.fn().mockResolvedValue([
+                { id: USER_ID, isActive: true, departmentId: OTHER_DEPT_ID },
+              ]),
+            }),
+          }),
+        })),
+      };
+      return op(mockClient as never);
+    });
+
+    const req = new Request("http://localhost/api/admin/departments/" + DEPT_ID + "/members", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: USER_ID, role: "coordinator" }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: DEPT_ID }) });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toMatch(/belonging to this department/i);
   });
 
   it("allows scoped HOD to remove a member via DELETE", async () => {
