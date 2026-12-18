@@ -73,7 +73,20 @@ export function ApprovalLogTable({ rows }: ApprovalLogTableProps) {
             <td className="py-1.5 px-2 text-zinc-600">
               <span className="block">{row.actorName ?? "—"}</span>
               {row.actorRole && (
-                <span className="text-[10px] text-zinc-400 capitalize">{row.actorRole}</span>
+                <span
+                  className={`text-[10px] text-zinc-400 ${
+                    row.actorRole.toLowerCase() === "hod" ||
+                    row.actorRole.toLowerCase() === "fic"
+                      ? ""
+                      : "capitalize"
+                  }`}
+                >
+                  {row.actorRole.toLowerCase() === "hod"
+                    ? "HOD"
+                    : row.actorRole.toLowerCase() === "fic"
+                    ? "FIC"
+                    : row.actorRole}
+                </span>
               )}
             </td>
             <td className="py-1.5 px-2 text-zinc-500 whitespace-nowrap">
