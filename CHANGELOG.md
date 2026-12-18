@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-18
+
 ### Added
 
 - **Internal Event Detail Page (`/events/[id]`) & Inline Desk Views**: Added an auth-gated two-column event detail view (`InternalEventDetailView`) displaying full schedule, venue, organizers/audience, budget/finance, `Post-Event Closure Report` (prioritized immediately after `Overview` when submitted), `Approval & Audit Trail`, `Mentors`, and a **Printable Dossier** link. Embedded the view inline inside Principal Desk (`?event=<id>`) and Admin Console (`Master Calendar`) with background dossier hydration (`GET /api/reports/events/[id]`), routed Stage 2 and Lead workspaces to `/events/[id]`, and added a signed-in **Full Details** link to `EventDetailModal`.
@@ -214,7 +216,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Edge Incremental Static Regeneration (ISR)**:
   - 60-second revalidation pipeline for public campus notice boards.
 
-[Unreleased]: https://github.com/builderclan/save-slot/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/builderclan/save-slot/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/builderclan/save-slot/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/builderclan/save-slot/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/builderclan/save-slot/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/builderclan/save-slot/compare/v0.3.0...v1.0.0
