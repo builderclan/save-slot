@@ -1,5 +1,5 @@
-import { Stage2Desk } from "@/features/stage2";
+import { HodDesk } from "@/features/hod";
 
 export default function HodDeskPage() {
-  return <Stage2Desk scope="hod" />;
+  return <HodDesk />;
 }
