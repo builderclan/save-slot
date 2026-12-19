@@ -1,21 +1,26 @@
 import { format, parseISO } from "date-fns";
-import type { ApprovalLogRow } from "../approval-log-data";
+
+interface ApprovalRow {
+  id: string;
+  stage: string;
+  action: string;
+  actorName?: string | null;
+  actorRole?: string | null;
+  timestamp: string;
+  remarks?: string | null;
+}
 
 interface ApprovalLogTableProps {
-  rows: ApprovalLogRow[];
+  rows: ApprovalRow[];
 }
 
 const STAGE_LABEL: Record<string, string> = {
-  submission: "Event Proposal",
   stage2_hod: "Stage 2 — HOD",
   stage2_fic: "Stage 2 — FIC",
   executive: "Executive (Principal / VP)",
-  override: "Lead-Time Policy Override",
-  report_submit: "Closure Report Submission",
-  report_verify: "Closure Report Verification",
-  report_fic: "Closure Report — FIC Review",
-  report_hod: "Closure Report — HOD Review",
-  report_executive: "Closure Report — Principal / VP Review",
+  report_fic: "Report — FIC",
+  report_hod: "Report — HOD",
+  report_executive: "Report — Principal",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -23,9 +28,6 @@ const ACTION_LABEL: Record<string, string> = {
   rejected: "Returned",
   needs_revision: "Revision Requested",
   submitted: "Submitted",
-  verified: "Verified",
-  revision_requested: "Revision Requested",
-  overridden: "Overridden",
   cancelled: "Cancelled",
   rescheduled: "Rescheduled",
 };

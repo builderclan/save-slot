@@ -1,6 +1,5 @@
 import { format, parseISO } from "date-fns";
 import type { DossierPayload } from "@/server/reports";
-import { buildApprovalLogRows } from "../approval-log-data";
 import { ApprovalLogTable } from "./approval-log-table";
 import { MentorTable } from "./mentor-table";
 import { DossierQR } from "./dossier-qr";
@@ -38,11 +37,30 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
   const report = event.report;
   const mentors = event.mentors ?? [];
   const approvals = event.approvals ?? [];
-  const allApprovalRows = buildApprovalLogRows(
-    approvals,
-    event.stage2_approvals ?? [],
-    event.created_at ?? event.start_time
-  );
+
+  const approvalChainRows = approvals.map((a) => ({
+    id: a.id,
+    stage: `executive`,
+    action: a.action,
+    actorName: a.actor_name_snapshot,
+    actorRole: a.actor_role_snapshot,
+    timestamp: a.created_at,
+    remarks: a.remarks,
+  }));
+
+  const stage2Rows = (event.stage2_approvals ?? [])
+    .filter((s) => s.approved_at)
+    .map((s) => ({
+      id: s.id,
+      stage: `stage2_${s.entity_type === "department" ? "hod" : "fic"}`,
+      action: s.approval_status === "approved" ? "approved" : s.approval_status === "rejected" ? "rejected" : "pending",
+      actorName: s.entity_name ?? s.entity_code ?? null,
+      actorRole: s.entity_type === "department" ? "HOD" : "FIC",
+      timestamp: s.approved_at ?? event.created_at ?? event.start_time,
+      remarks: s.approval_remarks ?? null,
+    }));
+
+  const allApprovalRows = [...stage2Rows, ...approvalChainRows];
   let sectionNo = 0;
   const nextSection = (label: string) => `${++sectionNo}. ${label}`;
 
