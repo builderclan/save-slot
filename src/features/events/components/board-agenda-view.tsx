@@ -137,7 +137,7 @@ export function BoardAgendaView({
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     {format(group.date, "EEEE, MMM d, yyyy")}
                   </span>
-                  <span className="text-[11px] font-medium text-zinc-400 tabular-nums">
+                  <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
                     {group.items.length} {group.items.length === 1 ? "event" : "events"}
                   </span>
                 </div>

@@ -189,7 +189,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
               <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
               <span className="truncate">{getEventHostLabel(event)}</span>
               {leadName && (
-                <span className="text-zinc-400 font-normal truncate hidden xs:inline">
+                <span className="text-zinc-500 font-normal truncate hidden xs:inline">
                   {" "}· {formatDisplayName(leadName)}
                 </span>
               )}
@@ -368,7 +368,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
                           {formatDisplayName(leadName).charAt(0) || "L"}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[10px] text-zinc-400 font-medium leading-tight">
+                          <div className="text-[10px] text-zinc-500 font-medium leading-tight">
                             Organized by
                           </div>
                           <div className="font-semibold text-zinc-900 truncate text-xs">
@@ -406,7 +406,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
                           {formatDisplayName(event.reviewer.full_name).charAt(0) || "U"}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[10px] text-zinc-400 font-medium leading-tight">
+                          <div className="text-[10px] text-zinc-500 font-medium leading-tight">
                             {event.status === "published" ? "Approved by" : "Reviewed by"}
                           </div>
                           <div className="font-semibold text-zinc-900 truncate text-xs">
@@ -433,7 +433,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
 
             {/* Overview / Description */}
             <div>
-              <h3 className="text-xs uppercase tracking-wider font-semibold text-zinc-400 mb-2">
+              <h3 className="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">
                 Overview
               </h3>
               <p className="text-sm text-zinc-600 leading-relaxed whitespace-pre-line font-normal">

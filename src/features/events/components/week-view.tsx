@@ -100,7 +100,7 @@ export function WeekView({
                 >
                   <span
                     className={`text-[10px] font-semibold uppercase tracking-wider ${
-                      isSelected ? "text-indigo-100" : isCurrentDay ? "text-indigo-600" : "text-zinc-400"
+                      isSelected ? "text-white" : isCurrentDay ? "text-indigo-600" : "text-zinc-500"
                     }`}
                   >
                     {format(day, "EEE")}
@@ -140,10 +140,10 @@ export function WeekView({
         {/* Selected Day Event List */}
         <div className="flex-1 overflow-y-auto bg-white">
           {mobileDayEvents.length === 0 ? (
-            <div className="py-12 px-4 text-center text-zinc-400">
+            <div className="py-12 px-4 text-center text-zinc-500">
               <CalendarIcon className="w-7 h-7 text-zinc-300 mx-auto mb-2" />
               <p className="text-xs font-medium text-zinc-600">No events on this day</p>
-              <p className="text-[11px] text-zinc-400 mt-0.5">
+              <p className="text-[11px] text-zinc-500 mt-0.5">
                 Select another day above to see scheduled activities.
               </p>
             </div>
@@ -201,7 +201,7 @@ export function WeekView({
                   currentDay ? "bg-indigo-50/40" : "bg-white hover:bg-zinc-50/70"
                 }`}
               >
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                   {format(day, "EEE")}
                 </div>
                 <div
@@ -232,7 +232,7 @@ export function WeekView({
                 }`}
               >
                 {dayEvents.length === 0 ? (
-                  <div className="text-center py-8 text-[11px] text-zinc-300 select-none">
+                  <div className="text-center py-8 text-[11px] text-zinc-500 select-none">
                     No events
                   </div>
                 ) : (

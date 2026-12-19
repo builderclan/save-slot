@@ -81,7 +81,7 @@ export function MiniCalendar({ currentDate, onSelectDate }: MiniCalendarProps) {
       {/* Week day initials */}
       <div className="grid grid-cols-7 text-center mb-1">
         {weekDays.map((d) => (
-          <span key={d} className="text-[10px] font-medium text-zinc-400 py-0.5">
+          <span key={d} className="text-[10px] font-medium text-zinc-500 py-0.5">
             {d.charAt(0)}
           </span>
         ))}
@@ -106,7 +106,7 @@ export function MiniCalendar({ currentDate, onSelectDate }: MiniCalendarProps) {
                   ? "border border-indigo-200 font-bold text-indigo-600 bg-indigo-50/70 hover:bg-indigo-100/70"
                   : isCurrentMonth
                   ? "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
-                  : "text-zinc-300 hover:bg-zinc-50 hover:text-zinc-500"
+                  : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-700"
               }`}
             >
               {format(day, "d")}

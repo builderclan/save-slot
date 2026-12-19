@@ -117,7 +117,7 @@ export function SidebarCategoryFilter({
                 </button>
 
                 {/* Live count badge */}
-                <span className="font-mono text-[10px] tabular-nums text-zinc-400 group-hover:hidden group-focus-within:hidden px-1 py-0.2 rounded bg-zinc-100">
+                <span className="font-mono text-[10px] tabular-nums text-zinc-500 group-hover:hidden group-focus-within:hidden px-1 py-0.2 rounded bg-zinc-100">
                   {count}
                 </span>
               </div>

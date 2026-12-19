@@ -150,7 +150,7 @@ export function MonthView({
   return (
     <div className="w-full h-full bg-white flex flex-col select-none min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Weekday Names Header */}
-      <div className="grid grid-cols-7 border-b border-zinc-200/70 divide-x divide-zinc-200/70 text-center py-2 bg-white text-[11px] font-semibold uppercase tracking-wider text-zinc-400 shrink-0 sticky top-0 z-10">
+      <div className="grid grid-cols-7 border-b border-zinc-200/70 divide-x divide-zinc-200/70 text-center py-2 bg-white text-[11px] font-semibold uppercase tracking-wider text-zinc-500 shrink-0 sticky top-0 z-10">
         <div><span className="sm:hidden">Sun</span><span className="hidden sm:inline">Sun</span></div>
         <div><span className="sm:hidden">Mon</span><span className="hidden sm:inline">Mon</span></div>
         <div><span className="sm:hidden">Tue</span><span className="hidden sm:inline">Tue</span></div>
@@ -187,7 +187,7 @@ export function MonthView({
                 }
               }}
               className={`min-h-[46px] sm:min-h-[64px] lg:min-h-0 h-full p-1 sm:p-1.5 flex flex-col transition-colors cursor-pointer group focus:outline-none focus:bg-zinc-50/80 overflow-hidden ${
-                !isCurrentMonth ? "bg-zinc-50/40 text-zinc-400" : "hover:bg-zinc-50/70"
+                !isCurrentMonth ? "bg-zinc-50/40 text-zinc-500" : "hover:bg-zinc-50/70"
               }`}
             >
               {/* Day header inside cell */}
@@ -205,7 +205,7 @@ export function MonthView({
                     className={`h-6 px-1.5 min-w-6 text-[11px] font-medium tabular-nums rounded-md flex items-center justify-center ${
                       isCurrentMonth
                         ? "text-zinc-700 group-hover:text-indigo-600"
-                        : "text-zinc-400"
+                        : "text-zinc-500"
                     }`}
                   >
                     {isDay1 ? format(day, "MMM d") : format(day, "d")}
@@ -238,7 +238,7 @@ export function MonthView({
                         title={`${startTime} ${ev.title} (${ev.venue?.name || ev.location_name})`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${catStyle.dot} shrink-0`} />
-                        <span className="text-[10px] font-medium opacity-75 tabular-nums shrink-0">
+                        <span className="text-[10px] font-medium tabular-nums shrink-0">
                           {startTime}
                         </span>
                         <span className="truncate">{ev.title}</span>
@@ -334,9 +334,9 @@ export function MonthView({
         </div>
 
         {selectedDayEvents.length === 0 ? (
-          <div className="py-8 px-4 text-center text-zinc-400">
+          <div className="py-8 px-4 text-center text-zinc-500">
             <p className="text-xs font-medium text-zinc-600">No events scheduled on this day</p>
-            <p className="text-[11px] text-zinc-400 mt-0.5">Tap another date with colored dots above</p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">Tap another date with colored dots above</p>
           </div>
         ) : (
           <div className="divide-y divide-zinc-200/70">

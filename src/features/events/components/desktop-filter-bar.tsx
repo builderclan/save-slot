@@ -127,7 +127,7 @@ export function DesktopFilterBar({
             value={search}
             onChange={(e) => onChangeSearch(e.target.value)}
             placeholder="Search club or venue..."
-            className="w-full h-8 pl-8 pr-7 rounded-lg bg-white border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 transition-colors"
+            className="w-full h-8 pl-8 pr-7 rounded-lg bg-white border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors"
           />
           {search && (
             <button

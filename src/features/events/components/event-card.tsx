@@ -53,7 +53,7 @@ export function EventCard({ event, onSelect }: EventCardProps) {
           <span className="text-[11px] font-medium text-zinc-600 truncate">
             {getEventHostLabel(event)}
             {leadName && (
-              <span className="text-zinc-400 font-normal"> · {formatDisplayName(leadName)}</span>
+              <span className="text-zinc-500 font-normal"> · {formatDisplayName(leadName)}</span>
             )}
           </span>
         </div>

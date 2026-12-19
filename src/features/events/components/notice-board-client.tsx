@@ -272,7 +272,7 @@ export function NoticeBoardClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search club or venue..."
-              className="w-full pl-8.5 pr-7 py-1.5 rounded-xl bg-zinc-50/70 border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-400 focus:bg-white focus:outline-none focus:border-zinc-400 shadow-2xs"
+              className="w-full pl-8.5 pr-7 py-1.5 rounded-xl bg-zinc-50/70 border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-500 focus:bg-white focus:outline-none focus:border-zinc-400 shadow-2xs"
             />
             {search && (
               <button
@@ -464,7 +464,7 @@ export function NoticeBoardClient({
           {loading ? (
             <div className="p-16 text-center">
               <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-xs text-zinc-400">Loading campus calendar...</p>
+              <p className="text-xs text-zinc-500">Loading campus calendar...</p>
             </div>
           ) : error ? (
             <div className="p-8 m-6 text-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-800">

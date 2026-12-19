@@ -48,7 +48,7 @@ export function SidebarOriginFilter({
       <div className="min-w-0">
         <label
           htmlFor={`${idPrefix}-origin-filter`}
-          className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block mb-1.5 px-0.5 truncate"
+          className="text-[11px] font-medium text-zinc-500 uppercase tracking-wider block mb-1.5 px-0.5 truncate"
         >
           Host Origin
         </label>
@@ -66,7 +66,7 @@ export function SidebarOriginFilter({
         <div className="min-w-0">
           <label
             htmlFor={`${idPrefix}-department-filter`}
-            className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider block mb-1.5 px-0.5 truncate"
+            className="text-[11px] font-medium text-zinc-500 uppercase tracking-wider block mb-1.5 px-0.5 truncate"
           >
             Department
           </label>
