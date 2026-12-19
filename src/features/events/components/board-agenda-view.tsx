@@ -119,7 +119,7 @@ export function BoardAgendaView({
       <div className="flex-1 min-h-0 overflow-y-auto">
         {density === "cards" ? (
           <div className="p-4 sm:p-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
               {events.map((event) => (
                 <EventCard
                   key={event.id}
