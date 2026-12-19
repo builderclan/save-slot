@@ -141,6 +141,10 @@ export function Navbar() {
     return null;
   }
 
+  if (pathname === "/login") {
+    return null;
+  }
+
   const handleLogout = async () => {
     setMobileMenuOpen(false);
     setUserMenuOpen(false);
