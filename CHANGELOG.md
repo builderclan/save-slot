@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Approval Audit Log**: Display each audit record's actual stage and avoid duplicate Stage 2 entries in event dossiers and event details.
+- **Approval Audit Log**: Display each audit record's actual stage and avoid duplicate Stage 2 entries without hiding separate joint-event approvals.
 
 ## [1.2.0] - 2026-12-18
 

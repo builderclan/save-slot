@@ -32,7 +32,11 @@ function toSafeExternalUrl(raw: string | null | undefined): string | null {
     return null;
   }
 }
-import { ApprovalLogTable, MentorTable } from "@/features/reports/components";
+import { MentorTable } from "@/features/reports/components";
+import {
+  ApprovalLogTable,
+  buildApprovalLogRows,
+} from "@/features/reports/components/approval-log-table";
 import { CategoryBadge } from "./category-badge";
 import { EventOriginBadge, getEventHostLabel } from "./event-origin-badge";
 
@@ -155,37 +159,11 @@ export function InternalEventDetailView({
   const report = event.report;
   const mentors = event.mentors ?? [];
   const approvals = event.approvals ?? [];
-  const auditedStages = new Set(approvals.map((approval) => approval.stage));
-  const stage2Rows = (event.stage2_approvals ?? [])
-    .filter((approval) => {
-      const stage = `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`;
-      return Boolean(approval.approved_at) && !auditedStages.has(stage);
-    })
-    .map((approval) => ({
-      id: approval.id,
-      stage: `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`,
-      action:
-        approval.approval_status === "approved"
-          ? "approved"
-          : approval.approval_status === "rejected"
-            ? "rejected"
-            : "pending",
-      actorName: approval.entity_name ?? approval.entity_code ?? null,
-      actorRole: approval.entity_type === "department" ? "HOD" : "FIC",
-      timestamp:
-        approval.approved_at ?? event.created_at ?? event.start_time,
-      remarks: approval.approval_remarks ?? null,
-    }));
-  const approvalChainRows = approvals.map((approval) => ({
-    id: approval.id,
-    stage: approval.stage,
-    action: approval.action,
-    actorName: approval.actor_name_snapshot,
-    actorRole: approval.actor_role_snapshot,
-    timestamp: approval.created_at,
-    remarks: approval.remarks,
-  }));
-  const allApprovalRows = [...stage2Rows, ...approvalChainRows];
+  const allApprovalRows = buildApprovalLogRows(
+    approvals,
+    event.stage2_approvals ?? [],
+    event.created_at ?? event.start_time,
+  );
 
   const mentorRows = mentors.map((m) => ({
     id: m.id,

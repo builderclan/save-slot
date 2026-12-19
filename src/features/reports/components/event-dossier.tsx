@@ -1,6 +1,6 @@
 import { format, parseISO } from "date-fns";
 import type { DossierPayload } from "@/server/reports";
-import { ApprovalLogTable } from "./approval-log-table";
+import { ApprovalLogTable, buildApprovalLogRows } from "./approval-log-table";
 import { MentorTable } from "./mentor-table";
 import { DossierQR } from "./dossier-qr";
 import { PrintControls } from "./print-controls";
@@ -37,37 +37,11 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
   const report = event.report;
   const mentors = event.mentors ?? [];
   const approvals = event.approvals ?? [];
-  const auditedStages = new Set(approvals.map((approval) => approval.stage));
-  const stage2Rows = (event.stage2_approvals ?? [])
-    .filter((approval) => {
-      const stage = `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`;
-      return Boolean(approval.approved_at) && !auditedStages.has(stage);
-    })
-    .map((approval) => ({
-      id: approval.id,
-      stage: `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`,
-      action:
-        approval.approval_status === "approved"
-          ? "approved"
-          : approval.approval_status === "rejected"
-            ? "rejected"
-            : "pending",
-      actorName: approval.entity_name ?? approval.entity_code ?? null,
-      actorRole: approval.entity_type === "department" ? "HOD" : "FIC",
-      timestamp:
-        approval.approved_at ?? event.created_at ?? event.start_time,
-      remarks: approval.approval_remarks ?? null,
-    }));
-  const approvalChainRows = approvals.map((approval) => ({
-    id: approval.id,
-    stage: approval.stage,
-    action: approval.action,
-    actorName: approval.actor_name_snapshot,
-    actorRole: approval.actor_role_snapshot,
-    timestamp: approval.created_at,
-    remarks: approval.remarks,
-  }));
-  const allApprovalRows = [...stage2Rows, ...approvalChainRows];
+  const allApprovalRows = buildApprovalLogRows(
+    approvals,
+    event.stage2_approvals ?? [],
+    event.created_at ?? event.start_time,
+  );
   let sectionNo = 0;
   const nextSection = (label: string) => `${++sectionNo}. ${label}`;
 
