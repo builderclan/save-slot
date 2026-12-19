@@ -155,34 +155,36 @@ export function InternalEventDetailView({
   const report = event.report;
   const mentors = event.mentors ?? [];
   const approvals = event.approvals ?? [];
-
+  const auditedStages = new Set(approvals.map((approval) => approval.stage));
   const stage2Rows = (event.stage2_approvals ?? [])
-    .filter((s) => s.approved_at)
-    .map((s) => ({
-      id: s.id,
-      stage: `stage2_${s.entity_type === "department" ? "hod" : "fic"}`,
+    .filter((approval) => {
+      const stage = `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`;
+      return Boolean(approval.approved_at) && !auditedStages.has(stage);
+    })
+    .map((approval) => ({
+      id: approval.id,
+      stage: `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`,
       action:
-        s.approval_status === "approved"
+        approval.approval_status === "approved"
           ? "approved"
-          : s.approval_status === "rejected"
+          : approval.approval_status === "rejected"
             ? "rejected"
             : "pending",
-      actorName: s.entity_name ?? s.entity_code ?? null,
-      actorRole: s.entity_type === "department" ? "HOD" : "FIC",
-      timestamp: s.approved_at ?? event.created_at ?? event.start_time,
-      remarks: s.approval_remarks ?? null,
+      actorName: approval.entity_name ?? approval.entity_code ?? null,
+      actorRole: approval.entity_type === "department" ? "HOD" : "FIC",
+      timestamp:
+        approval.approved_at ?? event.created_at ?? event.start_time,
+      remarks: approval.approval_remarks ?? null,
     }));
-
-  const approvalChainRows = approvals.map((a) => ({
-    id: a.id,
-    stage: "executive",
-    action: a.action,
-    actorName: a.actor_name_snapshot,
-    actorRole: a.actor_role_snapshot,
-    timestamp: a.created_at,
-    remarks: a.remarks,
+  const approvalChainRows = approvals.map((approval) => ({
+    id: approval.id,
+    stage: approval.stage,
+    action: approval.action,
+    actorName: approval.actor_name_snapshot,
+    actorRole: approval.actor_role_snapshot,
+    timestamp: approval.created_at,
+    remarks: approval.remarks,
   }));
-
   const allApprovalRows = [...stage2Rows, ...approvalChainRows];
 
   const mentorRows = mentors.map((m) => ({
