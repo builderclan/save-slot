@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { formatDisplayName } from "@/lib/utils";
+import { buildApprovalLogRows } from "@/features/reports/approval-log-data";
 
 function toSafeExternalUrl(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim();
@@ -155,35 +156,11 @@ export function InternalEventDetailView({
   const report = event.report;
   const mentors = event.mentors ?? [];
   const approvals = event.approvals ?? [];
-
-  const stage2Rows = (event.stage2_approvals ?? [])
-    .filter((s) => s.approved_at)
-    .map((s) => ({
-      id: s.id,
-      stage: `stage2_${s.entity_type === "department" ? "hod" : "fic"}`,
-      action:
-        s.approval_status === "approved"
-          ? "approved"
-          : s.approval_status === "rejected"
-            ? "rejected"
-            : "pending",
-      actorName: s.entity_name ?? s.entity_code ?? null,
-      actorRole: s.entity_type === "department" ? "HOD" : "FIC",
-      timestamp: s.approved_at ?? event.created_at ?? event.start_time,
-      remarks: s.approval_remarks ?? null,
-    }));
-
-  const approvalChainRows = approvals.map((a) => ({
-    id: a.id,
-    stage: "executive",
-    action: a.action,
-    actorName: a.actor_name_snapshot,
-    actorRole: a.actor_role_snapshot,
-    timestamp: a.created_at,
-    remarks: a.remarks,
-  }));
-
-  const allApprovalRows = [...stage2Rows, ...approvalChainRows];
+  const allApprovalRows = buildApprovalLogRows(
+    approvals,
+    event.stage2_approvals ?? [],
+    event.created_at ?? event.start_time
+  );
 
   const mentorRows = mentors.map((m) => ({
     id: m.id,

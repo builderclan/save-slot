@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Approval Audit Stage Labels**: Show the stage recorded for each approval and avoid duplicate Stage 2 entries in event dossiers and event details, while retaining Stage 2 fallback records when no audit entry exists.
 - **Login Layout**: Reduced excess space above the mobile sign-in form, enlarged input and password-toggle targets, displayed BuilderClan copyright on mobile, removed a nested main landmark, and kept overflowing desktop forms reachable.
 - **Public Calendar Readability & Card Layout**: Increased contrast for secondary text, replaced filtered-empty calendar grids with a compact no-results state, and tightened event cards with shorter media bands and a four-column wide-screen grid.
 - **Department Team Scoping & Audit Role Labels**: Scoped `GET` and `POST /api/admin/departments/[id]/members` strictly to active users belonging to the target department (returning `400` on cross-department assignments), returned `avatarUrl` for team member rows, and formatted `HOD`/`FIC` actor roles in uppercase inside `ApprovalLogTable`.

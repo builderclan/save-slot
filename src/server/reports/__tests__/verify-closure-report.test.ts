@@ -16,6 +16,8 @@ vi.mock("@/lib/db", () => ({
           where: vi.fn().mockReturnValue({
             for: vi.fn().mockReturnValue({
               limit: mockLimit,
+              then: (resolve: (value: unknown) => unknown) =>
+                mockLimit().then(resolve),
             }),
             limit: mockLimit,
           }),
@@ -113,6 +115,55 @@ describe("verifyClosureReport() reopening completed reports (#114)", () => {
     );
     expect(mockUpdateSet).toHaveBeenCalledWith(
       expect.objectContaining({ updatedAt: expect.any(Date) })
+    );
+    expect(mockInsertValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stage: "report_executive",
+        action: "revision_requested",
+      })
+    );
+  });
+
+  it("records HOD report verification with the HOD-specific stage", async () => {
+    const now = new Date("2026-12-01T10:00:00.000Z");
+    mockLimit
+      .mockResolvedValueOnce([
+        {
+          id: "ev-dept",
+          title: "Department Tech Talk",
+          status: "pending_report_verification",
+          createdBy: null,
+          coordinatorId: null,
+        },
+      ])
+      .mockResolvedValueOnce([{ updatedAt: now, submittedAt: now }])
+      .mockResolvedValueOnce([
+        {
+          id: "stage2-dept",
+          entityType: "department",
+          departmentId: "dept-1",
+          communityId: null,
+          reportVerifyStatus: "pending",
+        },
+      ]);
+
+    const res = await verifyClosureReport({
+      eventId: "ev-dept",
+      actorSession: hodSession,
+      scope: "hod",
+      decision: "verify",
+      reportVersion: now.toISOString(),
+    });
+
+    expect(res).toEqual({
+      ok: true,
+      data: { status: "completed", allVerified: true },
+    });
+    expect(mockInsertValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stage: "report_hod",
+        action: "verified",
+      })
     );
   });
 

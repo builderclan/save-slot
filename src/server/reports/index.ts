@@ -275,7 +275,7 @@ export async function submitClosureReport(params: {
       if (isExecutiveClosingCollegeEvent) {
         await recordApprovalAudit(tx, {
           eventId: params.eventId,
-          stage: "report_verify",
+          stage: "report_executive",
           action: "verified",
           actorSession: params.actorSession,
           remarks: "College event closed directly by Executive office.",
@@ -355,6 +355,13 @@ export async function verifyClosureReport(params: {
   remarks?: string | null;
   reportVersion?: string | null;
 }): Promise<WorkflowActionResult<{ status: string; allVerified: boolean }>> {
+  const verificationStage =
+    params.scope === "executive"
+      ? "report_executive"
+      : params.scope === "hod"
+        ? "report_hod"
+        : "report_fic";
+
   if (
     params.decision === "request_revision" &&
     (!params.remarks || params.remarks.trim().length < 5)
@@ -480,7 +487,7 @@ export async function verifyClosureReport(params: {
 
           await recordApprovalAudit(tx, {
             eventId: params.eventId,
-            stage: "report_verify",
+            stage: verificationStage,
             action: "revision_requested",
             actorSession: params.actorSession,
             remarks: reason,
@@ -510,7 +517,7 @@ export async function verifyClosureReport(params: {
 
         await recordApprovalAudit(tx, {
           eventId: params.eventId,
-          stage: "report_verify",
+          stage: verificationStage,
           action: "verified",
           actorSession: params.actorSession,
           remarks: params.remarks,
@@ -585,7 +592,7 @@ export async function verifyClosureReport(params: {
 
         await recordApprovalAudit(tx, {
           eventId: params.eventId,
-          stage: "report_verify",
+          stage: verificationStage,
           action: "revision_requested",
           actorSession: params.actorSession,
           remarks: reason,
@@ -625,7 +632,7 @@ export async function verifyClosureReport(params: {
 
       await recordApprovalAudit(tx, {
         eventId: params.eventId,
-        stage: "report_verify",
+        stage: verificationStage,
         action: "verified",
         actorSession: params.actorSession,
         remarks: params.remarks,
