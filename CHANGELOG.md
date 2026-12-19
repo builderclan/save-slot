@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Login Layout**: Reduced excess space above the mobile sign-in form, enlarged input and password-toggle targets, displayed BuilderClan copyright on mobile, removed a nested main landmark, and kept overflowing desktop forms reachable.
 - **Public Calendar Readability & Card Layout**: Increased contrast for secondary text, replaced filtered-empty calendar grids with a compact no-results state, and tightened event cards with shorter media bands and a four-column wide-screen grid.
 - **Department Team Scoping & Audit Role Labels**: Scoped `GET` and `POST /api/admin/departments/[id]/members` strictly to active users belonging to the target department (returning `400` on cross-department assignments), returned `avatarUrl` for team member rows, and formatted `HOD`/`FIC` actor roles in uppercase inside `ApprovalLogTable`.
 - **Public Calendar (`/`) Audit Fixes**: Fixed dangling `•` host separators on Department/College events in mobile Month and Week agendas (`getEventHostLabel`), synced mobile `WeekView` day selection with navbar `Today` / `Prev` / `Next` controls, prevented desktop `WeekView` time wrapping, made the sidebar `Clear` category filter hide all events instead of showing all, and aligned `EventCard` clock typography (`tabular-nums`), mobile scroll behavior, and search input accessibility attributes.
