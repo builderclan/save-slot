@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Conflict Engine DB Hardening, Venue Day Timeline & Quick Reschedule**: Added migration `019_harden_conflict_engine.sql` (`btree_gist` exclusion constraint `events_no_overlapping_active_venue_bookings`, `idx_events_audience` GIN index, and revoking `EXECUTE` on legacy `check_venue_conflict` from `PUBLIC`, `anon`, and `authenticated`), lightweight `dayBookings[]` returned with conflict checks, the compact `VenueDayTimeline` strip in `StepSchedule`, server-side `campusTimezone` wiring into `/principal`, a 1-click **Suggest Safe Slot** action in `PrincipalInboxView` to pre-fill the decline modal, and a guarded PostgreSQL integration test (`engine.integration.test.ts`).
+
 - **Conflict Engine v2**: Added shared conflict constants (`ACTIVE_BOOKING_STATUSES`, `SOFT_HOLD_STATUSES`, `DEFAULT_LEAD_TIME_DAYS`), structured `severity` / `reasons[]` and ordered `conflictingEvents` / `conflictingAudienceEvents` lists (up to 5 each), explicit `VENUE_NOT_FOUND`, `VENUE_INACTIVE`, `PAST_DATE`, and `VENUE_SOFT_HOLD` vs `VENUE_HARD_CONFLICT` classification, and a pure in-memory safe-slot gap scanner (`findSafeSlots`) that replaces 6–8 sequential DB queries with 2 parallel batched queries and ranks alternative venues by best-fit capacity with `fixes` tags. Updated `StepSchedule` and `PrincipalInboxView` to distinguish tentative holds, render `fixes` tags, and accept an optional `campusTimezone` prop.
 
 ### Fixed

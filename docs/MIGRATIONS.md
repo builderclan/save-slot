@@ -136,6 +136,8 @@ The runner acquires a PostgreSQL advisory lock (`pg_advisory_lock(7429184712)`) 
 | `015_add_department_members.sql` | Adds `department_members` table with RLS policies and active `staff` backfill for department event team permissions |
 | `016_add_scheduling_policy_settings.sql` | Adds `allow_sundays`, `campus_open_time`, and `campus_close_time` columns to `college_settings` |
 | `017_refine_event_audiences.sql` | Adds structured audience dimensions and backfills department/year intersections, separate faculty/staff groups, and campus-wide College events |
+| `018_enforce_unique_hod_assignments.sql` | Enforces 1-to-1 HOD and Acting HOD assignments across departments |
+| `019_harden_conflict_engine.sql` | Adds `btree_gist` venue overlap exclusion constraint, `idx_events_audience` GIN index, and revokes `EXECUTE` on `check_venue_conflict` from `PUBLIC`, `anon`, and `authenticated` |
 
 ### `v1.0.0` Schema Expansion (Single-College Architecture)
 
