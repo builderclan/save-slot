@@ -664,5 +664,74 @@ describe("Conflict Detection Engine v2 (checkEventConflicts)", () => {
       expect(result.reasons?.some((r) => r.code === "VENUE_HARD_CONFLICT")).toBe(true);
       expect(result.message).toContain("already booked");
     });
+
+    it("returns lightweight dayBookings scoped to the target venue and campus date", async () => {
+      const startTime = "2027-01-12T04:30:00.000Z"; // 10:00 IST
+      const endTime = "2027-01-12T06:30:00.000Z"; // 12:00 IST
+
+      queueQueryResults(
+        [mockVenue],
+        [
+          {
+            id: "same-day-soft",
+            title: "Afternoon Sync",
+            slug: "afternoon-sync",
+            description: "Soft hold",
+            start_time: "2027-01-12T08:30:00.000Z", // 14:00 IST
+            end_time: "2027-01-12T10:30:00.000Z", // 16:00 IST
+            location_name: "Turing Auditorium",
+            category: "Tech" as const,
+            status: "pending_stage2" as const,
+            venue_id: venueId,
+            target_audience: ["Faculty"],
+          },
+          {
+            id: "ends-at-midnight",
+            title: "Ends At Midnight",
+            slug: "ends-at-midnight",
+            description: "Ends exactly at 00:00 IST on Jan 12",
+            start_time: "2027-01-11T16:30:00.000Z", // Jan 11 22:00 IST
+            end_time: "2027-01-11T18:30:00.000Z", // Jan 12 00:00 IST
+            location_name: "Turing Auditorium",
+            category: "Tech" as const,
+            status: "published" as const,
+            venue_id: venueId,
+            target_audience: ["Faculty"],
+          },
+          {
+            id: "next-day",
+            title: "Tomorrow Event",
+            slug: "tomorrow-event",
+            description: "Different day",
+            start_time: "2027-01-13T04:30:00.000Z",
+            end_time: "2027-01-13T06:30:00.000Z",
+            location_name: "Turing Auditorium",
+            category: "Tech" as const,
+            status: "published" as const,
+            venue_id: venueId,
+            target_audience: ["Faculty"],
+          },
+        ],
+      );
+
+      const result = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: false,
+          campusOpenTime: "08:00",
+          campusCloseTime: "18:00",
+        },
+      });
+
+      expect(result.dayBookings).toHaveLength(1);
+      expect(result.dayBookings?.[0]).toMatchObject({
+        id: "same-day-soft",
+        title: "Afternoon Sync",
+        is_soft_hold: true,
+      });
+    });
   });
 });

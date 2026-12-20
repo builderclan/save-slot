@@ -18,6 +18,7 @@ import type {
   ConflictCheckResult,
   ConflictReason,
   ConflictSeverity,
+  DayBookingSlot,
   Venue,
   EventAudience,
 } from "@/types/database";
@@ -494,6 +495,34 @@ export async function checkEventConflicts(params: {
       (safeSlots.length > 0 ? " Choose a recommended safe slot below." : "");
   }
 
+  const dayBookings: DayBookingSlot[] = windowBookings
+    .filter((b) => {
+      if (b.venue_id !== venueId) return false;
+      const bEnd = new Date(b.end_time);
+      const bStartParts = getCampusDateParts(new Date(b.start_time), policyTz);
+      const bEndParts = getCampusDateParts(bEnd, policyTz);
+      if (
+        bEndParts.dateKey === startParts.dateKey &&
+        bEndParts.hhmm === "00:00" &&
+        bEnd.getUTCSeconds() === 0 &&
+        bEnd.getUTCMilliseconds() === 0
+      ) {
+        return false;
+      }
+      return (
+        bStartParts.dateKey <= startParts.dateKey &&
+        bEndParts.dateKey >= startParts.dateKey
+      );
+    })
+    .map((b) => ({
+      id: b.id,
+      title: b.title,
+      start_time: b.start_time,
+      end_time: b.end_time,
+      status: b.status,
+      is_soft_hold: isSoftHoldStatus(b.status),
+    }));
+
   return {
     hasConflict,
     hasVenueConflict,
@@ -512,5 +541,6 @@ export async function checkEventConflicts(params: {
     overlappingAudience,
     message,
     safeSlots,
+    dayBookings,
   };
 }

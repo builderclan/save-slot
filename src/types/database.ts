@@ -371,6 +371,15 @@ export interface ConflictReason {
   eventStatus?: EventStatus;
 }
 
+export interface DayBookingSlot {
+  id: string;
+  title: string;
+  start_time: string;
+  end_time: string;
+  status: EventStatus;
+  is_soft_hold: boolean;
+}
+
 export interface SafeSlotSuggestion {
   type: "same_venue_later" | "alternative_venue" | "next_day";
   label: string;
@@ -400,4 +409,5 @@ export interface ConflictCheckResult {
   overlappingAudience?: string[];
   message: string;
   safeSlots: SafeSlotSuggestion[];
+  dayBookings?: DayBookingSlot[];
 }
