@@ -12,6 +12,7 @@ import {
 import { format, addDays } from "date-fns";
 import { Select, DatePicker, TimePicker } from "@/components/ui";
 import { ConflictCheckResult, SafeSlotSuggestion, Venue } from "@/types/database";
+import { VenueDayTimeline } from "./venue-day-timeline";
 
 interface StepScheduleProps {
   venues: Venue[];
@@ -200,6 +201,26 @@ export function StepSchedule({
             </div>
           ) : conflictResult ? (
             <div className="space-y-3">
+              {conflictResult.dayBookings && (
+                <VenueDayTimeline
+                  venueName={venues.find((v) => v.id === venueId)?.name}
+                  dateStr={dateStr}
+                  startTimeStr={startTimeStr}
+                  endTimeStr={endTimeStr}
+                  isOvernight={overnightEnabled}
+                  dayBookings={conflictResult.dayBookings}
+                  hasConflict={Boolean(
+                    conflictResult.hasConflict ||
+                      conflictResult.severity === "blocker",
+                  )}
+                  hasWarning={Boolean(
+                    conflictResult.hasAudienceConflict ||
+                      conflictResult.hasLeadTimeViolation ||
+                      (conflictResult.policyWarnings &&
+                        conflictResult.policyWarnings.length > 0),
+                  )}
+                />
+              )}
               {/* Status Banner */}
               {!conflictResult.hasConflict &&
               !conflictResult.hasLeadTimeViolation &&

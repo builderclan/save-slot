@@ -52,6 +52,7 @@ function renderInbox(
   activeConflictError: string | null = null,
   event: CampusEvent = makeEvent(),
   campusTimezone?: string,
+  onSuggestReschedule?: (ev: CampusEvent, note: string) => void,
 ) {
   return renderToString(
     <PrincipalInboxView
@@ -66,6 +67,7 @@ function renderInbox(
       campusTimezone={campusTimezone}
       onInspectLiveNotice={vi.fn()}
       onOpenReject={vi.fn()}
+      onSuggestReschedule={onSuggestReschedule}
       onApprove={vi.fn()}
       actionInProgress={null}
       onNavigateSchedule={vi.fn()}
@@ -158,5 +160,47 @@ describe("PrincipalInboxView conflict & policy rendering", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("renders Suggest Safe Slot only when flagged and safeSlots are available", () => {
+    const flaggedWithSlot = renderInbox(
+      {
+        hasConflict: true,
+        hasLeadTimeViolation: false,
+        leadTimeDays: 10,
+        message: "Venue clash",
+        safeSlots: [
+          {
+            type: "alternative_venue",
+            label: "Innovation Hall (Same Time)",
+            venue_id: "v-2",
+            venue_name: "Innovation Hall",
+            start_time: "2027-01-12T04:30:00.000Z",
+            end_time: "2027-01-12T06:30:00.000Z",
+            reason: "Unoccupied.",
+          },
+        ],
+      },
+      null,
+      makeEvent(),
+      undefined,
+      vi.fn(),
+    );
+    expect(flaggedWithSlot).toContain("Suggest Safe Slot");
+
+    const cleanHtml = renderInbox(
+      {
+        hasConflict: false,
+        hasLeadTimeViolation: false,
+        leadTimeDays: 10,
+        message: "Clean",
+        safeSlots: [],
+      },
+      null,
+      makeEvent(),
+      undefined,
+      vi.fn(),
+    );
+    expect(cleanHtml).not.toContain("Suggest Safe Slot");
   });
 });

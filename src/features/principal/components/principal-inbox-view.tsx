@@ -46,6 +46,7 @@ interface PrincipalInboxViewProps {
   campusTimezone?: string;
   onInspectLiveNotice: (event: CampusEvent) => void;
   onOpenReject: (event: CampusEvent) => void;
+  onSuggestReschedule?: (event: CampusEvent, note: string) => void;
   onApprove: (eventId: string) => void;
   actionInProgress: string | null;
   onNavigateSchedule: () => void;
@@ -66,6 +67,7 @@ export function PrincipalInboxView({
   campusTimezone = DEFAULT_CAMPUS_TIMEZONE,
   onInspectLiveNotice,
   onOpenReject,
+  onSuggestReschedule,
   onApprove,
   actionInProgress,
   onNavigateSchedule,
@@ -542,7 +544,33 @@ export function PrincipalInboxView({
                   <span>Inspect Live Notice</span>
                 </button>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  {onSuggestReschedule &&
+                    !checkingActiveConflict &&
+                    activeConflictResult &&
+                    activeConflictResult.safeSlots.length > 0 &&
+                    (activeConflictResult.hasConflict ||
+                      activeConflictResult.hasAudienceConflict ||
+                      activeConflictResult.hasLeadTimeViolation ||
+                      activeConflictResult.severity === "blocker" ||
+                      (activeConflictResult.policyWarnings?.length ?? 0) > 0) && (
+                      <button
+                        type="button"
+                        disabled={actionInProgress === activeEvent.id}
+                        onClick={() => {
+                          const slot = activeConflictResult.safeSlots[0];
+                          const note =
+                            slot.type === "alternative_venue"
+                              ? `Please reschedule to ${slot.label}. ${slot.reason}`
+                              : `Please reschedule to ${slot.label} at ${slot.venue_name}. ${slot.reason}`;
+                          onSuggestReschedule(activeEvent, note);
+                        }}
+                        className="flex-1 sm:flex-initial h-9 px-3.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-xs font-semibold text-indigo-700 transition-colors cursor-pointer text-center active:scale-[0.98] disabled:opacity-50 whitespace-nowrap"
+                      >
+                        Suggest Safe Slot
+                      </button>
+                    )}
+
                   <button
                     type="button"
                     disabled={actionInProgress === activeEvent.id}

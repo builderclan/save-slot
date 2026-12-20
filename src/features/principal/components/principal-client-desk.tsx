@@ -418,6 +418,12 @@ function PrincipalClientDeskInner({
     setRejectionError(null);
   };
 
+  const handleSuggestReschedule = (ev: CampusEvent, note: string) => {
+    setRejectingEvent(ev);
+    setRejectionNote(note);
+    setRejectionError(null);
+  };
+
   const handleConfirmReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectingEvent) return;
@@ -526,6 +532,7 @@ function PrincipalClientDeskInner({
             campusTimezone={campusTimezone}
             onInspectLiveNotice={handleOpenEventDetail}
             onOpenReject={handleOpenReject}
+            onSuggestReschedule={handleSuggestReschedule}
             onApprove={handleApprove}
             actionInProgress={actionInProgress}
             onNavigateSchedule={() => handleTabChange("master-schedule")}

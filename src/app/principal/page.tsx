@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { withDbRetry } from "@/lib/db";
 import {
+  collegeSettings,
   events,
   communityMembers,
   communities,
@@ -52,6 +53,7 @@ export default async function PrincipalDeskPage() {
   let initialVenues: Venue[] = [];
   let initialStaffUsers: UserProfile[] = [];
   let hasInitialQueueData = false;
+  let campusTimezone = "Asia/Kolkata";
 
   try {
     const eventWith = {
@@ -162,6 +164,15 @@ export default async function PrincipalDeskPage() {
     initialCommunities = commRows.map(formatCommunity);
     initialVenues = venueRows.map(formatVenue);
     initialStaffUsers = staffRows.map(formatUser);
+    const settingsRows = await withDbRetry((client) =>
+      client
+        .select({ timezone: collegeSettings.timezone })
+        .from(collegeSettings)
+        .limit(1),
+    );
+    if (settingsRows?.[0]?.timezone) {
+      campusTimezone = settingsRows[0].timezone;
+    }
     hasInitialQueueData = true;
   } catch (err) {
     console.warn("[PrincipalDesk] Database query unavailable during server render:", err);
@@ -175,6 +186,7 @@ export default async function PrincipalDeskPage() {
       initialVenues={initialVenues}
       initialStaffUsers={initialStaffUsers}
       hasInitialQueueData={hasInitialQueueData}
+      campusTimezone={campusTimezone}
       user={principalUser}
     />
   );
