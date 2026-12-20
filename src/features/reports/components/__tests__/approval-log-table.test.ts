@@ -8,8 +8,9 @@ import { buildApprovalLogRows } from "../approval-log-table";
 function makeStage2Approval(
   id: string,
   entityType: EventStage2Approval["entity_type"],
-  approvedBy: string,
+  approvedBy: string | null,
   entityName: string,
+  approvalStatus: EventStage2Approval["approval_status"] = "approved",
 ): EventStage2Approval {
   return {
     id,
@@ -18,7 +19,7 @@ function makeStage2Approval(
     department_id: entityType === "department" ? `department-${id}` : null,
     community_id: entityType === "community" ? `community-${id}` : null,
     is_primary: false,
-    approval_status: "approved",
+    approval_status: approvalStatus,
     approved_by: approvedBy,
     approved_at: "2026-12-01T10:00:00.000Z",
     approval_remarks: null,
@@ -33,14 +34,15 @@ function makeStage2Approval(
 function makeAuditEntry(
   id: string,
   stage: string,
-  actorId: string,
+  actorId: string | null,
   actorName: string,
+  action: EventApprovalEntry["action"] = "approved",
 ): EventApprovalEntry {
   return {
     id,
     event_id: "event-1",
     stage,
-    action: "approved",
+    action,
     actor_id: actorId,
     actor_name_snapshot: actorName,
     actor_role_snapshot: "hod",
@@ -78,6 +80,45 @@ describe("buildApprovalLogRows", () => {
     expect(rows.map((row) => row.actorName)).toEqual([
       "Department B",
       "HOD A",
+    ]);
+  });
+
+  it("does not suppress an approved fallback row with an earlier rejected audit entry by the same actor", () => {
+    const rows = buildApprovalLogRows(
+      [makeAuditEntry("audit-rej", "stage2_hod", "hod-a", "HOD A", "rejected")],
+      [makeStage2Approval("dept-a", "department", "hod-a", "Department A", "approved")],
+    );
+
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => `${row.actorName}:${row.action}`)).toEqual([
+      "Department A:approved",
+      "HOD A:rejected",
+    ]);
+  });
+
+  it("deduplicates a matching stage/action pair when both actor_id and approved_by are null after user deletion", () => {
+    const rows = buildApprovalLogRows(
+      [makeAuditEntry("audit-del", "stage2_hod", null, "Former HOD", "approved")],
+      [makeStage2Approval("dept-a", "department", null, "Department A", "approved")],
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.actorName).toBe("Former HOD");
+  });
+
+  it("keeps both fallback rows when multiple deleted approvers are ambiguous", () => {
+    const rows = buildApprovalLogRows(
+      [makeAuditEntry("audit-a", "stage2_hod", null, "Former HOD A", "approved")],
+      [
+        makeStage2Approval("dept-b", "department", null, "Department B", "approved"),
+        makeStage2Approval("dept-a", "department", null, "Department A", "approved"),
+      ],
+    );
+
+    expect(rows.map((row) => row.actorName)).toEqual([
+      "Department B",
+      "Department A",
+      "Former HOD A",
     ]);
   });
 });

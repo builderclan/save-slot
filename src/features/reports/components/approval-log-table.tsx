@@ -19,12 +19,30 @@ export function buildApprovalLogRows(
   stage2Approvals: readonly EventStage2Approval[],
 ): ApprovalRow[] {
   const auditedCounts = new Map<string, number>();
+  const nullAuditCounts = new Map<string, number>();
 
   for (const approval of approvals) {
-    if (!approval.actor_id) continue;
+    if (approval.actor_id) {
+      const key = `${approval.stage}:${approval.action}:${approval.actor_id}`;
+      auditedCounts.set(key, (auditedCounts.get(key) ?? 0) + 1);
+    } else {
+      const nullKey = `${approval.stage}:${approval.action}`;
+      nullAuditCounts.set(nullKey, (nullAuditCounts.get(nullKey) ?? 0) + 1);
+    }
+  }
 
-    const key = `${approval.stage}:${approval.actor_id}`;
-    auditedCounts.set(key, (auditedCounts.get(key) ?? 0) + 1);
+  const nullStage2Counts = new Map<string, number>();
+  for (const approval of stage2Approvals) {
+    if (!approval.approved_at || approval.approved_by) continue;
+    const stage = `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`;
+    const action =
+      approval.approval_status === "approved"
+        ? "approved"
+        : approval.approval_status === "rejected"
+          ? "rejected"
+          : "pending";
+    const nullKey = `${stage}:${action}`;
+    nullStage2Counts.set(nullKey, (nullStage2Counts.get(nullKey) ?? 0) + 1);
   }
 
   const stage2Rows: ApprovalRow[] = [];
@@ -33,29 +51,41 @@ export function buildApprovalLogRows(
     if (!approval.approved_at) continue;
 
     const stage = `stage2_${approval.entity_type === "department" ? "hod" : "fic"}`;
-    const key = approval.approved_by
-      ? `${stage}:${approval.approved_by}`
-      : null;
-    const matchingAuditCount = key ? auditedCounts.get(key) ?? 0 : 0;
+    const action =
+      approval.approval_status === "approved"
+        ? "approved"
+        : approval.approval_status === "rejected"
+          ? "rejected"
+          : "pending";
 
-    if (key && matchingAuditCount > 0) {
-      if (matchingAuditCount === 1) {
-        auditedCounts.delete(key);
-      } else {
-        auditedCounts.set(key, matchingAuditCount - 1);
+    if (approval.approved_by) {
+      const key = `${stage}:${action}:${approval.approved_by}`;
+      const matchingAuditCount = auditedCounts.get(key) ?? 0;
+
+      if (matchingAuditCount > 0) {
+        if (matchingAuditCount === 1) {
+          auditedCounts.delete(key);
+        } else {
+          auditedCounts.set(key, matchingAuditCount - 1);
+        }
+        continue;
       }
-      continue;
+    } else {
+      // Only collapse a deleted-approver fallback when there is an unambiguous 1:1 pair.
+      const nullKey = `${stage}:${action}`;
+      if (
+        nullStage2Counts.get(nullKey) === 1 &&
+        nullAuditCounts.get(nullKey) === 1
+      ) {
+        nullAuditCounts.delete(nullKey);
+        continue;
+      }
     }
 
     stage2Rows.push({
       id: approval.id,
       stage,
-      action:
-        approval.approval_status === "approved"
-          ? "approved"
-          : approval.approval_status === "rejected"
-            ? "rejected"
-            : "pending",
+      action,
       actorName: approval.entity_name ?? approval.entity_code ?? null,
       actorRole: approval.entity_type === "department" ? "HOD" : "FIC",
       timestamp: approval.approved_at,
