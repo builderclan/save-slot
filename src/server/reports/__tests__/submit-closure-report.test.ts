@@ -46,7 +46,16 @@ const mockSession: AuthSession = {
   isFic: false,
   isStaff: false,
   isLead: true,
-  leadCommunities: [],
+  leadCommunities: [
+    {
+      id: "comm-1",
+      name: "Tech Club",
+      slug: "tech-club",
+      code: "TECH",
+      scope: "internal",
+      category: "Tech",
+    },
+  ],
   ficCommunities: [],
   hodDepartments: [],
   teamDepartments: [],
@@ -92,6 +101,54 @@ describe("submitClosureReport()", () => {
     if (!res.ok) {
       expect(res.status).toBe(409);
       expect(res.error).toContain("after the event has ended");
+    }
+  });
+
+  it("rejects with 403 for non-coordinator department staff who is not coordinatorId", async () => {
+    const staffSession: AuthSession = {
+      ...mockSession,
+      userId: "staff-1",
+      isLead: false,
+      isStaff: true,
+      leadCommunities: [],
+      teamDepartments: [
+        { id: "dept-1", name: "CSE", code: "CSE", memberRole: "staff" },
+      ],
+    };
+
+    mockLimit.mockResolvedValueOnce([
+      {
+        id: "ev-dept",
+        title: "Dept Seminar",
+        status: "published",
+        originType: "department",
+        createdBy: "staff-1",
+        coordinatorId: null,
+        communityId: null,
+        departmentId: "dept-1",
+        startTime: new Date(Date.now() - 86400000),
+        endTime: new Date(Date.now() - 3600000),
+      },
+    ]);
+
+    const res = await submitClosureReport({
+      eventId: "ev-dept",
+      actorSession: staffSession,
+      input: {
+        actualFundUsed: 0,
+        fundingSource: "No Cost",
+        studentCount: 40,
+        facultyCount: 2,
+        externalCount: 0,
+        summary: "Event summary that is sufficiently long.",
+        outcomes: "Event outcomes that are sufficiently long.",
+        confirmedMentors: [],
+      },
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.status).toBe(403);
     }
   });
 });

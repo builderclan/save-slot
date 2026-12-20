@@ -29,7 +29,7 @@ import {
   recordApprovalAudit,
   type WorkflowActionResult,
 } from "@/server/workflows";
-import { canAccessWorkspaceEvent } from "@/server/workspace";
+import { canAccessWorkspaceEvent, canSubmitClosureReport } from "@/server/workspace";
 import type { CampusEvent, CollegeSettings } from "@/types/database";
 
 export interface DossierPayload {
@@ -158,7 +158,7 @@ export async function submitClosureReport(params: {
         return { ok: false, status: 404, error: "Event not found." };
       }
 
-      if (!canAccessWorkspaceEvent(params.actorSession, eventRow)) {
+      if (!canSubmitClosureReport(params.actorSession, eventRow)) {
         return {
           ok: false,
           status: 403,
