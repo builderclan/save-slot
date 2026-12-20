@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@/db/schema";
 import { events, venues } from "@/db/schema";
+import { ACTIVE_BOOKING_STATUSES } from "@/lib/conflicts/constants";
 import {
   checkEventConflicts,
   doAudiencesOverlap,
@@ -11,18 +12,8 @@ import {
 
 export type DbClientOrTx = NodePgDatabase<typeof schema>;
 
-/**
- * Statuses that hold a soft or hard reservation on a campus venue slot.
- */
-export const ACTIVE_BOOKING_STATUSES = [
-  "pending_stage2",
-  "pending_executive",
-  "published",
-  "pending_report_verification",
-  "completed",
-] as const;
-
 export {
+  ACTIVE_BOOKING_STATUSES,
   checkEventConflicts,
   doAudiencesOverlap,
   getOverlappingAudience,

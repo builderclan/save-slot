@@ -349,6 +349,28 @@ export interface CampusEvent {
   report?: EventReport | null;
 }
 
+export type ConflictSeverity = "none" | "advisory" | "overrideable" | "blocker";
+
+export type ConflictReasonCode =
+  | "VENUE_NOT_FOUND"
+  | "VENUE_INACTIVE"
+  | "PAST_DATE"
+  | "VENUE_HARD_CONFLICT"
+  | "VENUE_SOFT_HOLD"
+  | "AUDIENCE_OVERLAP"
+  | "LEAD_TIME_VIOLATION"
+  | "SUNDAY_POLICY"
+  | "AFTER_HOURS_POLICY";
+
+export interface ConflictReason {
+  code: ConflictReasonCode;
+  severity: Exclude<ConflictSeverity, "none">;
+  title: string;
+  message: string;
+  eventId?: string;
+  eventStatus?: EventStatus;
+}
+
 export interface SafeSlotSuggestion {
   type: "same_venue_later" | "alternative_venue" | "next_day";
   label: string;
@@ -357,6 +379,7 @@ export interface SafeSlotSuggestion {
   start_time: string;
   end_time: string;
   reason: string;
+  fixes?: string[];
 }
 
 export interface ConflictCheckResult {
@@ -368,8 +391,12 @@ export interface ConflictCheckResult {
   hasAfterHoursViolation?: boolean;
   policyWarnings?: string[];
   leadTimeDays: number;
+  severity?: ConflictSeverity;
+  reasons?: ConflictReason[];
   conflictingEvent?: CampusEvent | null;
+  conflictingEvents?: CampusEvent[];
   conflictingAudienceEvent?: CampusEvent | null;
+  conflictingAudienceEvents?: CampusEvent[];
   overlappingAudience?: string[];
   message: string;
   safeSlots: SafeSlotSuggestion[];
