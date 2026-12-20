@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Department Staff Read-Only Workspace (`#177`)**: Restricted proposing, editing, submitting, cancelling, withdrawing, and filing closure reports on department events to department `coordinator` members, HODs / Acting HODs, and executives. Non-coordinator `staff` keep read-only visibility of department events (including previously created events) while assigned `coordinatorId` owners retain closure-report access; overdue closure-report blocks now exclude events the user is no longer authorized to submit.
-- **Approval Audit Log**:  Display each audit record's actual stage and avoid duplicate Stage 2 entries without hiding separate joint-event approvals.
+- **Approval Audit Log**: Display each audit record's actual stage and avoid duplicate Stage 2 entries without hiding separate joint-event approvals.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added
