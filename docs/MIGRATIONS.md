@@ -156,13 +156,13 @@ In the `v1.0.0` architecture (dedicated 1-host, 1-DB per college):
 1. Create a new sequential `.sql` file in [`migrations/`](../migrations), for example:
 
    ```bash
-   migrations/018_add_event_attendee_limit.sql
+   migrations/020_add_event_attendee_limit.sql
    ```
 
 2. Write idempotent SQL where possible:
 
    ```sql
-   -- Migration: 018_add_event_attendee_limit.sql
+   -- Migration: 020_add_event_attendee_limit.sql
    ALTER TABLE events ADD COLUMN IF NOT EXISTS max_attendees INT DEFAULT 100;
    CREATE INDEX IF NOT EXISTS idx_events_max_attendees ON events (max_attendees);
    ```
