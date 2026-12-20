@@ -50,9 +50,16 @@ const {
 });
 
 vi.mock("@/lib/db", () => {
-  const mockDbClient = {
+  const mockDbClient: {
+    select: typeof mockSelect;
+    insert: typeof mockInsert;
+    update: ReturnType<typeof vi.fn>;
+    transaction: (op: (tx: typeof mockDbClient) => Promise<unknown>) => Promise<unknown>;
+  } = {
     select: mockSelect,
     insert: mockInsert,
+    update: vi.fn(),
+    transaction: (op) => op(mockDbClient),
   };
   return {
     db: mockDbClient,

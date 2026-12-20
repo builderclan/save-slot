@@ -4,7 +4,8 @@ import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
 import { formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
 import { UpdateUserSchema } from "@/lib/validations";
-import { eq, sql } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
+import { lockHodUsers } from "@/server/departments/hod-validation";
 
 export async function GET(
   _request: Request,
@@ -108,7 +109,12 @@ export async function PATCH(
 
     const [existingUser] = await withDbRetry((client) =>
       client
-        .select({ id: users.id, role: users.role, email: users.email })
+        .select({
+          id: users.id,
+          role: users.role,
+          email: users.email,
+          departmentId: users.departmentId,
+        })
         .from(users)
         .where(eq(users.id, id))
         .limit(1)
@@ -118,8 +124,46 @@ export async function PATCH(
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    await withDbRetry(async (client) => {
+    const nextDepartmentId =
+      departmentId !== undefined
+        ? departmentId?.trim().toLowerCase() || null
+        : undefined;
+
+    const patchResult = await withDbRetry(async (client) => {
       return client.transaction(async (tx) => {
+        if (nextDepartmentId !== undefined) {
+          await lockHodUsers(tx, [existingUser.id]);
+
+          const [leadingDept] = await tx
+            .select({
+              id: departments.id,
+              code: departments.code,
+              hodUserId: departments.hodUserId,
+              actingHodUserId: departments.actingHodUserId,
+            })
+            .from(departments)
+            .where(
+              or(
+                eq(departments.hodUserId, existingUser.id),
+                eq(departments.actingHodUserId, existingUser.id)
+              )
+            )
+            .limit(1);
+
+          if (
+            leadingDept &&
+            leadingDept.id.toLowerCase() !== nextDepartmentId
+          ) {
+            const deptRole =
+              leadingDept.hodUserId === existingUser.id ? "HOD" : "Acting HOD";
+            return {
+              ok: false as const,
+              status: 409 as const,
+              error: `Cannot change department while this user is assigned as ${deptRole} of ${leadingDept.code}. Unassign them from the department first.`,
+            };
+          }
+        }
+
         const userUpdates: Partial<typeof users.$inferInsert> = {};
         if (fullName !== undefined) userUpdates.fullName = fullName.trim();
         if (role !== undefined) userUpdates.role = role;
@@ -174,8 +218,17 @@ export async function PATCH(
               });
           }
         }
+
+        return { ok: true as const };
       });
     });
+
+    if (!patchResult.ok) {
+      return NextResponse.json(
+        { error: patchResult.error },
+        { status: patchResult.status }
+      );
+    }
 
     return NextResponse.json({ success: true, id });
   } catch (err: unknown) {

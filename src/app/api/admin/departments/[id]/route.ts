@@ -5,6 +5,10 @@ import { departmentMembers, departments, events, users } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
 import { UpdateDepartmentSchema } from "@/lib/validations";
 import { aliasedTable, and, asc, desc, eq, inArray } from "drizzle-orm";
+import {
+  mapDepartmentConstraintError,
+  validateHodAssignments,
+} from "@/server/departments/hod-validation";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -252,22 +256,76 @@ export async function PATCH(
       return NextResponse.json({ error: "No fields to update" }, { status: 400 });
     }
 
-    const [updated] = await withDbRetry((client) =>
-      client.update(departments).set(updateData).where(eq(departments.id, id)).returning()
+    const shouldValidateHod =
+      updateData.hodUserId !== undefined ||
+      updateData.actingHodUserId !== undefined;
+
+    const updateResult = await withDbRetry((client) =>
+      client.transaction(async (tx) => {
+        if (shouldValidateHod) {
+          const [freshDept] = await tx
+            .select({
+              hodUserId: departments.hodUserId,
+              actingHodUserId: departments.actingHodUserId,
+            })
+            .from(departments)
+            .where(eq(departments.id, id))
+            .for("no key update")
+            .limit(1);
+
+          if (!freshDept) {
+            return {
+              ok: false as const,
+              status: 404 as const,
+              error: "Department not found",
+            };
+          }
+
+          const effectiveHodUserId =
+            updateData.hodUserId !== undefined
+              ? updateData.hodUserId ?? null
+              : freshDept.hodUserId ?? null;
+          const effectiveActingHodUserId =
+            updateData.actingHodUserId !== undefined
+              ? updateData.actingHodUserId ?? null
+              : freshDept.actingHodUserId ?? null;
+
+          const validation = await validateHodAssignments({
+            client: tx,
+            departmentId: id,
+            hodUserId: effectiveHodUserId,
+            actingHodUserId: effectiveActingHodUserId,
+          });
+          if (!validation.ok) {
+            return validation;
+          }
+        }
+
+        const [updated] = await tx
+          .update(departments)
+          .set(updateData)
+          .where(eq(departments.id, id))
+          .returning();
+
+        return { ok: true as const, department: updated };
+      })
     );
 
-    return NextResponse.json({ success: true, department: formatDepartment(updated) });
-  } catch (err: unknown) {
-    if (
-      typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code: string }).code === "23505"
-    ) {
+    if (!updateResult.ok) {
       return NextResponse.json(
-        { error: "A department with this code already exists." },
-        { status: 400 }
+        { error: updateResult.error },
+        { status: updateResult.status }
       );
+    }
+
+    return NextResponse.json({
+      success: true,
+      department: formatDepartment(updateResult.department),
+    });
+  } catch (err: unknown) {
+    const mapped = mapDepartmentConstraintError(err);
+    if (mapped) {
+      return NextResponse.json({ error: mapped.error }, { status: mapped.status });
     }
     console.error("[PATCH /api/admin/departments/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to update department" }, { status: 500 });

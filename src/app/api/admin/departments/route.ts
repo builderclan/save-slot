@@ -4,7 +4,11 @@ import { withDbRetry } from "@/lib/db";
 import { departmentMembers, departments, users } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
 import { CreateDepartmentSchema } from "@/lib/validations";
-import { aliasedTable, asc, eq, sql } from "drizzle-orm";
+import { aliasedTable, asc, eq, inArray, sql } from "drizzle-orm";
+import {
+  mapDepartmentConstraintError,
+  validateHodAssignments,
+} from "@/server/departments/hod-validation";
 
 const hodUsers = aliasedTable(users, "hod_users");
 const actingHodUsers = aliasedTable(users, "acting_hod_users");
@@ -101,35 +105,61 @@ export async function POST(request: Request) {
 
     const { name, code, hodUserId, actingHodUserId, isActive } = parsed.data;
     const normalizedCode = code.trim().toUpperCase();
+    const nextHodUserId = hodUserId?.trim() || null;
+    const nextActingHodUserId = actingHodUserId?.trim() || null;
 
-    const [created] = await withDbRetry((client) =>
-      client
-        .insert(departments)
-        .values({
-          name: name.trim(),
-          code: normalizedCode,
-          hodUserId: hodUserId?.trim() || null,
-          actingHodUserId: actingHodUserId?.trim() || null,
-          isActive: isActive ?? true,
-        })
-        .returning()
+    const createResult = await withDbRetry((client) =>
+      client.transaction(async (tx) => {
+        const validation = await validateHodAssignments({
+          client: tx,
+          departmentId: null,
+          hodUserId: nextHodUserId,
+          actingHodUserId: nextActingHodUserId,
+        });
+        if (!validation.ok) {
+          return validation;
+        }
+
+        const [created] = await tx
+          .insert(departments)
+          .values({
+            name: name.trim(),
+            code: normalizedCode,
+            hodUserId: nextHodUserId,
+            actingHodUserId: nextActingHodUserId,
+            isActive: isActive ?? true,
+          })
+          .returning();
+
+        const assignedUserIds = [nextHodUserId, nextActingHodUserId].filter(
+          (uid): uid is string => Boolean(uid)
+        );
+        if (assignedUserIds.length > 0) {
+          await tx
+            .update(users)
+            .set({ departmentId: created.id })
+            .where(inArray(users.id, assignedUserIds));
+        }
+
+        return { ok: true as const, department: created };
+      })
     );
 
+    if (!createResult.ok) {
+      return NextResponse.json(
+        { error: createResult.error },
+        { status: createResult.status }
+      );
+    }
+
     return NextResponse.json(
-      { success: true, department: formatDepartment(created) },
+      { success: true, department: formatDepartment(createResult.department) },
       { status: 201 }
     );
   } catch (err: unknown) {
-    if (
-      typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code: string }).code === "23505"
-    ) {
-      return NextResponse.json(
-        { error: "A department with this code already exists." },
-        { status: 400 }
-      );
+    const mapped = mapDepartmentConstraintError(err);
+    if (mapped) {
+      return NextResponse.json({ error: mapped.error }, { status: mapped.status });
     }
     console.error("[POST /api/admin/departments] Error:", err);
     return NextResponse.json({ error: "Failed to create department" }, { status: 500 });
