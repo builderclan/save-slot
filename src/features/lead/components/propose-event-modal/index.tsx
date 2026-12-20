@@ -100,6 +100,10 @@ export function ProposeEventModal({
   const initEndTime = initialEvent
     ? format(parseISO(initialEvent.end_time), "HH:mm")
     : "17:00";
+  const initEndsNextDay = initialEvent
+    ? format(parseISO(initialEvent.end_time), "yyyy-MM-dd") !==
+      format(parseISO(initialEvent.start_time), "yyyy-MM-dd")
+    : false;
 
   const [title, setTitle] = useState(initialEvent?.title || "");
   const [category, setCategory] = useState<EventCategory>(initialEvent?.category || "Tech");
@@ -115,6 +119,7 @@ export function ProposeEventModal({
   const [dateStr, setDateStr] = useState(initDate);
   const [startTimeStr, setStartTimeStr] = useState(initStartTime);
   const [endTimeStr, setEndTimeStr] = useState(initEndTime);
+  const [endsNextDay, setEndsNextDay] = useState(initEndsNextDay);
   const [description, setDescription] = useState(initialEvent?.description || "");
   const [estimatedBudget, setEstimatedBudget] = useState(
     initialEvent?.estimated_budget !== undefined ? String(initialEvent.estimated_budget) : "0"
@@ -142,6 +147,8 @@ export function ProposeEventModal({
   const [stepError, setStepError] = useState<string | null>(null);
   const [checkingConflict, setCheckingConflict] = useState(false);
   const [conflictResult, setConflictResult] = useState<ConflictCheckResult | null>(null);
+  const [conflictError, setConflictError] = useState<string | null>(null);
+  const [conflictRetryKey, setConflictRetryKey] = useState(0);
   const [submitting, setSubmitting] = useState<"draft" | "submit" | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -159,35 +166,47 @@ export function ProposeEventModal({
     });
   };
 
-  const isOvernight = Boolean(startTimeStr && endTimeStr && endTimeStr < startTimeStr);
+  const isOvernight = endsNextDay;
+  const hasInvalidDuration = Boolean(
+    startTimeStr && endTimeStr && !endsNextDay && endTimeStr <= startTimeStr
+  );
 
   const getIsoTimestamps = useCallback(() => {
     try {
       const start = new Date(`${dateStr}T${startTimeStr}:00`);
       let end = new Date(`${dateStr}T${endTimeStr}:00`);
-      if (endTimeStr < startTimeStr) {
+      if (endsNextDay) {
         end = addDays(end, 1);
       }
       return { startIso: start.toISOString(), endIso: end.toISOString() };
     } catch {
       return { startIso: null, endIso: null };
     }
-  }, [dateStr, startTimeStr, endTimeStr]);
+  }, [dateStr, startTimeStr, endTimeStr, endsNextDay]);
 
   useEffect(() => {
     if (!audience.students && !audience.faculty && !audience.staff) {
       setCheckingConflict(false);
       setConflictResult(null);
+      setConflictError(null);
       return;
     }
 
     if (!venueId || !dateStr || !startTimeStr || !endTimeStr) return;
+
+    if (hasInvalidDuration) {
+      setCheckingConflict(false);
+      setConflictResult(null);
+      setConflictError(null);
+      return;
+    }
 
     const { startIso, endIso } = getIsoTimestamps();
     if (!startIso || !endIso) return;
 
     let isCurrent = true;
     setCheckingConflict(true);
+    setConflictError(null);
 
     const timer = setTimeout(async () => {
       try {
@@ -202,9 +221,18 @@ export function ProposeEventModal({
 
         if (isCurrent) {
           setConflictResult(data);
+          setConflictError(null);
         }
       } catch (err) {
         console.error("Conflict check error:", err);
+        if (isCurrent) {
+          setConflictResult(null);
+          setConflictError(
+            err instanceof Error
+              ? err.message
+              : "Could not verify room availability. Please try again.",
+          );
+        }
       } finally {
         if (isCurrent) setCheckingConflict(false);
       }
@@ -214,7 +242,7 @@ export function ProposeEventModal({
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [venueId, dateStr, startTimeStr, endTimeStr, category, audience, initialEvent?.id, getIsoTimestamps]);
+  }, [venueId, dateStr, startTimeStr, endTimeStr, endsNextDay, hasInvalidDuration, category, audience, initialEvent?.id, getIsoTimestamps, conflictRetryKey]);
 
   const applySafeSlot = (slot: SafeSlotSuggestion) => {
     const start = new Date(slot.start_time);
@@ -223,6 +251,9 @@ export function ProposeEventModal({
     setDateStr(format(start, "yyyy-MM-dd"));
     setStartTimeStr(format(start, "HH:mm"));
     setEndTimeStr(format(end, "HH:mm"));
+    setEndsNextDay(
+      format(end, "yyyy-MM-dd") !== format(start, "yyyy-MM-dd")
+    );
     if (slot.venue_id) {
       setVenueId(slot.venue_id);
     }
@@ -265,10 +296,12 @@ export function ProposeEventModal({
     !dateStr ||
     !startTimeStr ||
     !endTimeStr ||
-    startTimeStr === endTimeStr ||
+    hasInvalidDuration ||
     checkingConflict ||
-    Boolean(conflictResult?.hasConflict) ||
-    Boolean(conflictResult?.hasLeadTimeViolation);
+    Boolean(conflictError) ||
+    !conflictResult ||
+    Boolean(conflictResult.hasConflict) ||
+    Boolean(conflictResult.hasLeadTimeViolation);
 
   const handleNextFromStep3 = () => {
     if (hasScheduleBlocker) {
@@ -595,8 +628,16 @@ export function ProposeEventModal({
                 setEndTimeStr(t);
               }}
               isOvernight={isOvernight}
+              endsNextDay={endsNextDay}
+              setEndsNextDay={(val) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setEndsNextDay(val);
+              }}
               checkingConflict={checkingConflict}
               conflictResult={conflictResult}
+              conflictError={conflictError}
+              onRetryConflictCheck={() => setConflictRetryKey((k) => k + 1)}
               onApplySafeSlot={(slot) => {
                 setIsDirty(true);
                 setConfirmDiscard(false);

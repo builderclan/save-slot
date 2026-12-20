@@ -1,7 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { format, parseISO, differenceInDays } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { differenceInCampusCalendarDays } from "@/lib/conflicts/timezone";
+import {
+  formatAudienceLabels,
+  legacyAudienceToSelection,
+} from "@/lib/conflicts/audience";
 import {
   Check,
   Calendar,
@@ -34,6 +39,7 @@ interface PrincipalInboxViewProps {
   onSetMobileDetailView: (show: boolean) => void;
   checkingActiveConflict: boolean;
   activeConflictResult: ConflictCheckResult | null;
+  activeConflictError?: string | null;
   onInspectLiveNotice: (event: CampusEvent) => void;
   onOpenReject: (event: CampusEvent) => void;
   onApprove: (eventId: string) => void;
@@ -52,6 +58,7 @@ export function PrincipalInboxView({
   onSetMobileDetailView,
   checkingActiveConflict,
   activeConflictResult,
+  activeConflictError,
   onInspectLiveNotice,
   onOpenReject,
   onApprove,
@@ -121,7 +128,7 @@ export function PrincipalInboxView({
           {pendingEvents.map((ev) => {
             const isSelected = ev.id === activeEvent?.id;
             const startDate = parseISO(ev.start_time);
-            const leadNotice = differenceInDays(startDate, new Date());
+            const leadNotice = differenceInCampusCalendarDays(startDate, new Date());
 
             return (
               <div
@@ -256,7 +263,7 @@ export function PrincipalInboxView({
                 </button>
 
                 {(() => {
-                  const days = differenceInDays(parseISO(activeEvent.start_time), new Date());
+                  const days = differenceInCampusCalendarDays(parseISO(activeEvent.start_time), new Date());
                   return (
                     <span
                       className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
@@ -284,7 +291,7 @@ export function PrincipalInboxView({
 
                   {/* On desktop, show lead notice badge aligned with organizer */}
                   {(() => {
-                    const days = differenceInDays(parseISO(activeEvent.start_time), new Date());
+                    const days = differenceInCampusCalendarDays(parseISO(activeEvent.start_time), new Date());
                     return (
                       <span
                         className={`hidden md:inline-flex text-[11px] font-medium px-2.5 py-0.5 rounded-full border shrink-0 ${
@@ -345,9 +352,12 @@ export function PrincipalInboxView({
                     Target Audience
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-1">
-                    {(activeEvent.target_audience && activeEvent.target_audience.length > 0
-                      ? activeEvent.target_audience
-                      : ["All Students"]
+                    {formatAudienceLabels(
+                      activeEvent.audience ??
+                        legacyAudienceToSelection(
+                          activeEvent.target_audience,
+                          activeEvent.origin_type,
+                        ),
                     ).map((aud) => (
                       <span
                         key={aud}
@@ -361,50 +371,97 @@ export function PrincipalInboxView({
               </div>
 
               {/* Dynamic Safe Slot Clearance / Conflict Alert */}
-              <div>
+              <div className="space-y-2">
                 {checkingActiveConflict ? (
                   <div className="flex items-center gap-2 text-xs text-zinc-500 py-1">
                     <div className="w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0" />
                     <span>Verifying venue occupancy &amp; campus schedule…</span>
                   </div>
-                ) : activeConflictResult?.hasConflict ? (
-                  <div className="px-3.5 py-2.5 rounded-lg bg-rose-50/80 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
+                ) : activeConflictError ? (
+                  <div
+                    role="alert"
+                    className="px-3.5 py-2.5 rounded-lg bg-rose-50/80 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5"
+                  >
                     <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="flex-1">
-                      <span className="font-semibold text-rose-950">Venue Clash: </span>
+                      <span className="font-semibold text-rose-950">Check Unavailable: </span>
                       <span className="text-rose-800 leading-relaxed">
-                        {activeConflictResult.message}
+                        {activeConflictError}
                       </span>
                     </div>
                   </div>
-                ) : activeConflictResult?.hasAudienceConflict ? (
-                  <div className="px-3.5 py-2.5 rounded-lg bg-amber-50/80 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
-                    <Users className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="flex-1">
-                      <span className="font-semibold text-amber-950">Audience Overlap: </span>
-                      <span className="text-amber-800 leading-relaxed">
-                        {activeConflictResult.message}
-                      </span>
-                    </div>
-                  </div>
-                ) : activeConflictResult?.hasLeadTimeViolation ? (
-                  <div className="px-3.5 py-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2">
-                    <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-                    <div className="flex-1">
-                      <span className="font-semibold text-amber-950">Short Notice: </span>
-                      <span className="text-amber-800">
-                        Submitted with {activeConflictResult.leadTimeDays}d notice (policy asks for 7d). Venue is available.
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50/70 px-3.5 py-2.5 rounded-lg border border-emerald-200/80">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                    <span className="font-medium">
-                      All clear • Venue is open and no audience overlap detected
-                    </span>
-                  </div>
-                )}
+                ) : activeConflictResult ? (
+                  (() => {
+                    const warnings = activeConflictResult.policyWarnings ?? [];
+                    const hasAnyFlag =
+                      activeConflictResult.hasConflict ||
+                      activeConflictResult.hasAudienceConflict ||
+                      activeConflictResult.hasLeadTimeViolation ||
+                      warnings.length > 0;
+
+                    if (!hasAnyFlag) {
+                      return (
+                        <div className="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50/70 px-3.5 py-2.5 rounded-lg border border-emerald-200/80">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                          <span className="font-medium">
+                            All clear • Venue is open and no audience overlap detected
+                          </span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="space-y-2">
+                        {activeConflictResult.hasConflict && (
+                          <div className="px-3.5 py-2.5 rounded-lg bg-rose-50/80 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="flex-1">
+                              <span className="font-semibold text-rose-950">Venue Clash: </span>
+                              <span className="text-rose-800 leading-relaxed">
+                                {activeConflictResult.message}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                        {activeConflictResult.hasAudienceConflict && !activeConflictResult.hasConflict && (
+                          <div className="px-3.5 py-2.5 rounded-lg bg-amber-50/80 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                            <Users className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="flex-1">
+                              <span className="font-semibold text-amber-950">Audience Overlap: </span>
+                              <span className="text-amber-800 leading-relaxed">
+                                {activeConflictResult.message}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                        {activeConflictResult.hasLeadTimeViolation && (
+                          <div className="px-3.5 py-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2">
+                            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="flex-1">
+                              <span className="font-semibold text-amber-950">Short Notice: </span>
+                              <span className="text-amber-800">
+                                Submitted with {activeConflictResult.leadTimeDays}d notice (policy asks for 7d).
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                        {warnings.length > 0 && (
+                          <div className="px-3.5 py-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="flex-1 space-y-0.5">
+                              <span className="font-semibold text-amber-950">Scheduling Policy Notice:</span>
+                              <ul className="list-disc pl-4 text-amber-800 space-y-0.5">
+                                {warnings.map((warning, idx) => (
+                                  <li key={idx}>{warning}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
+                ) : null}
               </div>
 
               {/* Compact Poster Preview */}

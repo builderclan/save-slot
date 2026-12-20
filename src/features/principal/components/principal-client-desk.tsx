@@ -176,6 +176,7 @@ function PrincipalClientDeskInner({
 
   // Active conflict state for the selected pending event
   const [activeConflictResult, setActiveConflictResult] = useState<ConflictCheckResult | null>(null);
+  const [activeConflictError, setActiveConflictError] = useState<string | null>(null);
   const [checkingActiveConflict, setCheckingActiveConflict] = useState(false);
 
   // College Event, Override & Rejection modals
@@ -304,8 +305,11 @@ function PrincipalClientDeskInner({
     async function verifyConflict() {
       if (!activeEvent || !activeEvent.venue_id) {
         setActiveConflictResult(null);
+        setActiveConflictError(null);
         return;
       }
+      setActiveConflictResult(null);
+      setActiveConflictError(null);
       setCheckingActiveConflict(true);
       try {
         const data = await conflictsApi.check({
@@ -325,6 +329,14 @@ function PrincipalClientDeskInner({
         }
       } catch (err) {
         console.error("Conflict check error:", err);
+        if (isMounted) {
+          setActiveConflictResult(null);
+          setActiveConflictError(
+            err instanceof Error
+              ? err.message
+              : "Could not verify venue occupancy right now.",
+          );
+        }
       } finally {
         if (isMounted) setCheckingActiveConflict(false);
       }
@@ -508,6 +520,7 @@ function PrincipalClientDeskInner({
             onSetMobileDetailView={setMobileDetailView}
             checkingActiveConflict={checkingActiveConflict}
             activeConflictResult={activeConflictResult}
+            activeConflictError={activeConflictError}
             onInspectLiveNotice={handleOpenEventDetail}
             onOpenReject={handleOpenReject}
             onApprove={handleApprove}
