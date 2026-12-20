@@ -320,4 +320,46 @@ describe("LeadRejectionNoticeModal Component", () => {
     expect(html).toContain("Revise &amp; Resubmit");
     expect(html).toContain("Close");
   });
+
+  it("hides Revise & Resubmit button when onRevise is omitted", () => {
+    const html = renderToString(
+      <LeadRejectionNoticeModal
+        isOpen={true}
+        event={mockEvents[2]}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(html).toContain("Room 101 is undergoing maintenance.");
+    expect(html).not.toContain("Revise &amp; Resubmit");
+    expect(html).toContain("Close");
+  });
+});
+
+describe("LeadEventsList read-only permissions", () => {
+  it("hides edit, delete, submit, and cancel buttons when canManageEvent returns false", () => {
+    const html = renderToString(
+      <LeadEventsList
+        events={mockEvents}
+        hasActiveFilters={false}
+        canPropose={false}
+        canManageEvent={() => false}
+        canFileReport={() => false}
+        onPreview={vi.fn()}
+        onEdit={vi.fn()}
+        onWithdraw={vi.fn()}
+        onCancelPublished={vi.fn()}
+        onSubmitDraft={vi.fn()}
+        onFileReport={vi.fn()}
+        onProposeNew={vi.fn()}
+        onResetFilters={vi.fn()}
+      />
+    );
+
+    expect(html).toContain("Preview");
+    expect(html).not.toContain(">Edit<");
+    expect(html).not.toContain("Withdraw proposal");
+    expect(html).not.toContain("Cancel Event");
+    expect(html).not.toContain("Revise &amp; Resubmit");
+  });
 });
