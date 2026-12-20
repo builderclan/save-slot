@@ -4,6 +4,11 @@ import {
   doAudiencesOverlap,
   getOverlappingAudience,
 } from "../engine";
+import {
+  differenceInCampusCalendarDays,
+  formatInCampusTz,
+  getCampusDateParts,
+} from "../timezone";
 import { addDays } from "date-fns";
 import util from "util";
 import type { EventAudience } from "@/types/database";
@@ -181,6 +186,80 @@ describe("Conflict Detection Engine (checkEventConflicts)", () => {
     expect(result.hasConflict).toBe(false);
     expect(result.hasLeadTimeViolation).toBe(false);
     expect(result.message).toContain("verified and completely clash-free");
+  });
+
+  it("computes calendar-day notice in campus timezone across UTC midnight boundary", () => {
+    // 2027-01-09T19:00:00Z is 2027-01-10 00:30 IST (7 calendar days after 2027-01-03 IST,
+    // even though in UTC it is only 6 calendar days after 2027-01-03).
+    const now = new Date("2027-01-03T10:00:00.000Z");
+    const start = new Date("2027-01-09T19:00:00.000Z");
+
+    expect(differenceInCampusCalendarDays(start, now, "Asia/Kolkata")).toBe(7);
+    expect(differenceInCampusCalendarDays(start, now, "UTC")).toBe(6);
+  });
+
+  it("applies campus timezone to checkEventConflicts lead-time evaluation", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2027-01-03T10:00:00.000Z"));
+      const startTime = "2027-01-09T19:00:00.000Z"; // 2027-01-10 00:30 IST
+      const endTime = "2027-01-09T21:00:00.000Z";
+
+      queueQueryResults([mockVenue], [], []);
+      const istResult = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        schedulingPolicy: {
+          timezone: "Asia/Kolkata",
+          allowSundays: true,
+          campusOpenTime: null,
+          campusCloseTime: null,
+        },
+      });
+      expect(istResult.leadTimeDays).toBe(7);
+      expect(istResult.hasLeadTimeViolation).toBe(false);
+
+      queueQueryResults([mockVenue], [], [], [], [], []);
+      const utcResult = await checkEventConflicts({
+        venueId,
+        startTime,
+        endTime,
+        schedulingPolicy: {
+          timezone: "UTC",
+          allowSundays: true,
+          campusOpenTime: null,
+          campusCloseTime: null,
+        },
+      });
+      expect(utcResult.leadTimeDays).toBe(6);
+      expect(utcResult.hasLeadTimeViolation).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back safely when given an invalid IANA timezone string", () => {
+    const sample = new Date("2027-01-11T10:30:00.000Z");
+    const parts = getCampusDateParts(sample, "Invalid/Timezone_Name");
+    expect(parts.dateKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(parts.hhmm).toMatch(/^\d{2}:\d{2}$/);
+    expect(
+      formatInCampusTz(sample, "Invalid/Timezone_Name", "time"),
+    ).toMatch(/AM|PM/);
+  });
+
+  it("rejects zero-duration requests where startTime equals endTime", async () => {
+    const futureDate = addDays(new Date(), 10);
+    const ts = new Date(futureDate.setHours(14, 0, 0, 0)).toISOString();
+
+    await expect(
+      checkEventConflicts({
+        venueId,
+        startTime: ts,
+        endTime: ts,
+      }),
+    ).rejects.toThrow("End time must be different from start time.");
   });
 
   it("detects a hard collision when another event occupies the same venue at overlapping time", async () => {

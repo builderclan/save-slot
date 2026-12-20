@@ -1,6 +1,9 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { differenceInCalendarDays } from "date-fns";
+import {
+  DEFAULT_CAMPUS_TIMEZONE,
+  differenceInCampusCalendarDays,
+} from "@/lib/conflicts/timezone";
 import * as schema from "@/db/schema";
 import {
   collegeSettings,
@@ -527,8 +530,16 @@ export async function decideExecutiveEvent(params: {
         return { ok: true, data: { status: "rejected" } };
       }
 
-      // Check 7-day lead-time rule
-      const diffDays = differenceInCalendarDays(eventRow.startTime, now);
+      // Check 7-day lead-time rule in campus timezone
+      const [policySettings] = await tx
+        .select({ timezone: collegeSettings.timezone })
+        .from(collegeSettings)
+        .limit(1);
+      const diffDays = differenceInCampusCalendarDays(
+        eventRow.startTime,
+        now,
+        policySettings?.timezone || DEFAULT_CAMPUS_TIMEZONE,
+      );
       const hasLeadViolation = diffDays < 7;
       if (hasLeadViolation && !params.overrideLeadTime) {
         return {

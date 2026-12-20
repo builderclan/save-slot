@@ -22,11 +22,13 @@ import {
   Venue,
   EventAudience,
 } from "@/types/database";
+import { addDays, addMinutes } from "date-fns";
 import {
-  addDays,
-  addMinutes,
-  differenceInCalendarDays,
-} from "date-fns";
+  DEFAULT_SCHEDULING_POLICY,
+  differenceInCampusCalendarDays,
+  formatInCampusTz,
+  getCampusDateParts,
+} from "./timezone";
 import {
   doAudiencesOverlap,
   getOverlappingAudience,
@@ -53,39 +55,6 @@ export interface SchedulingPolicy {
   allowSundays?: boolean;
   campusOpenTime?: string | null;
   campusCloseTime?: string | null;
-}
-
-function getCampusDateParts(date: Date, timeZone: string) {
-  try {
-    const weekday = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      weekday: "short",
-    }).format(date);
-    const dateKey = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
-    const hhmm = new Intl.DateTimeFormat("en-GB", {
-      timeZone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(date);
-    return {
-      isSunday: weekday === "Sun",
-      dateKey,
-      hhmm: hhmm.startsWith("24:") ? `00:${hhmm.slice(3)}` : hhmm,
-    };
-  } catch {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return {
-      isSunday: date.getDay() === 0,
-      dateKey: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-      hhmm: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
-    };
-  }
 }
 
 function isSlotWithinCampusHours(
@@ -156,26 +125,6 @@ function alignSlotToWorkingWindow(
   }
 
   return { start: alignedStart, end: alignedEnd };
-}
-
-function formatInCampusTz(
-  date: Date,
-  timeZone: string,
-  style: "weekday_month_day" | "month_day" | "time",
-): string {
-  const options: Intl.DateTimeFormatOptions =
-    style === "weekday_month_day"
-      ? { timeZone, weekday: "short", month: "short", day: "numeric" }
-      : style === "month_day"
-      ? { timeZone, month: "short", day: "numeric" }
-      : { timeZone, hour: "numeric", minute: "2-digit", hour12: true };
-
-  try {
-    return new Intl.DateTimeFormat("en-US", options).format(date);
-  } catch {
-    const fallbackOptions = { ...options, timeZone: "UTC" };
-    return new Intl.DateTimeFormat("en-US", fallbackOptions).format(date);
-  }
 }
 
 function buildAudienceOverlapFilter(
@@ -279,21 +228,34 @@ export async function checkEventConflicts(params: {
   let end = new Date(endTime);
   const now = new Date();
 
-  // If end <= start (e.g. overnight 21:00 to 02:00), adjust end to next day
-  if (end.getTime() <= start.getTime()) {
+  if (end.getTime() === start.getTime()) {
+    throw new Error("End time must be different from start time.");
+  }
+
+  // If end < start (e.g. overnight 21:00 to 02:00), adjust end to next day
+  if (end.getTime() < start.getTime()) {
     end = addDays(end, 1);
   }
 
-  // 1. Check Lead-Time Policy (7 Calendar Days Advance Notice Rule)
-  const diffDays = differenceInCalendarDays(start, now);
+  // Advisory Scheduling Policy (Sundays & Campus Hours — falls back to shared defaults)
+  const policyTz =
+    params.schedulingPolicy?.timezone || DEFAULT_SCHEDULING_POLICY.timezone;
+  const allowSundays =
+    params.schedulingPolicy?.allowSundays ??
+    DEFAULT_SCHEDULING_POLICY.allowSundays;
+  const campusOpenTime =
+    params.schedulingPolicy?.campusOpenTime === undefined
+      ? DEFAULT_SCHEDULING_POLICY.campusOpenTime
+      : params.schedulingPolicy.campusOpenTime;
+  const campusCloseTime =
+    params.schedulingPolicy?.campusCloseTime === undefined
+      ? DEFAULT_SCHEDULING_POLICY.campusCloseTime
+      : params.schedulingPolicy.campusCloseTime;
+
+  // 1. Check Lead-Time Policy (7 Calendar Days Advance Notice Rule in campus timezone)
+  const diffDays = differenceInCampusCalendarDays(start, now, policyTz);
   const minRequiredDays = 7;
   const hasLeadTimeViolation = diffDays < minRequiredDays;
-
-  // 1b. Advisory Scheduling Policy (Sundays & Campus Hours — applied when schedulingPolicy is provided)
-  const policyTz = params.schedulingPolicy?.timezone || "Asia/Kolkata";
-  const allowSundays = params.schedulingPolicy?.allowSundays ?? true;
-  const campusOpenTime = params.schedulingPolicy?.campusOpenTime ?? null;
-  const campusCloseTime = params.schedulingPolicy?.campusCloseTime ?? null;
 
   const startParts = getCampusDateParts(start, policyTz);
   const endParts = getCampusDateParts(end, policyTz);
