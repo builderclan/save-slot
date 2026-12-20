@@ -7,14 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- **Department Staff Read-Only Workspace (`#177`)**: Restricted proposing, editing, submitting, cancelling, withdrawing, and filing closure reports on department events to department `coordinator` members, HODs / Acting HODs, and executives. Non-coordinator `staff` keep read-only visibility of department events (including previously created events) while assigned `coordinatorId` owners retain closure-report access; overdue closure-report blocks now exclude events the user is no longer authorized to submit.
-- **Approval Audit Log**: Display each audit record's actual stage and avoid duplicate Stage 2 entries without hiding separate joint-event approvals.
-
-## [1.2.0] - 2026-12-18
+## [1.2.0] - 2026-12-20
 
 ### Added
+
+- **1-to-1 HOD & Acting HOD Governance**: Enforced unique `hod_user_id` and `acting_hod_user_id` assignments across departments (partial unique indexes and `hod_user_id <> acting_hod_user_id` check constraint in migration `018_enforce_unique_hod_assignments.sql`), cross-column exclusivity and department-membership validation in department and user admin APIs (`409` on conflict), and department-filtered HOD/Acting HOD dropdowns in `AdminDepartmentModal` and `AdminDepartmentDetailPanel`. FIC ↔ Community remains many-to-one.
 
 - **Internal Event Detail Page (`/events/[id]`) & Inline Desk Views**: Added an auth-gated two-column event detail view (`InternalEventDetailView`) displaying full schedule, venue, organizers/audience, budget/finance, `Post-Event Closure Report` (prioritized immediately after `Overview` when submitted), `Approval & Audit Trail`, `Mentors`, and a **Printable Dossier** link. Embedded the view inline inside Principal Desk (`?event=<id>`) and Admin Console (`Master Calendar`) with background dossier hydration (`GET /api/reports/events/[id]`), routed Stage 2 and Lead workspaces to `/events/[id]`, and added a signed-in **Full Details** link to `EventDetailModal`.
 
@@ -45,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Department Staff Read-Only Workspace (`#177`)**: Restricted proposing, editing, submitting, cancelling, withdrawing, and filing closure reports on department events to department `coordinator` members, HODs / Acting HODs, and executives. Non-coordinator `staff` keep read-only visibility of department events (including previously created events) while assigned `coordinatorId` owners retain closure-report access; overdue closure-report blocks now exclude events the user is no longer authorized to submit.
+- **Approval Audit Log**: Display each audit record's actual stage and avoid duplicate Stage 2 entries without hiding separate joint-event approvals.
 - **Login Layout**: Reduced excess space above the mobile sign-in form, enlarged input and password-toggle targets, displayed BuilderClan copyright on mobile, removed a nested main landmark, and kept overflowing desktop forms reachable.
 - **Public Calendar Readability & Card Layout**: Increased contrast for secondary text, replaced filtered-empty calendar grids with a compact no-results state, and tightened event cards with shorter media bands and a four-column wide-screen grid.
 - **Department Team Scoping & Audit Role Labels**: Scoped `GET` and `POST /api/admin/departments/[id]/members` strictly to active users belonging to the target department (returning `400` on cross-department assignments), returned `avatarUrl` for team member rows, and formatted `HOD`/`FIC` actor roles in uppercase inside `ApprovalLogTable`.
