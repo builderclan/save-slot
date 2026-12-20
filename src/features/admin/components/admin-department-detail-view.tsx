@@ -124,18 +124,50 @@ export function AdminDepartmentDetailPanel({
   const [savingLeadership, setSavingLeadership] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const facultyOptions = useMemo(() => {
-    const eligible = eligibleUsers.filter((u) =>
-      ["hod", "staff", "fic"].includes(u.role)
+  const eligibleDeptFaculty = useMemo(() => {
+    const currentHodId = detail?.department.hod_user_id;
+    const currentActingHodId = detail?.department.acting_hod_user_id;
+    return eligibleUsers.filter((u) => {
+      if (!["hod", "staff", "fic"].includes(u.role)) return false;
+      const belongsToDept = u.department_id === departmentId;
+      const isCurrentlyAssigned =
+        u.id === currentHodId || u.id === currentActingHodId;
+      return belongsToDept || isCurrentlyAssigned;
+    });
+  }, [
+    eligibleUsers,
+    departmentId,
+    detail?.department.hod_user_id,
+    detail?.department.acting_hod_user_id,
+  ]);
+
+  const primaryHodOptions = useMemo(() => {
+    const excludedId = detail?.department.acting_hod_user_id;
+    const filtered = eligibleDeptFaculty.filter(
+      (u) => !excludedId || u.id !== excludedId
     );
     return [
       { value: "", label: "Unassigned" },
-      ...eligible.map((u) => ({
+      ...filtered.map((u) => ({
         value: u.id,
         label: `${u.full_name} (${u.role.toUpperCase()})`,
       })),
     ];
-  }, [eligibleUsers]);
+  }, [eligibleDeptFaculty, detail?.department.acting_hod_user_id]);
+
+  const actingHodOptions = useMemo(() => {
+    const excludedId = detail?.department.hod_user_id;
+    const filtered = eligibleDeptFaculty.filter(
+      (u) => !excludedId || u.id !== excludedId
+    );
+    return [
+      { value: "", label: "Unassigned" },
+      ...filtered.map((u) => ({
+        value: u.id,
+        label: `${u.full_name} (${u.role.toUpperCase()})`,
+      })),
+    ];
+  }, [eligibleDeptFaculty, detail?.department.hod_user_id]);
 
   const loadDetail = useCallback(
     async (refresh = false) => {
@@ -445,6 +477,7 @@ export function AdminDepartmentDetailPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => {
+                          setEditingActingHod(false);
                           setSelectedPrimaryHodId(department.hod_user_id || "");
                           setEditingPrimaryHod(true);
                         }}
@@ -461,7 +494,7 @@ export function AdminDepartmentDetailPanel({
                         label="Select Primary HOD"
                         value={selectedPrimaryHodId}
                         onChange={setSelectedPrimaryHodId}
-                        options={facultyOptions}
+                        options={primaryHodOptions}
                       />
                       <div className="flex items-center justify-end gap-2">
                         <button
@@ -527,6 +560,7 @@ export function AdminDepartmentDetailPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => {
+                          setEditingPrimaryHod(false);
                           setSelectedActingHodId(department.acting_hod_user_id || "");
                           setEditingActingHod(true);
                         }}
@@ -559,7 +593,7 @@ export function AdminDepartmentDetailPanel({
                       label="Select Acting HOD (Leave Cover)"
                       value={selectedActingHodId}
                       onChange={setSelectedActingHodId}
-                      options={facultyOptions}
+                      options={actingHodOptions}
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button

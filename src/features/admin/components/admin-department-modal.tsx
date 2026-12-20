@@ -57,18 +57,44 @@ export function AdminDepartmentModal({
     }
   }, [isOpen, department]);
 
-  const facultyOptions = useMemo(() => {
-    const eligible = users.filter((u) =>
-      ["hod", "staff", "fic"].includes(u.role)
+  const eligibleFaculty = useMemo(() => {
+    return users.filter((u) => {
+      if (!["hod", "staff", "fic"].includes(u.role)) return false;
+      const belongsToTarget = department?.id
+        ? u.department_id === department.id
+        : !u.department_id;
+      const isCurrentlyAssigned =
+        u.id === department?.hod_user_id ||
+        u.id === department?.acting_hod_user_id;
+      return belongsToTarget || isCurrentlyAssigned;
+    });
+  }, [users, department]);
+
+  const hodOptions = useMemo(() => {
+    const filtered = eligibleFaculty.filter(
+      (u) => !actingHodUserId || u.id !== actingHodUserId
     );
     return [
       { value: "", label: "Unassigned" },
-      ...eligible.map((u) => ({
+      ...filtered.map((u) => ({
         value: u.id,
         label: `${u.full_name} (${u.role.toUpperCase()})`,
       })),
     ];
-  }, [users]);
+  }, [eligibleFaculty, actingHodUserId]);
+
+  const actingHodOptions = useMemo(() => {
+    const filtered = eligibleFaculty.filter(
+      (u) => !hodUserId || u.id !== hodUserId
+    );
+    return [
+      { value: "", label: "Unassigned" },
+      ...filtered.map((u) => ({
+        value: u.id,
+        label: `${u.full_name} (${u.role.toUpperCase()})`,
+      })),
+    ];
+  }, [eligibleFaculty, hodUserId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,6 +102,10 @@ export function AdminDepartmentModal({
     const cleanCode = code.trim().toUpperCase();
     if (!name.trim() || !/^[A-Z0-9]{2,20}$/.test(cleanCode)) {
       setError("Department name and a valid 2–20 character code (e.g. CSE) are required.");
+      return;
+    }
+    if (hodUserId && actingHodUserId && hodUserId === actingHodUserId) {
+      setError("The same user cannot be both HOD and Acting HOD of a department.");
       return;
     }
     if (isActingHodActive && !actingHodUserId) {
@@ -175,7 +205,7 @@ export function AdminDepartmentModal({
               aria-label="Primary HOD"
               value={hodUserId}
               onChange={setHodUserId}
-              options={facultyOptions}
+              options={hodOptions}
             />
           </div>
           <div>
@@ -205,7 +235,7 @@ export function AdminDepartmentModal({
               aria-label="Acting HOD"
               value={actingHodUserId}
               onChange={setActingHodUserId}
-              options={facultyOptions}
+              options={actingHodOptions}
             />
           </div>
         </div>
