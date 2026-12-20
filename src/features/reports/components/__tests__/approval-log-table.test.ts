@@ -57,7 +57,6 @@ describe("buildApprovalLogRows", () => {
         makeStage2Approval("dept-a", "department", "hod-a", "Department A"),
         makeStage2Approval("dept-b", "department", "hod-b", "Department B"),
       ],
-      "2026-12-01T09:00:00.000Z",
     );
 
     expect(rows.map((row) => row.actorName)).toEqual([
@@ -73,7 +72,6 @@ describe("buildApprovalLogRows", () => {
         makeStage2Approval("dept-a", "department", "hod-a", "Department A"),
         makeStage2Approval("dept-b", "department", "hod-a", "Department B"),
       ],
-      "2026-12-01T09:00:00.000Z",
     );
 
     expect(rows).toHaveLength(2);

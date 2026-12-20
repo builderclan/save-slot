@@ -17,7 +17,6 @@ export interface ApprovalRow {
 export function buildApprovalLogRows(
   approvals: readonly EventApprovalEntry[],
   stage2Approvals: readonly EventStage2Approval[],
-  fallbackTimestamp: string,
 ): ApprovalRow[] {
   const auditedCounts = new Map<string, number>();
 
@@ -59,7 +58,7 @@ export function buildApprovalLogRows(
             : "pending",
       actorName: approval.entity_name ?? approval.entity_code ?? null,
       actorRole: approval.entity_type === "department" ? "HOD" : "FIC",
-      timestamp: approval.approved_at ?? fallbackTimestamp,
+      timestamp: approval.approved_at,
       remarks: approval.approval_remarks ?? null,
     });
   }

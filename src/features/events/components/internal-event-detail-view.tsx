@@ -32,11 +32,11 @@ function toSafeExternalUrl(raw: string | null | undefined): string | null {
     return null;
   }
 }
-import { MentorTable } from "@/features/reports/components";
 import {
   ApprovalLogTable,
   buildApprovalLogRows,
-} from "@/features/reports/components/approval-log-table";
+  MentorTable,
+} from "@/features/reports/components";
 import { CategoryBadge } from "./category-badge";
 import { EventOriginBadge, getEventHostLabel } from "./event-origin-badge";
 
@@ -162,7 +162,6 @@ export function InternalEventDetailView({
   const allApprovalRows = buildApprovalLogRows(
     approvals,
     event.stage2_approvals ?? [],
-    event.created_at ?? event.start_time,
   );
 
   const mentorRows = mentors.map((m) => ({

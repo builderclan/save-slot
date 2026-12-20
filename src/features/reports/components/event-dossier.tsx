@@ -40,7 +40,6 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
   const allApprovalRows = buildApprovalLogRows(
     approvals,
     event.stage2_approvals ?? [],
-    event.created_at ?? event.start_time,
   );
   let sectionNo = 0;
   const nextSection = (label: string) => `${++sectionNo}. ${label}`;
