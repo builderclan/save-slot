@@ -119,4 +119,72 @@ describe("StepSchedule conflict states", () => {
     const html = renderStep({ conflictResult });
     expect(html).toContain("Safe Slot Verified");
   });
+
+  it("distinguishes Tentative Hold in Venue and renders safe-slot fixes tags", () => {
+    const conflictResult: ConflictCheckResult = {
+      hasConflict: true,
+      hasVenueConflict: true,
+      hasAudienceConflict: false,
+      hasLeadTimeViolation: false,
+      severity: "blocker",
+      reasons: [
+        {
+          code: "VENUE_SOFT_HOLD",
+          severity: "blocker",
+          title: "Tentative Hold in Venue",
+          message: "Pending Stage 2 approval.",
+          eventId: "pending-1",
+          eventStatus: "pending_stage2",
+        },
+      ],
+      leadTimeDays: 12,
+      message: "Turing Auditorium has a tentative hold.",
+      safeSlots: [
+        {
+          type: "alternative_venue",
+          label: "Innovation Hall (Same Time)",
+          venue_id: "v-2",
+          venue_name: "Innovation Hall",
+          start_time: "2027-01-12T04:30:00.000Z",
+          end_time: "2027-01-12T06:30:00.000Z",
+          reason: "Unoccupied during this time window.",
+          fixes: ["Avoids venue clash", "Best-fit (120 seats)"],
+        },
+      ],
+    };
+    const html = renderStep({ conflictResult });
+    expect(html).toContain("Tentative Hold in Venue");
+    expect(html).toContain("Avoids venue clash");
+    expect(html).toContain("Best-fit (120 seats)");
+  });
+
+  it("prioritizes Venue Already Booked when both hard conflict and soft hold overlap", () => {
+    const conflictResult: ConflictCheckResult = {
+      hasConflict: true,
+      hasVenueConflict: true,
+      hasAudienceConflict: false,
+      hasLeadTimeViolation: false,
+      severity: "blocker",
+      reasons: [
+        {
+          code: "VENUE_SOFT_HOLD",
+          severity: "blocker",
+          title: "Tentative Hold in Venue",
+          message: "Pending Stage 2.",
+        },
+        {
+          code: "VENUE_HARD_CONFLICT",
+          severity: "blocker",
+          title: "Venue Already Booked",
+          message: "Published event.",
+        },
+      ],
+      leadTimeDays: 12,
+      message: "Turing Auditorium is already booked.",
+      safeSlots: [],
+    };
+    const html = renderStep({ conflictResult });
+    expect(html).toContain("Venue Already Booked");
+    expect(html).not.toContain("Tentative Hold in Venue");
+  });
 });

@@ -83,6 +83,7 @@ export interface PrincipalClientDeskProps {
   initialVenues?: Venue[];
   initialStaffUsers?: UserProfile[];
   hasInitialQueueData?: boolean;
+  campusTimezone?: string;
   user?: PrincipalUserSession | null;
 }
 
@@ -93,6 +94,7 @@ function PrincipalClientDeskInner({
   initialVenues = [],
   initialStaffUsers = [],
   hasInitialQueueData = false,
+  campusTimezone,
   user,
 }: PrincipalClientDeskProps) {
   const router = useRouter();
@@ -521,6 +523,7 @@ function PrincipalClientDeskInner({
             checkingActiveConflict={checkingActiveConflict}
             activeConflictResult={activeConflictResult}
             activeConflictError={activeConflictError}
+            campusTimezone={campusTimezone}
             onInspectLiveNotice={handleOpenEventDetail}
             onOpenReject={handleOpenReject}
             onApprove={handleApprove}

@@ -204,6 +204,7 @@ export function StepSchedule({
               {!conflictResult.hasConflict &&
               !conflictResult.hasLeadTimeViolation &&
               !conflictResult.hasAudienceConflict &&
+              conflictResult.severity !== "blocker" &&
               !(conflictResult.policyWarnings && conflictResult.policyWarnings.length > 0) ? (
                 <div className="p-3.5 rounded-xl border border-emerald-200/90 bg-emerald-50 text-emerald-900 text-xs flex items-center gap-2.5 shadow-2xs">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -213,15 +214,16 @@ export function StepSchedule({
                 </div>
               ) : !conflictResult.hasConflict &&
                 !conflictResult.hasLeadTimeViolation &&
-                !conflictResult.hasAudienceConflict ? null : (
+                !conflictResult.hasAudienceConflict &&
+                conflictResult.severity !== "blocker" ? null : (
                 <div
                   className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 shadow-2xs ${
-                    conflictResult.hasConflict
+                    conflictResult.hasConflict || conflictResult.severity === "blocker"
                       ? "border-rose-200 bg-rose-50 text-rose-900"
                       : "border-amber-200 bg-amber-50 text-amber-900"
                   }`}
                 >
-                  {conflictResult.hasConflict ? (
+                  {conflictResult.hasConflict || conflictResult.severity === "blocker" ? (
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                   ) : conflictResult.hasAudienceConflict ? (
                     <Users className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
@@ -230,7 +232,16 @@ export function StepSchedule({
                   )}
                   <div className="flex-1 space-y-1">
                     <div className="font-semibold text-xs sm:text-sm">
-                      {conflictResult.hasConflict
+                      {conflictResult.reasons?.some((r) => r.code === "VENUE_INACTIVE")
+                        ? "Venue Unavailable"
+                        : conflictResult.reasons?.some((r) => r.code === "VENUE_NOT_FOUND")
+                        ? "Venue Not Found"
+                        : conflictResult.reasons?.some((r) => r.code === "PAST_DATE")
+                        ? "Past Date Selected"
+                        : conflictResult.reasons?.some((r) => r.code === "VENUE_SOFT_HOLD") &&
+                          !conflictResult.reasons?.some((r) => r.code === "VENUE_HARD_CONFLICT")
+                        ? "Tentative Hold in Venue"
+                        : conflictResult.hasConflict
                         ? "Venue Already Booked"
                         : conflictResult.hasAudienceConflict
                         ? "Audience Overlap with Another Event"
@@ -293,6 +304,18 @@ export function StepSchedule({
                         <div className="text-[11px] text-zinc-600 mt-1 leading-snug">
                           {slot.reason}
                         </div>
+                        {slot.fixes && slot.fixes.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {slot.fixes.slice(0, 2).map((fix) => (
+                              <span
+                                key={fix}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-zinc-100 text-[10px] font-medium text-zinc-600"
+                              >
+                                {fix}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </button>
                     ))}
                   </div>

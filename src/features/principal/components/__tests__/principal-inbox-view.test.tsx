@@ -51,6 +51,7 @@ function renderInbox(
   activeConflictResult: ConflictCheckResult | null,
   activeConflictError: string | null = null,
   event: CampusEvent = makeEvent(),
+  campusTimezone?: string,
 ) {
   return renderToString(
     <PrincipalInboxView
@@ -62,6 +63,7 @@ function renderInbox(
       checkingActiveConflict={false}
       activeConflictResult={activeConflictResult}
       activeConflictError={activeConflictError}
+      campusTimezone={campusTimezone}
       onInspectLiveNotice={vi.fn()}
       onOpenReject={vi.fn()}
       onApprove={vi.fn()}
@@ -112,5 +114,49 @@ describe("PrincipalInboxView conflict & policy rendering", () => {
     expect(html).toContain("All clear");
     expect(html).toContain("2nd Year Students");
     expect(html).toContain("CSE");
+  });
+
+  it("renders blocker-only reason (e.g. VENUE_INACTIVE) instead of All clear", () => {
+    const html = renderInbox({
+      hasConflict: false,
+      hasAudienceConflict: false,
+      hasLeadTimeViolation: false,
+      policyWarnings: [],
+      severity: "blocker",
+      reasons: [
+        {
+          code: "VENUE_INACTIVE",
+          severity: "blocker",
+          title: "Venue Unavailable",
+          message: "Turing Auditorium is currently inactive and cannot be booked.",
+        },
+      ],
+      leadTimeDays: 10,
+      message: "Turing Auditorium is currently inactive and cannot be booked.",
+      safeSlots: [],
+    });
+    expect(html).toContain("Venue Unavailable");
+    expect(html).not.toContain("All clear");
+  });
+
+  it("evaluates lead-notice badges using the provided campusTimezone prop", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2027-01-03T10:00:00.000Z"));
+      const boundaryEvent = makeEvent({
+        start_time: "2027-01-09T19:00:00.000Z", // 2027-01-10 00:30 IST (7d IST, 6d UTC)
+        end_time: "2027-01-09T21:00:00.000Z",
+      });
+
+      const istHtml = renderInbox(null, null, boundaryEvent, "Asia/Kolkata").replaceAll("<!-- -->", "");
+      expect(istHtml).toContain("7d lead notice");
+      expect(istHtml).toContain("✓ Safe Slot");
+
+      const utcHtml = renderInbox(null, null, boundaryEvent, "UTC").replaceAll("<!-- -->", "");
+      expect(utcHtml).toContain("6d lead notice");
+      expect(utcHtml).toContain("6d notice");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

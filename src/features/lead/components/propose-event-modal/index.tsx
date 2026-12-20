@@ -300,6 +300,7 @@ export function ProposeEventModal({
     checkingConflict ||
     Boolean(conflictError) ||
     !conflictResult ||
+    conflictResult.severity === "blocker" ||
     Boolean(conflictResult.hasConflict) ||
     Boolean(conflictResult.hasLeadTimeViolation);
 

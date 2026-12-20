@@ -2,7 +2,10 @@
 
 import Image from "next/image";
 import { format, parseISO } from "date-fns";
-import { differenceInCampusCalendarDays } from "@/lib/conflicts/timezone";
+import {
+  DEFAULT_CAMPUS_TIMEZONE,
+  differenceInCampusCalendarDays,
+} from "@/lib/conflicts/timezone";
 import {
   formatAudienceLabels,
   legacyAudienceToSelection,
@@ -40,6 +43,7 @@ interface PrincipalInboxViewProps {
   checkingActiveConflict: boolean;
   activeConflictResult: ConflictCheckResult | null;
   activeConflictError?: string | null;
+  campusTimezone?: string;
   onInspectLiveNotice: (event: CampusEvent) => void;
   onOpenReject: (event: CampusEvent) => void;
   onApprove: (eventId: string) => void;
@@ -59,6 +63,7 @@ export function PrincipalInboxView({
   checkingActiveConflict,
   activeConflictResult,
   activeConflictError,
+  campusTimezone = DEFAULT_CAMPUS_TIMEZONE,
   onInspectLiveNotice,
   onOpenReject,
   onApprove,
@@ -128,7 +133,11 @@ export function PrincipalInboxView({
           {pendingEvents.map((ev) => {
             const isSelected = ev.id === activeEvent?.id;
             const startDate = parseISO(ev.start_time);
-            const leadNotice = differenceInCampusCalendarDays(startDate, new Date());
+            const leadNotice = differenceInCampusCalendarDays(
+              startDate,
+              new Date(),
+              campusTimezone,
+            );
 
             return (
               <div
@@ -263,7 +272,11 @@ export function PrincipalInboxView({
                 </button>
 
                 {(() => {
-                  const days = differenceInCampusCalendarDays(parseISO(activeEvent.start_time), new Date());
+                  const days = differenceInCampusCalendarDays(
+                    parseISO(activeEvent.start_time),
+                    new Date(),
+                    campusTimezone,
+                  );
                   return (
                     <span
                       className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
@@ -291,7 +304,11 @@ export function PrincipalInboxView({
 
                   {/* On desktop, show lead notice badge aligned with organizer */}
                   {(() => {
-                    const days = differenceInCampusCalendarDays(parseISO(activeEvent.start_time), new Date());
+                    const days = differenceInCampusCalendarDays(
+                      parseISO(activeEvent.start_time),
+                      new Date(),
+                      campusTimezone,
+                    );
                     return (
                       <span
                         className={`hidden md:inline-flex text-[11px] font-medium px-2.5 py-0.5 rounded-full border shrink-0 ${
@@ -393,10 +410,18 @@ export function PrincipalInboxView({
                 ) : activeConflictResult ? (
                   (() => {
                     const warnings = activeConflictResult.policyWarnings ?? [];
+                    const blockerOnlyReason =
+                      !activeConflictResult.hasConflict &&
+                      activeConflictResult.severity === "blocker"
+                        ? activeConflictResult.reasons?.find(
+                            (r) => r.severity === "blocker",
+                          )
+                        : undefined;
                     const hasAnyFlag =
                       activeConflictResult.hasConflict ||
                       activeConflictResult.hasAudienceConflict ||
                       activeConflictResult.hasLeadTimeViolation ||
+                      activeConflictResult.severity === "blocker" ||
                       warnings.length > 0;
 
                     if (!hasAnyFlag) {
@@ -412,11 +437,29 @@ export function PrincipalInboxView({
 
                     return (
                       <div className="space-y-2">
+                        {blockerOnlyReason && (
+                          <div className="px-3.5 py-2.5 rounded-lg bg-rose-50/80 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="flex-1">
+                              <span className="font-semibold text-rose-950">
+                                {blockerOnlyReason.title}:{" "}
+                              </span>
+                              <span className="text-rose-800 leading-relaxed">
+                                {blockerOnlyReason.message}
+                              </span>
+                            </div>
+                          </div>
+                        )}
                         {activeConflictResult.hasConflict && (
                           <div className="px-3.5 py-2.5 rounded-lg bg-rose-50/80 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
                             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                             <div className="flex-1">
-                              <span className="font-semibold text-rose-950">Venue Clash: </span>
+                              <span className="font-semibold text-rose-950">
+                                {activeConflictResult.reasons?.some((r) => r.code === "VENUE_SOFT_HOLD") &&
+                                !activeConflictResult.reasons?.some((r) => r.code === "VENUE_HARD_CONFLICT")
+                                  ? "Tentative Hold: "
+                                  : "Venue Clash: "}
+                              </span>
                               <span className="text-rose-800 leading-relaxed">
                                 {activeConflictResult.message}
                               </span>
