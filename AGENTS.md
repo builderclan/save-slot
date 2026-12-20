@@ -60,6 +60,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   * `develop`: Integration & Staging branch. Protected. Direct push blocked. All regular work converges here first.
 * **The Universal Rule (`feat`, `fix`, `chore`, `refactor`)**:
   * **ALL regular work branches from `develop` and targets `develop` via PR.**
+  * **Fork Workflow**: Treat fork `main` and `develop` strictly as mirrors of `upstream` (`builderclan/save-slot`). Always start a fresh topic branch from `upstream/develop` and open the PR from `<fork>:topic-branch` → `builderclan/save-slot:develop`. Never merge work into fork `develop`, never merge `upstream/main` into a topic branch, and never reuse an already-merged branch for follow-up PRs (see `CONTRIBUTING.md`).
   * **Chores are NOT exempt**: Dependency upgrades, tooling updates, and config changes must go through `develop` first to verify builds/tests in preview and avoid lockfile/branch drift.
   * Only production releases target `main` (via PR from `develop` → `main`).
   * **Emergency Hotfix Exception**: Only if production is actively crashing, branch `hotfix/*` from `main`, PR into `main`, and immediately backport `main` into `develop`.

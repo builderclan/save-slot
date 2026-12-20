@@ -11,7 +11,7 @@ import {
   submitOrResubmitProposalToStage2Tx,
 } from "@/server/workflows";
 import {
-  canAccessWorkspaceEvent,
+  canManageWorkspaceEvent,
   hasWorkspaceAccess,
   validateSubmissionPreconditions,
 } from "@/server/workspace";
@@ -51,7 +51,7 @@ export async function POST(
         if (!existing) {
           return { ok: false as const, status: 404, error: "Event not found." };
         }
-        if (!canAccessWorkspaceEvent(session, existing)) {
+        if (!canManageWorkspaceEvent(session, existing)) {
           return { ok: false as const, status: 403, error: "Forbidden." };
         }
         if (

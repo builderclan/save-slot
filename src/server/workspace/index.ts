@@ -25,15 +25,32 @@ export function hasWorkspaceAccess(session: AuthSession): boolean {
 }
 
 /**
- * Returns department IDs the user is explicitly authorized to represent
- * (via HOD assignment, `department_members` team membership, or staff department).
+ * Returns department IDs the user is authorized to manage or propose on behalf of
+ * (HOD / Acting HOD assignment or `department_members` with `role = 'coordinator'`).
  */
 export function getAuthorizedDepartmentIds(session: AuthSession): string[] {
   return Array.from(
     new Set(
       [
-        ...(session.teamDepartments ?? []).map((d) => d.id),
+        ...(session.teamDepartments ?? [])
+          .filter((d) => d.memberRole === "coordinator")
+          .map((d) => d.id),
         ...session.hodDepartments.map((d) => d.id),
+      ].filter((id): id is string => Boolean(id))
+    )
+  );
+}
+
+/**
+ * Returns department IDs whose events the user may view in `/lead`
+ * (includes read-only visibility for non-coordinator `department_members` and `staff`).
+ */
+export function getReadableDepartmentIds(session: AuthSession): string[] {
+  return Array.from(
+    new Set(
+      [
+        ...getAuthorizedDepartmentIds(session),
+        ...(session.teamDepartments ?? []).map((d) => d.id),
         ...(session.isStaff && session.profile.department_id
           ? [session.profile.department_id]
           : []),
@@ -65,7 +82,7 @@ export function canManageHostOrigin(
 }
 
 /**
- * Checks whether `session` may view/manage a workspace event record.
+ * Checks whether `session` may view a workspace event record (read access).
  */
 export function canAccessWorkspaceEvent(
   session: AuthSession,
@@ -85,11 +102,51 @@ export function canAccessWorkspaceEvent(
   }
   if (
     eventRow.departmentId &&
+    getReadableDepartmentIds(session).includes(eventRow.departmentId)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Checks whether `session` may edit, submit, cancel, or withdraw a workspace event.
+ * Non-coordinator department staff have read-only access even for events they previously created.
+ */
+export function canManageWorkspaceEvent(
+  session: AuthSession,
+  eventRow: {
+    communityId: string | null;
+    departmentId: string | null;
+  }
+): boolean {
+  if (session.isPrincipal || session.isVicePrincipal) return true;
+  if (eventRow.communityId && session.leadCommunities.some((c) => c.id === eventRow.communityId)) {
+    return true;
+  }
+  if (
+    eventRow.departmentId &&
     getAuthorizedDepartmentIds(session).includes(eventRow.departmentId)
   ) {
     return true;
   }
   return false;
+}
+
+/**
+ * Checks whether `session` may submit or update a post-event closure report.
+ * Allows event managers plus explicitly assigned `coordinatorId` owners (e.g., College events).
+ */
+export function canSubmitClosureReport(
+  session: AuthSession,
+  eventRow: {
+    coordinatorId: string | null;
+    communityId: string | null;
+    departmentId: string | null;
+  }
+): boolean {
+  if (canManageWorkspaceEvent(session, eventRow)) return true;
+  return eventRow.coordinatorId === session.userId;
 }
 
 /**
@@ -107,7 +164,7 @@ export function slugifyTitle(text: string): string {
 
 export async function fetchWorkspaceEvents(client: DbClientOrTx, session: AuthSession) {
   const leadCommunityIds = session.leadCommunities.map((c) => c.id);
-  const ownedDepartmentIds = getAuthorizedDepartmentIds(session);
+  const readableDepartmentIds = getReadableDepartmentIds(session);
 
   const ownershipFilters = [
     eq(events.createdBy, session.userId),
@@ -116,8 +173,8 @@ export async function fetchWorkspaceEvents(client: DbClientOrTx, session: AuthSe
   if (leadCommunityIds.length > 0) {
     ownershipFilters.push(inArray(events.communityId, leadCommunityIds));
   }
-  if (ownedDepartmentIds.length > 0) {
-    ownershipFilters.push(inArray(events.departmentId, ownedDepartmentIds));
+  if (readableDepartmentIds.length > 0) {
+    ownershipFilters.push(inArray(events.departmentId, readableDepartmentIds));
   }
 
   return client.query.events.findMany({
@@ -254,7 +311,9 @@ export async function validateSubmissionPreconditions(
     };
   }
 
-  const overdueReports = await getOverdueClosureEvents(client, session.userId);
+  const overdueReports = await getOverdueClosureEvents(client, session.userId, new Date(), {
+    canSubmit: (row) => canSubmitClosureReport(session, row),
+  });
   if (overdueReports.length > 0) {
     return {
       ok: false,

@@ -19,6 +19,7 @@ import {
 } from "@/server/workflows";
 import {
   canManageHostOrigin,
+  canSubmitClosureReport,
   fetchWorkspaceEvents,
   hasWorkspaceAccess,
   slugifyTitle,
@@ -39,7 +40,9 @@ export async function GET() {
     const [rows, overdueReports] = await withDbRetry((client) =>
       Promise.all([
         fetchWorkspaceEvents(client, session),
-        getOverdueClosureEvents(client, session.userId),
+        getOverdueClosureEvents(client, session.userId, new Date(), {
+          canSubmit: (row) => canSubmitClosureReport(session, row),
+        }),
       ])
     );
 

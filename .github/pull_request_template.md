@@ -1,3 +1,9 @@
+<!--
+Before opening this PR (see CONTRIBUTING.md):
+- Target `builderclan/save-slot:develop` (not `main`, except `develop` → `main` releases or emergency `hotfix/*`).
+- Branch fresh from the latest `upstream/develop`; do not merge your work into fork `develop`, merge `upstream/main`, or reuse a merged branch.
+-->
+
 ## Problem
 
 <!-- 

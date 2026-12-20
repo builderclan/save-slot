@@ -8,7 +8,7 @@ export interface LeadRejectionNoticeModalProps {
   isOpen: boolean;
   event: CampusEvent | null;
   onClose: () => void;
-  onRevise: (event: CampusEvent) => void;
+  onRevise?: (event: CampusEvent) => void;
 }
 
 export function LeadRejectionNoticeModal({
@@ -47,16 +47,18 @@ export function LeadRejectionNoticeModal({
           >
             Close
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              onRevise(event);
-            }}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs cursor-pointer shadow-xs transition-all flex items-center gap-1.5 active:scale-[0.98]"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Revise & Resubmit</span>
-          </button>
+          {onRevise && (
+            <button
+              type="button"
+              onClick={() => {
+                onRevise(event);
+              }}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs cursor-pointer shadow-xs transition-all flex items-center gap-1.5 active:scale-[0.98]"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Revise & Resubmit</span>
+            </button>
+          )}
         </div>
       </div>
     </Modal>

@@ -9,7 +9,7 @@ import { safeRevalidatePath } from "@/lib/revalidate";
 import { recordApprovalAudit } from "@/server/workflows";
 import { dispatchNotifications, getStage2NotificationUserIds } from "@/server/notifications";
 import { eventStage2Approvals } from "@/db/schema";
-import { canAccessWorkspaceEvent, hasWorkspaceAccess } from "@/server/workspace";
+import { canManageWorkspaceEvent, hasWorkspaceAccess } from "@/server/workspace";
 
 export async function POST(
   request: Request,
@@ -48,7 +48,7 @@ export async function POST(
         if (!existing) {
           return { ok: false as const, status: 404, error: "Event not found." };
         }
-        if (!canAccessWorkspaceEvent(session, existing)) {
+        if (!canManageWorkspaceEvent(session, existing)) {
           return { ok: false as const, status: 403, error: "Forbidden." };
         }
         if (existing.status !== "published" && existing.status !== "needs_reschedule") {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,6 +88,63 @@ function LeadWorkspaceContent() {
 
   const [closingReportEvent, setClosingReportEvent] = useState<CampusEvent | null>(null);
 
+  const isExecutive = Boolean(user?.isPrincipal || user?.isVicePrincipal);
+
+  const manageableDepartmentIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const d of user?.hodDepartments || []) ids.add(d.id);
+    for (const d of user?.teamDepartments || []) {
+      if (d.memberRole === "coordinator") ids.add(d.id);
+    }
+    return ids;
+  }, [user]);
+
+  const manageableDepartments = useMemo(() => {
+    if (isExecutive) return departments;
+    if (departments.length > 0) {
+      return departments.filter((d) => manageableDepartmentIds.has(d.id));
+    }
+    const seen = new Set<string>();
+    return [
+      ...(user?.teamDepartments || []).filter((d) => d.memberRole === "coordinator"),
+      ...(user?.hodDepartments || []),
+    ].filter((d) => {
+      if (seen.has(d.id)) return false;
+      seen.add(d.id);
+      return true;
+    });
+  }, [isExecutive, departments, manageableDepartmentIds, user]);
+
+  const canPropose =
+    isExecutive ||
+    (user?.leadCommunities?.length ?? 0) > 0 ||
+    manageableDepartmentIds.size > 0;
+
+  const canManageEvent = useCallback(
+    (ev: CampusEvent): boolean => {
+      if (isExecutive) return true;
+      if (
+        ev.community_id &&
+        user?.leadCommunities?.some((c) => c.id === ev.community_id)
+      ) {
+        return true;
+      }
+      if (ev.department_id && manageableDepartmentIds.has(ev.department_id)) {
+        return true;
+      }
+      return false;
+    },
+    [isExecutive, user, manageableDepartmentIds]
+  );
+
+  const canFileReport = useCallback(
+    (ev: CampusEvent): boolean =>
+      canManageEvent(ev) || Boolean(user && ev.coordinator_id === user.id),
+    [canManageEvent, user]
+  );
+
+  const manageableDepartmentId = manageableDepartments[0]?.id;
+
   if (loading) {
     return <LeadLoading />;
   }
@@ -172,17 +229,19 @@ function LeadWorkspaceContent() {
             <span>Student View</span>
             <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingEvent(null);
-              setIsProposeOpen(true);
-            }}
-            className="btn-base btn-primary text-xs sm:text-sm"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Propose Campus Event</span>
-          </button>
+          {canPropose && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingEvent(null);
+                setIsProposeOpen(true);
+              }}
+              className="btn-base btn-primary text-xs sm:text-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Propose Campus Event</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -227,6 +286,9 @@ function LeadWorkspaceContent() {
         <LeadEventsList
           events={filteredEvents}
           hasActiveFilters={hasActiveFilters}
+          canPropose={canPropose}
+          canManageEvent={canManageEvent}
+          canFileReport={canFileReport}
           onResetFilters={resetFilters}
           onProposeNew={() => {
             setEditingEvent(null);
@@ -246,27 +308,13 @@ function LeadWorkspaceContent() {
       </div>
 
       {/* Propose / Edit Event Wizard Modal */}
-      {isProposeOpen && (
+      {isProposeOpen && canPropose && (
         <ProposeEventModal
           venues={venues}
           communityId={assignedCommunity?.id}
           communityName={assignedCommunity?.name || assignedDepartment?.name}
-          departmentId={assignedDepartment?.id}
-          teamDepartments={
-            user?.isPrincipal || user?.isVicePrincipal
-              ? departments
-              : departments.length > 0
-                ? departments.filter(
-                    (d) =>
-                      user?.teamDepartments?.some((td) => td.id === d.id) ||
-                      user?.hodDepartments?.some((hd) => hd.id === d.id) ||
-                      (user?.isStaff && user?.departmentId === d.id)
-                  )
-                : [
-                    ...(user?.teamDepartments || []),
-                    ...(user?.hodDepartments || []),
-                  ]
-          }
+          departmentId={manageableDepartmentId}
+          teamDepartments={manageableDepartments}
           departments={departments}
           communities={allCommunities}
           leadCommunities={
@@ -303,11 +351,15 @@ function LeadWorkspaceContent() {
           isOpen={Boolean(selectedRejectedEvent)}
           event={selectedRejectedEvent}
           onClose={() => setSelectedRejectedEvent(null)}
-          onRevise={(e: CampusEvent) => {
-            setSelectedRejectedEvent(null);
-            setEditingEvent(e);
-            setIsProposeOpen(true);
-          }}
+          onRevise={
+            canManageEvent(selectedRejectedEvent)
+              ? (e: CampusEvent) => {
+                  setSelectedRejectedEvent(null);
+                  setEditingEvent(e);
+                  setIsProposeOpen(true);
+                }
+              : undefined
+          }
         />
       )}
 

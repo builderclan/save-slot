@@ -36,6 +36,9 @@ export interface LeadEventsListProps {
   onFileReport?: (event: CampusEvent) => void;
   onProposeNew: () => void;
   onResetFilters: () => void;
+  canPropose?: boolean;
+  canManageEvent?: (event: CampusEvent) => boolean;
+  canFileReport?: (event: CampusEvent) => boolean;
 }
 
 export function hasEventEnded(endTime: string): boolean {
@@ -83,6 +86,9 @@ export function LeadEventsList({
   onFileReport,
   onProposeNew,
   onResetFilters,
+  canPropose = true,
+  canManageEvent,
+  canFileReport,
 }: LeadEventsListProps) {
   if (events.length === 0) {
     return (
@@ -106,7 +112,7 @@ export function LeadEventsList({
           >
             Reset All Filters
           </button>
-        ) : (
+        ) : canPropose ? (
           <button
             type="button"
             onClick={onProposeNew}
@@ -114,7 +120,7 @@ export function LeadEventsList({
           >
             Submit Your First Event
           </button>
-        )}
+        ) : null}
       </div>
     );
   }
@@ -126,6 +132,8 @@ export function LeadEventsList({
         const endDate = parseISO(ev.end_time);
         const relativeBadge = getRelativeDateBadge(ev.start_time);
         const venueName = ev.venue?.name || ev.location_name;
+        const canManage = canManageEvent ? canManageEvent(ev) : true;
+        const canReport = canFileReport ? canFileReport(ev) : canManage;
 
         return (
           <div
@@ -336,6 +344,7 @@ export function LeadEventsList({
                   )}
                   {((ev.status === "published" && !ev.report && hasEventEnded(ev.end_time)) ||
                     ev.status === "pending_report_verification") &&
+                    canReport &&
                     onFileReport && (
                     <button
                       type="button"
@@ -360,7 +369,7 @@ export function LeadEventsList({
                       <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
                     </Link>
                   )}
-                  {ev.status === "published" && onCancelPublished && !ev.report && (
+                  {ev.status === "published" && canManage && onCancelPublished && !ev.report && (
                     <button
                       type="button"
                       onClick={() => onCancelPublished(ev)}
@@ -374,7 +383,7 @@ export function LeadEventsList({
               )}
 
               {/* Submit Draft Quick Action */}
-              {ev.status === "draft" && onSubmitDraft && (
+              {ev.status === "draft" && canManage && onSubmitDraft && (
                 <button
                   type="button"
                   onClick={() => onSubmitDraft(ev)}
@@ -386,7 +395,7 @@ export function LeadEventsList({
               )}
 
               {/* Revise & Resubmit for Rejected / Needs Reschedule Events */}
-              {(ev.status === "rejected" || ev.status === "needs_reschedule") && (
+              {(ev.status === "rejected" || ev.status === "needs_reschedule") && canManage && (
                 <button
                   type="button"
                   onClick={() => onEdit(ev)}
@@ -398,7 +407,7 @@ export function LeadEventsList({
               )}
 
               {/* Edit Proposal for Draft / Pending Stage 2 */}
-              {(ev.status === "pending_stage2" || ev.status === "draft") && (
+              {(ev.status === "pending_stage2" || ev.status === "draft") && canManage && (
                 <button
                   type="button"
                   onClick={() => onEdit(ev)}
@@ -414,7 +423,8 @@ export function LeadEventsList({
               {(ev.status === "draft" ||
                 ev.status === "rejected" ||
                 ev.status === "needs_reschedule" ||
-                ev.status === "pending_stage2") && (
+                ev.status === "pending_stage2") &&
+                canManage && (
                 <button
                   type="button"
                   onClick={() => onWithdraw(ev)}
