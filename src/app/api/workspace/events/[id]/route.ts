@@ -17,8 +17,8 @@ import {
   submitOrResubmitProposalToStage2Tx,
 } from "@/server/workflows";
 import {
-  canAccessWorkspaceEvent,
   canManageHostOrigin,
+  canManageWorkspaceEvent,
   hasWorkspaceAccess,
   validateSubmissionPreconditions,
   verifyHostEntitiesExist,
@@ -142,7 +142,7 @@ export async function PUT(
         if (!existing) {
           return { ok: false as const, status: 404, error: "Event not found." };
         }
-        if (!canAccessWorkspaceEvent(session, existing)) {
+        if (!canManageWorkspaceEvent(session, existing)) {
           return {
             ok: false as const,
             status: 403,
@@ -345,7 +345,7 @@ export async function DELETE(
     if (!existing) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
-    if (!canAccessWorkspaceEvent(session, existing)) {
+    if (!canManageWorkspaceEvent(session, existing)) {
       return NextResponse.json(
         {
           error: "Forbidden: You are not authorized to withdraw this proposal.",
