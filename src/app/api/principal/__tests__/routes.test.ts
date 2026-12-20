@@ -133,16 +133,27 @@ describe("Executive Desk API Routes (/api/principal/*)", () => {
   it("returns 409 COLLEGE_COLLISION_CONFIRM_REQUIRED when College event overlaps bookings without forceRescheduleEventIds", async () => {
     mockGetCurrentUser.mockResolvedValue(makePrincipalSession());
 
-    mockSelect.mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({
-          for: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue([
-              { id: "11111111-1111-4111-8111-111111111111", name: "Turing Auditorium", isActive: true },
-            ]),
+    let selectCount = 0;
+    mockSelect.mockImplementation(() => {
+      selectCount++;
+      if (selectCount === 1) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([
+                  { id: "11111111-1111-4111-8111-111111111111", name: "Turing Auditorium", isActive: true },
+                ]),
+              }),
+            }),
           }),
+        };
+      }
+      return {
+        from: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([{ shortCode: "AISAT", timezone: "Asia/Kolkata" }]),
         }),
-      }),
+      };
     });
 
     const start = addDays(new Date(), 12);
