@@ -4,29 +4,27 @@ import {
   eq,
   ne,
   and,
+  asc,
   inArray,
   lt,
   gt,
-  desc,
-  notExists,
   getTableColumns,
   or,
-  sql,
   type SQL,
 } from "drizzle-orm";
 import { formatCampusEvent, formatVenue } from "@/db/adapters";
-import {
+import type {
   CampusEvent,
   ConflictCheckResult,
-  SafeSlotSuggestion,
+  ConflictReason,
+  ConflictSeverity,
   Venue,
   EventAudience,
 } from "@/types/database";
-import { addDays, addMinutes } from "date-fns";
+import { addDays } from "date-fns";
 import {
   DEFAULT_SCHEDULING_POLICY,
   differenceInCampusCalendarDays,
-  formatInCampusTz,
   getCampusDateParts,
 } from "./timezone";
 import {
@@ -35,20 +33,21 @@ import {
   getPotentiallyOverlappingCohorts,
   resolveEventAudience,
 } from "./audience";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  DEFAULT_LEAD_TIME_DAYS,
+  MAX_CONFLICT_RESULTS,
+  SAFE_SLOT_SCAN_DAYS,
+  isSoftHoldStatus,
+} from "./constants";
+import { findSafeSlots } from "./scanner";
 
 export {
+  ACTIVE_BOOKING_STATUSES,
   doAudiencesOverlap,
   getOverlappingAudience,
   getPotentiallyOverlappingCohorts,
 };
-
-const ACTIVE_BOOKING_STATUSES = [
-  "pending_stage2",
-  "pending_executive",
-  "published",
-  "pending_report_verification",
-  "completed",
-];
 
 export interface SchedulingPolicy {
   timezone?: string;
@@ -57,155 +56,31 @@ export interface SchedulingPolicy {
   campusCloseTime?: string | null;
 }
 
-function isSlotWithinCampusHours(
-  slotStart: Date,
-  slotEnd: Date,
-  campusOpenTime: string | null,
-  campusCloseTime: string | null,
-  timeZone: string,
-): boolean {
-  if (!campusOpenTime || !campusCloseTime) return true;
-  const s = getCampusDateParts(slotStart, timeZone);
-  const e = getCampusDateParts(slotEnd, timeZone);
-  return (
-    s.dateKey === e.dateKey &&
-    s.hhmm >= campusOpenTime &&
-    e.hhmm <= campusCloseTime
-  );
-}
+const SEVERITY_RANK: Record<ConflictSeverity, number> = {
+  none: 0,
+  advisory: 1,
+  overrideable: 2,
+  blocker: 3,
+};
 
-function skipSundayIfDisallowed(
-  date: Date,
-  allowSundays: boolean,
-  timeZone: string,
-): Date {
-  if (!allowSundays && getCampusDateParts(date, timeZone).isSunday) {
-    return addDays(date, 1);
-  }
-  return date;
-}
-
-function alignSlotToWorkingWindow(
-  candidateStart: Date,
-  durationMinutes: number,
-  allowSundays: boolean,
-  campusOpenTime: string | null,
-  campusCloseTime: string | null,
-  timeZone: string,
-): { start: Date; end: Date } {
-  let alignedStart = skipSundayIfDisallowed(candidateStart, allowSundays, timeZone);
-  let alignedEnd = addMinutes(alignedStart, durationMinutes);
-
-  if (
-    campusOpenTime &&
-    campusCloseTime &&
-    !isSlotWithinCampusHours(
-      alignedStart,
-      alignedEnd,
-      campusOpenTime,
-      campusCloseTime,
-      timeZone,
-    )
-  ) {
-    // Shift start to campus opening time in the campus timezone by adjusting by minute offset
-    const s = getCampusDateParts(alignedStart, timeZone);
-    const [openH, openM] = campusOpenTime.split(":").map(Number);
-    const [curH, curM] = s.hhmm.split(":").map(Number);
-    if (
-      Number.isFinite(openH) &&
-      Number.isFinite(openM) &&
-      Number.isFinite(curH) &&
-      Number.isFinite(curM)
-    ) {
-      const deltaMinutes = openH * 60 + openM - (curH * 60 + curM);
-      alignedStart = addMinutes(alignedStart, deltaMinutes);
-      alignedStart = skipSundayIfDisallowed(alignedStart, allowSundays, timeZone);
-      alignedEnd = addMinutes(alignedStart, durationMinutes);
+function maxSeverity(reasons: ConflictReason[]): ConflictSeverity {
+  let highest: ConflictSeverity = "none";
+  for (const r of reasons) {
+    if (SEVERITY_RANK[r.severity] > SEVERITY_RANK[highest]) {
+      highest = r.severity;
     }
   }
-
-  return { start: alignedStart, end: alignedEnd };
+  return highest;
 }
 
-function buildAudienceOverlapFilter(
-  audience: EventAudience,
-): SQL {
-  const departmentOverlap =
-    audience.departments.length === 0
-      ? sql`true`
-      : sql`(
-          jsonb_array_length(${events.audience}->'departments') = 0
-          OR (${events.audience}->'departments') ?| ARRAY[
-            ${sql.join(
-              audience.departments.map((department) => sql`${department}`),
-              sql`, `,
-            )}
-          ]::text[]
-        )`;
-  const studentYearOverlap =
-    audience.studentYears.length === 0
-      ? sql`true`
-      : sql`(
-          jsonb_array_length(${events.audience}->'studentYears') = 0
-          OR (${events.audience}->'studentYears') ?| ARRAY[
-            ${sql.join(
-              audience.studentYears.map((year) => sql`${year}`),
-              sql`, `,
-            )}
-          ]::text[]
-        )`;
-  const overlappingGroups: SQL[] = [];
-
-  if (audience.students) {
-    overlappingGroups.push(sql`(
-      COALESCE((${events.audience}->>'students')::boolean, false)
-      AND ${departmentOverlap}
-      AND ${studentYearOverlap}
-    )`);
-  }
-  if (audience.faculty) {
-    overlappingGroups.push(sql`(
-      COALESCE((${events.audience}->>'faculty')::boolean, false)
-      AND ${departmentOverlap}
-    )`);
-  }
-  if (audience.staff) {
-    overlappingGroups.push(sql`(
-      COALESCE((${events.audience}->>'staff')::boolean, false)
-      AND ${departmentOverlap}
-    )`);
-  }
-
-  return overlappingGroups.length > 1
-    ? or(...overlappingGroups)!
-    : overlappingGroups[0] ?? sql`false`;
-}
-
-async function hasAudienceClashAtSlot(params: {
-  slotStart: Date;
-  slotEnd: Date;
-  audience: EventAudience;
-  excludeEventId?: string;
-}): Promise<boolean> {
-  const conditions = [
-    inArray(events.status, ACTIVE_BOOKING_STATUSES),
-    lt(events.startTime, params.slotEnd),
-    gt(events.endTime, params.slotStart),
-    buildAudienceOverlapFilter(params.audience),
-  ];
-  if (params.excludeEventId) {
-    conditions.push(ne(events.id, params.excludeEventId));
-  }
-
-  const rows = await withDbRetry((client) =>
-    client
-      .select({ id: events.id })
-      .from(events)
-      .where(and(...conditions))
-      .limit(1),
-  );
-
-  return rows.length > 0;
+function overlapsRange(
+  candidate: CampusEvent,
+  start: Date,
+  end: Date,
+): boolean {
+  const cStart = new Date(candidate.start_time).getTime();
+  const cEnd = new Date(candidate.end_time).getTime();
+  return cStart < end.getTime() && cEnd > start.getTime();
 }
 
 export async function checkEventConflicts(params: {
@@ -232,12 +107,11 @@ export async function checkEventConflicts(params: {
     throw new Error("End time must be different from start time.");
   }
 
-  // If end < start (e.g. overnight 21:00 to 02:00), adjust end to next day
+  // If end < start (explicit overnight event), adjust end to next day
   if (end.getTime() < start.getTime()) {
     end = addDays(end, 1);
   }
 
-  // Advisory Scheduling Policy (Sundays & Campus Hours — falls back to shared defaults)
   const policyTz =
     params.schedulingPolicy?.timezone || DEFAULT_SCHEDULING_POLICY.timezone;
   const allowSundays =
@@ -252,10 +126,9 @@ export async function checkEventConflicts(params: {
       ? DEFAULT_SCHEDULING_POLICY.campusCloseTime
       : params.schedulingPolicy.campusCloseTime;
 
-  // 1. Check Lead-Time Policy (7 Calendar Days Advance Notice Rule in campus timezone)
   const diffDays = differenceInCampusCalendarDays(start, now, policyTz);
-  const minRequiredDays = 7;
-  const hasLeadTimeViolation = diffDays < minRequiredDays;
+  const hasPastDate = start.getTime() < now.getTime();
+  const hasLeadTimeViolation = diffDays < DEFAULT_LEAD_TIME_DAYS;
 
   const startParts = getCampusDateParts(start, policyTz);
   const endParts = getCampusDateParts(end, policyTz);
@@ -282,59 +155,35 @@ export async function checkEventConflicts(params: {
     );
   }
 
-  // 2. Query target venue info
-  const targetVenueRows = await withDbRetry((client) =>
-    client
-      .select({
-        id: venues.id,
-        name: venues.name,
-        building: venues.building,
-        capacity: venues.capacity,
-        address: venues.address,
-        notes: venues.notes,
-        isActive: venues.isActive,
-        createdAt: venues.createdAt,
-      })
-      .from(venues)
-      .where(eq(venues.id, venueId))
-      .limit(1),
+  // Scan window starts 1 day before `start` so earlier same-day aligned slots (e.g., after-hours
+  // 21:00 aligned back to 08:00 campus open) are always checked against existing bookings.
+  const scanStart = addDays(start, -1);
+  const earliestSafeHorizonEnd = addDays(
+    now,
+    DEFAULT_LEAD_TIME_DAYS + 1 + SAFE_SLOT_SCAN_DAYS + 2,
   );
-  const targetVenue: Venue | null = targetVenueRows[0]
-    ? formatVenue(targetVenueRows[0])
-    : null;
+  const requestedHorizonEnd = addDays(end, SAFE_SLOT_SCAN_DAYS + 2);
+  const scanEnd =
+    requestedHorizonEnd.getTime() > earliestSafeHorizonEnd.getTime()
+      ? requestedHorizonEnd
+      : earliestSafeHorizonEnd;
 
-  // 3. Query Colliding Events in the Same Venue (Soft + Hard Reservations)
-  const clashConditions = [
-    eq(events.venueId, venueId),
-    inArray(events.status, ACTIVE_BOOKING_STATUSES),
-    lt(events.startTime, end),
-    gt(events.endTime, start),
+  // Fetch all active bookings in the scan window (no venue/audience pre-filter) so
+  // rankAlternativeVenues never recommends an occupied room with a disjoint audience.
+  const bookingConditions: SQL[] = [
+    inArray(events.status, [...ACTIVE_BOOKING_STATUSES]),
+    lt(events.startTime, scanEnd),
+    gt(events.endTime, scanStart),
   ];
   if (excludeEventId) {
-    clashConditions.push(ne(events.id, excludeEventId));
+    bookingConditions.push(ne(events.id, excludeEventId));
   }
 
-  const clashRows = await withDbRetry((client) =>
-    client
-      .select({
-        ...getTableColumns(events),
-        community: {
-          id: communities.id,
-          name: communities.name,
-          slug: communities.slug,
-          code: communities.code,
-          scope: communities.scope,
-          category: communities.category,
-          logoUrl: communities.logoUrl,
-        },
-        department: {
-          id: departments.id,
-          name: departments.name,
-          code: departments.code,
-          isActingHodActive: departments.isActingHodActive,
-          isActive: departments.isActive,
-        },
-        venue: {
+  // 2 parallel batched queries (replaces 6–8 sequential round trips).
+  const [venueRows, bookingRows] = await Promise.all([
+    withDbRetry((client) =>
+      client
+        .select({
           id: venues.id,
           name: venues.name,
           building: venues.building,
@@ -342,467 +191,270 @@ export async function checkEventConflicts(params: {
           address: venues.address,
           notes: venues.notes,
           isActive: venues.isActive,
-        },
-      })
-      .from(events)
-      .leftJoin(communities, eq(communities.id, events.communityId))
-      .leftJoin(departments, eq(departments.id, events.departmentId))
-      .leftJoin(venues, eq(venues.id, events.venueId))
-      .where(and(...clashConditions))
-      .limit(1),
-  );
+          createdAt: venues.createdAt,
+        })
+        .from(venues)
+        .where(or(eq(venues.isActive, true), eq(venues.id, venueId))),
+    ),
+    withDbRetry((client) =>
+      client
+        .select({
+          ...getTableColumns(events),
+          community: {
+            id: communities.id,
+            name: communities.name,
+            slug: communities.slug,
+            code: communities.code,
+            scope: communities.scope,
+            category: communities.category,
+            logoUrl: communities.logoUrl,
+          },
+          department: {
+            id: departments.id,
+            name: departments.name,
+            code: departments.code,
+            isActingHodActive: departments.isActingHodActive,
+            isActive: departments.isActive,
+          },
+          venue: {
+            id: venues.id,
+            name: venues.name,
+            building: venues.building,
+            capacity: venues.capacity,
+            address: venues.address,
+            notes: venues.notes,
+            isActive: venues.isActive,
+          },
+        })
+        .from(events)
+        .leftJoin(communities, eq(communities.id, events.communityId))
+        .leftJoin(departments, eq(departments.id, events.departmentId))
+        .leftJoin(venues, eq(venues.id, events.venueId))
+        .where(and(...bookingConditions))
+        .orderBy(asc(events.startTime)),
+    ),
+  ]);
 
-  const conflictingEvent: CampusEvent | null = clashRows[0]
-    ? formatCampusEvent(clashRows[0])
-    : null;
-  const hasVenueConflict = clashRows.length > 0;
+  const allVenues: Venue[] = venueRows.map(formatVenue);
+  const targetVenue: Venue | null =
+    allVenues.find((v) => v.id === venueId) ?? null;
+  const activeVenues: Venue[] = allVenues.filter((v) => v.is_active);
+  const windowBookings: CampusEvent[] = bookingRows.map(formatCampusEvent);
+
+  const reasons: ConflictReason[] = [];
+
+  if (!targetVenue) {
+    reasons.push({
+      code: "VENUE_NOT_FOUND",
+      severity: "blocker",
+      title: "Venue Not Found",
+      message: "The selected venue could not be found.",
+    });
+  } else if (!targetVenue.is_active) {
+    reasons.push({
+      code: "VENUE_INACTIVE",
+      severity: "blocker",
+      title: "Venue Unavailable",
+      message: `${targetVenue.name} is currently inactive and cannot be booked.`,
+    });
+  }
+
+  if (hasPastDate) {
+    reasons.push({
+      code: "PAST_DATE",
+      severity: "blocker",
+      title: "Past Date Selected",
+      message: "This event start time is in the past. Please choose an upcoming date.",
+    });
+  }
+
+  // Classify ALL overlapping venue bookings in deterministic start-time order before capping
+  // returned arrays at MAX_CONFLICT_RESULTS, so a published clash is never masked by 5 earlier soft holds.
+  const allConflictingEvents = windowBookings.filter(
+    (candidate) =>
+      candidate.venue_id === venueId && overlapsRange(candidate, start, end),
+  );
+  const hardConflicts = allConflictingEvents.filter(
+    (e) => !isSoftHoldStatus(e.status),
+  );
+  const softHolds = allConflictingEvents.filter((e) =>
+    isSoftHoldStatus(e.status),
+  );
+  const prioritizedConflictingEvents = [...hardConflicts, ...softHolds];
+  const conflictingEvents = prioritizedConflictingEvents.slice(
+    0,
+    MAX_CONFLICT_RESULTS,
+  );
+  const conflictingEvent: CampusEvent | null = conflictingEvents[0] ?? null;
+  const hasVenueConflict = allConflictingEvents.length > 0;
   const hasConflict = hasVenueConflict;
 
-  // 4. Query Concurrent Active Events with an actual audience intersection.
-  const audienceConditions = [
-    inArray(events.status, ACTIVE_BOOKING_STATUSES),
-    lt(events.startTime, end),
-    gt(events.endTime, start),
-    buildAudienceOverlapFilter(audience),
-  ];
-  if (excludeEventId) {
-    audienceConditions.push(ne(events.id, excludeEventId));
-  }
-  if (conflictingEvent?.id) {
-    audienceConditions.push(ne(events.id, conflictingEvent.id));
+  for (const clash of conflictingEvents) {
+    const softHold = isSoftHoldStatus(clash.status);
+    const organizer =
+      clash.community?.name || clash.department?.name || "another organizer";
+    reasons.push({
+      code: softHold ? "VENUE_SOFT_HOLD" : "VENUE_HARD_CONFLICT",
+      severity: "blocker",
+      title: softHold ? "Tentative Hold in Venue" : "Venue Already Booked",
+      message: softHold
+        ? `${targetVenue?.name || "This venue"} has a tentative hold for "${clash.title}" by ${organizer} (${clash.status === "pending_stage2" ? "pending Stage 2" : "pending executive approval"}).`
+        : `${targetVenue?.name || "This venue"} is already booked for "${clash.title}" by ${organizer}.`,
+      eventId: clash.id,
+      eventStatus: clash.status,
+    });
   }
 
-  const concurrentAudienceRows = await withDbRetry((client) =>
-    client
-      .select({
-        ...getTableColumns(events),
-        community: {
-          id: communities.id,
-          name: communities.name,
-          slug: communities.slug,
-          code: communities.code,
-          scope: communities.scope,
-          category: communities.category,
-          logoUrl: communities.logoUrl,
-        },
-        department: {
-          id: departments.id,
-          name: departments.name,
-          code: departments.code,
-          isActingHodActive: departments.isActingHodActive,
-          isActive: departments.isActive,
-        },
-        venue: {
-          id: venues.id,
-          name: venues.name,
-          building: venues.building,
-          capacity: venues.capacity,
-          address: venues.address,
-          notes: venues.notes,
-          isActive: venues.isActive,
-        },
-      })
-      .from(events)
-      .leftJoin(communities, eq(communities.id, events.communityId))
-      .leftJoin(departments, eq(departments.id, events.departmentId))
-      .leftJoin(venues, eq(venues.id, events.venueId))
-      .where(and(...audienceConditions))
-      .limit(1),
-  );
-
-  let conflictingAudienceEvent: CampusEvent | null = null;
+  // All overlapping audience events (checking venue clashes first, then other venues)
+  const conflictingAudienceEvents: CampusEvent[] = [];
   let overlappingAudience: string[] = [];
 
-  // Check if conflictingEvent in the same venue also overlaps audience
-  if (
-    conflictingEvent &&
-    doAudiencesOverlap(audience, conflictingEvent.audience)
-  ) {
-    conflictingAudienceEvent = conflictingEvent;
-    overlappingAudience = getOverlappingAudience(
-      audience,
-      conflictingEvent.audience,
-    );
-  }
-
-  // Otherwise, inspect concurrent events in other campus venues
-  if (!conflictingAudienceEvent) {
-    for (const row of concurrentAudienceRows) {
-      const candidate = formatCampusEvent(row);
-      if (doAudiencesOverlap(audience, candidate.audience)) {
-        conflictingAudienceEvent = candidate;
-        overlappingAudience = getOverlappingAudience(
-          audience,
-          candidate.audience,
-        );
-        break;
-      }
+  for (const candidate of windowBookings) {
+    if (!overlapsRange(candidate, start, end)) continue;
+    if (!doAudiencesOverlap(audience, candidate.audience ?? candidate.target_audience)) {
+      continue;
     }
+    conflictingAudienceEvents.push(candidate);
+    if (conflictingAudienceEvents.length === 1) {
+      overlappingAudience = getOverlappingAudience(
+        audience,
+        candidate.audience ?? candidate.target_audience,
+      );
+    }
+    if (conflictingAudienceEvents.length >= MAX_CONFLICT_RESULTS) break;
   }
 
-  const hasAudienceConflict = conflictingAudienceEvent !== null;
-
-  // 5. Generate Safe Slot Suggestions if conflict, violation, or audience overlap exists
-  const safeSlots: SafeSlotSuggestion[] = [];
+  const conflictingAudienceEvent: CampusEvent | null =
+    conflictingAudienceEvents[0] ?? null;
+  const hasAudienceConflict = conflictingAudienceEvents.length > 0;
 
   if (
+    conflictingAudienceEvent &&
+    !conflictingEvents.some((e) => e.id === conflictingAudienceEvent.id)
+  ) {
+    const cohortsStr =
+      overlappingAudience.length > 0
+        ? overlappingAudience.join(", ")
+        : "your target audience";
+    const organizer =
+      conflictingAudienceEvent.community?.name ||
+      conflictingAudienceEvent.department?.name ||
+      "another organizer";
+    reasons.push({
+      code: "AUDIENCE_OVERLAP",
+      severity: "advisory",
+      title: "Audience Overlap",
+      message: `"${conflictingAudienceEvent.title}" (${organizer}) is scheduled at the same time for ${cohortsStr}. Student turnout may be divided.`,
+      eventId: conflictingAudienceEvent.id,
+      eventStatus: conflictingAudienceEvent.status,
+    });
+  }
+
+  if (hasLeadTimeViolation && !hasPastDate) {
+    reasons.push({
+      code: "LEAD_TIME_VIOLATION",
+      severity: "overrideable",
+      title: "Short Advance Notice",
+      message: `Events must be submitted at least ${DEFAULT_LEAD_TIME_DAYS} days in advance (this date is in ${diffDays} day${
+        diffDays === 1 ? "" : "s"
+      }).`,
+    });
+  }
+
+  if (hasSundayViolation) {
+    reasons.push({
+      code: "SUNDAY_POLICY",
+      severity: "advisory",
+      title: "Sunday Scheduling Notice",
+      message:
+        "Scheduled on a Sunday — campus policy flags Sunday events for review.",
+    });
+  }
+
+  if (hasAfterHoursViolation && campusOpenTime && campusCloseTime) {
+    reasons.push({
+      code: "AFTER_HOURS_POLICY",
+      severity: "advisory",
+      title: "After-Hours Scheduling Notice",
+      message: `Scheduled outside campus hours (${campusOpenTime}–${campusCloseTime}) — flagged for review.`,
+    });
+  }
+
+  const needsSuggestions =
+    (targetVenue !== null && !targetVenue.is_active) ||
+    hasPastDate ||
     hasConflict ||
     hasLeadTimeViolation ||
     hasAudienceConflict ||
     hasSundayViolation ||
-    hasAfterHoursViolation
-  ) {
-    const durationMinutes = Math.max(
-      30,
-      Math.round((end.getTime() - start.getTime()) / 60000),
-    );
-    const isSlotCompliant = (s: Date, e: Date) =>
-      (allowSundays || !getCampusDateParts(s, policyTz).isSunday) &&
-      isSlotWithinCampusHours(s, e, campusOpenTime, campusCloseTime, policyTz);
+    hasAfterHoursViolation;
 
-    if (hasLeadTimeViolation) {
-      // SCENARIO A: Lead-time policy violation (< 7 days)
-      // All suggested slots MUST comply with the 7-day rule (>= 8 days in advance)
-      const baseSafeRaw = addDays(now, 8);
-      const baseParts = getCampusDateParts(baseSafeRaw, policyTz);
-      const [startH, startM] = startParts.hhmm.split(":").map(Number);
-      const [baseH, baseM] = baseParts.hhmm.split(":").map(Number);
-      const baseSafeDay = addMinutes(
-        baseSafeRaw,
-        startH * 60 + startM - (baseH * 60 + baseM),
-      );
-      baseSafeDay.setUTCSeconds(0, 0);
+  const durationMinutes = Math.max(
+    30,
+    Math.round((end.getTime() - start.getTime()) / 60000),
+  );
 
-      // Option 1: Earliest Safe Working Date & Hours in Target Venue
-      const { start: safeStart1, end: safeEnd1 } = alignSlotToWorkingWindow(
-        baseSafeDay,
-        durationMinutes,
-        allowSundays,
-        campusOpenTime,
-        campusCloseTime,
-        policyTz,
-      );
+  const combinedOverlapping = [
+    ...conflictingEvents,
+    ...conflictingAudienceEvents.filter(
+      (ae) => !conflictingEvents.some((ve) => ve.id === ae.id),
+    ),
+  ];
 
-      const safe1Compliant = isSlotCompliant(safeStart1, safeEnd1);
-      const safe1HasAudienceClash = safe1Compliant
-        ? await hasAudienceClashAtSlot({
-            slotStart: safeStart1,
-            slotEnd: safeEnd1,
-            audience,
-            excludeEventId,
-          })
-        : false;
-
-      if (safe1Compliant && !safe1HasAudienceClash) {
-        const slot1Conditions = [
-          eq(events.venueId, venueId),
-          inArray(events.status, ACTIVE_BOOKING_STATUSES),
-          lt(events.startTime, safeEnd1),
-          gt(events.endTime, safeStart1),
-        ];
-        if (excludeEventId) {
-          slot1Conditions.push(ne(events.id, excludeEventId));
-        }
-
-        const slot1Clash = await withDbRetry((client) =>
-          client
-            .select({ id: events.id })
-            .from(events)
-            .where(and(...slot1Conditions))
-            .limit(1),
-        );
-
-        if (slot1Clash.length === 0) {
-          safeSlots.push({
-            type: "next_day",
-            label: `Earliest Safe Date (${formatInCampusTz(safeStart1, policyTz, "weekday_month_day")})`,
-            venue_id: venueId,
-            venue_name: targetVenue ? targetVenue.name : "Target Venue",
-            start_time: safeStart1.toISOString(),
-            end_time: safeEnd1.toISOString(),
-            reason: `Complies with 7-day notice and working hours in ${targetVenue?.name || "your venue"}.`,
-          });
-        }
-      }
-
-      // Option 2: Alternative Active Venue on the Earliest Safe Date
-      if (targetVenue && safe1Compliant && !safe1HasAudienceClash) {
-        const altEventConditions = [
-          eq(events.venueId, venues.id),
-          inArray(events.status, ACTIVE_BOOKING_STATUSES),
-          lt(events.startTime, safeEnd1),
-          gt(events.endTime, safeStart1),
-        ];
-        if (excludeEventId) {
-          altEventConditions.push(ne(events.id, excludeEventId));
-        }
-
-        const altVenuesRes = await withDbRetry((client) =>
-          client
-            .select({
-              id: venues.id,
-              name: venues.name,
-              building: venues.building,
-              capacity: venues.capacity,
-              address: venues.address,
-              notes: venues.notes,
-              isActive: venues.isActive,
-            })
-            .from(venues)
-            .where(
-              and(
-                ne(venues.id, venueId),
-                eq(venues.isActive, true),
-                notExists(
-                  client
-                    .select({ id: events.id })
-                    .from(events)
-                    .where(and(...altEventConditions)),
-                ),
-              ),
-            )
-            .orderBy(desc(venues.capacity))
-            .limit(1),
-        );
-
-        for (const altV of altVenuesRes) {
-          safeSlots.push({
-            type: "alternative_venue",
-            label: `${altV.name} (${formatInCampusTz(safeStart1, policyTz, "month_day")})`,
-            venue_id: altV.id,
-            venue_name: altV.name,
-            start_time: safeStart1.toISOString(),
-            end_time: safeEnd1.toISOString(),
-            reason: `Policy-cleared alternative venue available during this time window.`,
-          });
-        }
-      }
-
-      // Option 3: Following Safe Working Day in Target Venue
-      const safeStart3 = skipSundayIfDisallowed(
-        addDays(safeStart1, 1),
-        allowSundays,
-        policyTz,
-      );
-      const safeEnd3 = addMinutes(safeStart3, durationMinutes);
-
-      if (isSlotCompliant(safeStart3, safeEnd3)) {
-        const slot3Conditions = [
-          eq(events.venueId, venueId),
-          inArray(events.status, ACTIVE_BOOKING_STATUSES),
-          lt(events.startTime, safeEnd3),
-          gt(events.endTime, safeStart3),
-        ];
-        if (excludeEventId) {
-          slot3Conditions.push(ne(events.id, excludeEventId));
-        }
-
-        const slot3Clash = await withDbRetry((client) =>
-          client
-            .select({ id: events.id })
-            .from(events)
-            .where(and(...slot3Conditions))
-            .limit(1),
-        );
-
-        const safe3HasAudienceClash =
-          slot3Clash.length === 0
-            ? await hasAudienceClashAtSlot({
-                slotStart: safeStart3,
-                slotEnd: safeEnd3,
-                audience,
-                excludeEventId,
-              })
-            : false;
-
-        if (slot3Clash.length === 0 && !safe3HasAudienceClash) {
-          safeSlots.push({
-            type: "next_day",
-            label: `Following Day (${formatInCampusTz(safeStart3, policyTz, "weekday_month_day")})`,
-            venue_id: venueId,
-            venue_name: targetVenue ? targetVenue.name : "Target Venue",
-            start_time: safeStart3.toISOString(),
-            end_time: safeEnd3.toISOString(),
-            reason: `Clash-free working-day date with full 7+ days campus notice.`,
-          });
-        }
-      }
-    } else {
-      // SCENARIO B: No lead-time violation (>= 7 days)
-      // Option 1: Same Venue Later in the Day (within campus working hours & non-Sunday)
-      const eventToClear = conflictingEvent || conflictingAudienceEvent;
-      if (eventToClear) {
-        const clashEnd = new Date(eventToClear.end_time);
-        const slot1Start = addMinutes(clashEnd, 30); // 30-min buffer
-        const slot1End = addMinutes(slot1Start, durationMinutes);
-
-        if (isSlotCompliant(slot1Start, slot1End)) {
-          const slot1Conditions = [
-            eq(events.venueId, venueId),
-            inArray(events.status, ACTIVE_BOOKING_STATUSES),
-            lt(events.startTime, slot1End),
-            gt(events.endTime, slot1Start),
-          ];
-          if (excludeEventId) {
-            slot1Conditions.push(ne(events.id, excludeEventId));
-          }
-
-          const slot1Clash = await withDbRetry((client) =>
-            client
-              .select({ id: events.id })
-              .from(events)
-              .where(and(...slot1Conditions))
-              .limit(1),
-          );
-
-          const slot1HasAudienceClash =
-            slot1Clash.length === 0
-              ? await hasAudienceClashAtSlot({
-                  slotStart: slot1Start,
-                  slotEnd: slot1End,
-                  audience,
-                  excludeEventId,
-                })
-              : false;
-
-          if (slot1Clash.length === 0 && !slot1HasAudienceClash) {
-            safeSlots.push({
-              type: "same_venue_later",
-              label: `Same Day Later (${formatInCampusTz(slot1Start, policyTz, "time")})`,
-              venue_id: venueId,
-              venue_name: targetVenue ? targetVenue.name : "Target Venue",
-              start_time: slot1Start.toISOString(),
-              end_time: slot1End.toISOString(),
-              reason: `30-minute buffer after ${
-                eventToClear.community?.name ||
-                eventToClear.department?.name ||
-                "prior event"
-              } concludes.`,
-            });
-          }
-        }
-      }
-
-      // Option 2: Alternative Active Venue at the Exact Same Time (only if free of audience & policy flags)
-      if (targetVenue && !hasAudienceConflict && isSlotCompliant(start, end)) {
-        const altEventConditions = [
-          eq(events.venueId, venues.id),
-          inArray(events.status, ACTIVE_BOOKING_STATUSES),
-          lt(events.startTime, end),
-          gt(events.endTime, start),
-        ];
-        if (excludeEventId) {
-          altEventConditions.push(ne(events.id, excludeEventId));
-        }
-
-        const altVenuesRes = await withDbRetry((client) =>
-          client
-            .select({
-              id: venues.id,
-              name: venues.name,
-              building: venues.building,
-              capacity: venues.capacity,
-              address: venues.address,
-              notes: venues.notes,
-              isActive: venues.isActive,
-            })
-            .from(venues)
-            .where(
-              and(
-                ne(venues.id, venueId),
-                eq(venues.isActive, true),
-                notExists(
-                  client
-                    .select({ id: events.id })
-                    .from(events)
-                    .where(and(...altEventConditions)),
-                ),
-              ),
-            )
-            .orderBy(desc(venues.capacity))
-            .limit(2),
-        );
-
-        for (const altV of altVenuesRes) {
-          safeSlots.push({
-            type: "alternative_venue",
-            label: `${altV.name} (Same Time)`,
-            venue_id: altV.id,
-            venue_name: altV.name,
-            start_time: start.toISOString(),
-            end_time: end.toISOString(),
-            reason: `Unoccupied during this time window (Capacity: ${altV.capacity}).`,
-          });
-        }
-      }
-
-      // Option 3: Next Working Day Within Campus Hours in Target Venue
-      const nextDayCandidate =
-        hasAfterHoursViolation && !hasSundayViolation && !hasConflict && !hasAudienceConflict
-          ? start
-          : addDays(start, 1);
-      const { start: slot3Start, end: slot3End } = alignSlotToWorkingWindow(
-        nextDayCandidate,
-        durationMinutes,
-        allowSundays,
-        campusOpenTime,
-        campusCloseTime,
-        policyTz,
-      );
-
-      if (isSlotCompliant(slot3Start, slot3End)) {
-        const slot3Conditions = [
-          eq(events.venueId, venueId),
-          inArray(events.status, ACTIVE_BOOKING_STATUSES),
-          lt(events.startTime, slot3End),
-          gt(events.endTime, slot3Start),
-        ];
-        if (excludeEventId) {
-          slot3Conditions.push(ne(events.id, excludeEventId));
-        }
-
-        const slot3Clash = await withDbRetry((client) =>
-          client
-            .select({ id: events.id })
-            .from(events)
-            .where(and(...slot3Conditions))
-            .limit(1),
-        );
-
-        if (slot3Clash.length === 0) {
-          const hasSlot3AudienceClash = await hasAudienceClashAtSlot({
-            slotStart: slot3Start,
-            slotEnd: slot3End,
-            audience,
-            excludeEventId,
-          });
-
-          if (!hasSlot3AudienceClash) {
-            safeSlots.push({
-              type: "next_day",
-              label: `${formatInCampusTz(slot3Start, policyTz, "weekday_month_day")} (${formatInCampusTz(slot3Start, policyTz, "time")})`,
-              venue_id: venueId,
-              venue_name: targetVenue ? targetVenue.name : "Target Venue",
-              start_time: slot3Start.toISOString(),
-              end_time: slot3End.toISOString(),
-              reason: "Clash-free working-day slot within campus operating hours.",
-            });
-          }
-        }
-      }
-    }
-  }
+  const safeSlots =
+    targetVenue && needsSuggestions
+      ? findSafeSlots({
+          targetVenue,
+          activeVenues,
+          windowBookings,
+          requestedStart: start,
+          requestedEnd: end,
+          durationMinutes,
+          audience,
+          policy: {
+            timezone: policyTz,
+            allowSundays,
+            campusOpenTime,
+            campusCloseTime,
+          },
+          hasPastDate,
+          hasLeadTimeViolation,
+          hasVenueConflict,
+          hasAudienceConflict,
+          hasSundayViolation,
+          hasAfterHoursViolation,
+          overlappingEvents: combinedOverlapping,
+          now,
+        })
+      : [];
 
   let message = "This slot is verified and completely clash-free.";
   const messages: string[] = [];
 
-  if (hasConflict) {
+  if (!targetVenue) {
+    messages.push("The selected venue could not be found.");
+  } else if (!targetVenue.is_active) {
     messages.push(
-      `${targetVenue?.name || "This venue"} is already booked for "${conflictingEvent?.title}" by ${
-        conflictingEvent?.community?.name ||
-        conflictingEvent?.department?.name ||
-        "another organizer"
-      }.`,
+      `${targetVenue.name} is currently inactive and cannot be booked.`,
+    );
+  }
+
+  if (hasPastDate) {
+    messages.push(
+      "This event start time is in the past. Please choose an upcoming date.",
+    );
+  }
+
+  if (hasConflict && conflictingEvent) {
+    const softHold = isSoftHoldStatus(conflictingEvent.status);
+    const organizer =
+      conflictingEvent.community?.name ||
+      conflictingEvent.department?.name ||
+      "another organizer";
+    messages.push(
+      softHold
+        ? `${targetVenue?.name || "This venue"} has a tentative hold for "${conflictingEvent.title}" by ${organizer}.`
+        : `${targetVenue?.name || "This venue"} is already booked for "${conflictingEvent.title}" by ${organizer}.`,
     );
   }
 
@@ -824,9 +476,9 @@ export async function checkEventConflicts(params: {
     );
   }
 
-  if (hasLeadTimeViolation) {
+  if (hasLeadTimeViolation && !hasPastDate) {
     messages.push(
-      `Events must be submitted at least 7 days in advance (this date is in ${diffDays} day${
+      `Events must be submitted at least ${DEFAULT_LEAD_TIME_DAYS} days in advance (this date is in ${diffDays} day${
         diffDays === 1 ? "" : "s"
       }).`,
     );
@@ -851,10 +503,14 @@ export async function checkEventConflicts(params: {
     hasAfterHoursViolation,
     policyWarnings,
     leadTimeDays: diffDays,
+    severity: maxSeverity(reasons),
+    reasons,
     conflictingEvent,
+    conflictingEvents,
     conflictingAudienceEvent,
+    conflictingAudienceEvents,
     overlappingAudience,
     message,
-    safeSlots: safeSlots.slice(0, 3), // Return top 3 policy-cleared options
+    safeSlots,
   };
 }

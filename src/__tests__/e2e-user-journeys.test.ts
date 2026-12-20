@@ -288,11 +288,8 @@ describe("End-to-End Multi-Persona User Journeys (E2E Integration)", () => {
       };
 
       queueQueryResults(
-        [mockVenue], // 1. target venue lookup
-        [collidingEvent], // 2. clash found
-        [], // 3. slot1 same venue later check
-        [], // 4. alt venues query
-        []  // 5. next day check
+        [mockVenue], // 1. venues batch
+        [collidingEvent], // 2. window bookings batch
       );
 
       const result = await checkEventConflicts({
