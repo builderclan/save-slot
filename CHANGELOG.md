@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Conflict Engine v2**: Added shared conflict constants (`ACTIVE_BOOKING_STATUSES`, `SOFT_HOLD_STATUSES`, `DEFAULT_LEAD_TIME_DAYS`), structured `severity` / `reasons[]` and ordered `conflictingEvents` / `conflictingAudienceEvents` lists (up to 5 each), explicit `VENUE_NOT_FOUND`, `VENUE_INACTIVE`, `PAST_DATE`, and `VENUE_SOFT_HOLD` vs `VENUE_HARD_CONFLICT` classification, and a pure in-memory safe-slot gap scanner (`findSafeSlots`) that replaces 6–8 sequential DB queries with 2 parallel batched queries and ranks alternative venues by best-fit capacity with `fixes` tags. Updated `StepSchedule` and `PrincipalInboxView` to distinguish tentative holds, render `fixes` tags, and accept an optional `campusTimezone` prop.
+
 ### Fixed
 
 - **Conflict Engine Timezone & UI Trust Fixes**: Computed 7-day lead-time notice consistently in the campus timezone (`Asia/Kolkata` fallback) across conflict checks, executive approvals, college event creation, and the Principal Inbox (`differenceInCampusCalendarDays`). Rejected zero-duration (`startTime === endTime`) requests in `ConflictCheckSchema` and `checkEventConflicts`, added an explicit **"Ends next day"** toggle in `StepSchedule` so reversed same-day times (e.g. 4 PM → 2 PM) show **Invalid Duration** instead of silently creating a 22-hour overnight event, unified the default scheduling policy and logged settings query failures, cleared stale conflict results on check failures/event switches with inline retry in `ProposeEventModal`, removed the contradictory green "Safe Slot Verified" state when scheduling policy warnings exist, and surfaced all conflict and policy warnings (including Sunday and after-hours notices) alongside structured audience labels in `PrincipalInboxView`.
