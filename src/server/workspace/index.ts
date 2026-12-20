@@ -311,7 +311,9 @@ export async function validateSubmissionPreconditions(
     };
   }
 
-  const overdueReports = await getOverdueClosureEvents(client, session.userId);
+  const overdueReports = await getOverdueClosureEvents(client, session.userId, new Date(), {
+    canSubmit: (row) => canSubmitClosureReport(session, row),
+  });
   if (overdueReports.length > 0) {
     return {
       ok: false,
