@@ -269,6 +269,14 @@ export const getCurrentUser = cache(async (): Promise<AuthSession | null> => {
 
     return await resolveAuthSessionForUser(user.id, user.email);
   } catch (err) {
+    if (
+      err &&
+      typeof err === "object" &&
+      "digest" in err &&
+      err.digest === "DYNAMIC_SERVER_USAGE"
+    ) {
+      throw err;
+    }
     console.error("Error in getCurrentUser:", err);
     return null;
   }
