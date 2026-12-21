@@ -187,6 +187,9 @@ export function AdminCommunityDetailPanel({
   const [profileError, setProfileError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const requestIdRef = useRef(0);
+  const loadedCommunityIdRef = useRef<string | null>(null);
+  const activeCommunityIdRef = useRef(communityId);
 
   const leadOptions = useMemo(
     () => [
@@ -233,26 +236,75 @@ export function AdminCommunityDetailPanel({
   }, []);
 
   const loadDetail = useCallback(
-    async (refresh = false) => {
-      if (refresh) setIsRefreshing(true);
+    async (refresh = false): Promise<boolean> => {
+      if (activeCommunityIdRef.current !== communityId) return false;
+      const reqId = ++requestIdRef.current;
+      const isSameLoaded = refresh && loadedCommunityIdRef.current === communityId;
+      if (isSameLoaded) setIsRefreshing(true);
       else setLoading(true);
       setError(null);
       try {
         const res = await adminApi.getCommunity(communityId);
+        if (
+          reqId !== requestIdRef.current ||
+          activeCommunityIdRef.current !== communityId
+        ) {
+          return false;
+        }
+        loadedCommunityIdRef.current = communityId;
         setDetail(res);
         syncProfileForm(res.community);
+        return true;
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to load community");
+        if (
+          reqId !== requestIdRef.current ||
+          activeCommunityIdRef.current !== communityId
+        ) {
+          return false;
+        }
+        const message =
+          err instanceof Error ? err.message : "Failed to load community";
+        if (isSameLoaded && onNotice) {
+          onNotice({ message, type: "error" });
+        } else {
+          loadedCommunityIdRef.current = null;
+          setDetail(null);
+          setError(message);
+        }
+        return false;
       } finally {
-        setLoading(false);
-        setIsRefreshing(false);
+        if (
+          reqId === requestIdRef.current &&
+          activeCommunityIdRef.current === communityId
+        ) {
+          setLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
-    [communityId, syncProfileForm]
+    [communityId, syncProfileForm, onNotice]
   );
 
   useEffect(() => {
-    loadDetail(detail !== null);
+    activeCommunityIdRef.current = communityId;
+    const isEntitySwitch = loadedCommunityIdRef.current !== communityId;
+    if (isEntitySwitch) {
+      loadedCommunityIdRef.current = null;
+      setDetail(null);
+      setError(null);
+      setActiveTab("members");
+      setMemberFilter("");
+      setEventFilter("all");
+      setEditingLead(false);
+      setSelectedLeadId("");
+      setEditingFics(false);
+      setSelectedFicIds([]);
+      setProfileError(null);
+    }
+    void loadDetail(!isEntitySwitch);
+    return () => {
+      requestIdRef.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [communityId, refreshTrigger]);
 
@@ -314,14 +366,20 @@ export function AdminCommunityDetailPanel({
     actionInProgress === community.id || savingLead || savingFics || savingProfile;
 
   const handleSaveLead = async () => {
+    const targetId = community.id;
     setSavingLead(true);
     try {
-      await adminApi.updateCommunity(community.id, {
+      await adminApi.updateCommunity(targetId, {
         leadUserId: selectedLeadId || null,
       });
+      if (activeCommunityIdRef.current !== targetId) {
+        onCommunityUpdated?.();
+        return;
+      }
       setEditingLead(false);
-      await loadDetail(true);
+      const refreshed = await loadDetail(true);
       onCommunityUpdated?.();
+      if (!refreshed) return;
       onNotice?.({
         message: selectedLeadId
           ? `Student Lead updated for ${community.name}.`
@@ -329,6 +387,7 @@ export function AdminCommunityDetailPanel({
         type: "success",
       });
     } catch (err: unknown) {
+      if (activeCommunityIdRef.current !== targetId) return;
       onNotice?.({
         message:
           err instanceof Error ? err.message : "Failed to update Student Lead",
@@ -348,19 +407,26 @@ export function AdminCommunityDetailPanel({
   };
 
   const handleSaveFics = async () => {
+    const targetId = community.id;
     setSavingFics(true);
     try {
-      await adminApi.updateCommunity(community.id, {
+      await adminApi.updateCommunity(targetId, {
         ficUserIds: selectedFicIds,
       });
+      if (activeCommunityIdRef.current !== targetId) {
+        onCommunityUpdated?.();
+        return;
+      }
       setEditingFics(false);
-      await loadDetail(true);
+      const refreshed = await loadDetail(true);
       onCommunityUpdated?.();
+      if (!refreshed) return;
       onNotice?.({
         message: `Faculty-in-Charge updated for ${community.name}.`,
         type: "success",
       });
     } catch (err: unknown) {
+      if (activeCommunityIdRef.current !== targetId) return;
       onNotice?.({
         message:
           err instanceof Error
@@ -388,9 +454,10 @@ export function AdminCommunityDetailPanel({
       return;
     }
 
+    const targetId = community.id;
     setSavingProfile(true);
     try {
-      await adminApi.updateCommunity(community.id, {
+      await adminApi.updateCommunity(targetId, {
         name: name.trim(),
         code: cleanCode,
         slug: cleanSlug,
@@ -401,8 +468,13 @@ export function AdminCommunityDetailPanel({
         website: website.trim(),
         instagram: instagram.trim(),
       });
-      await loadDetail(true);
+      if (activeCommunityIdRef.current !== targetId) {
+        onCommunityUpdated?.();
+        return;
+      }
+      const refreshed = await loadDetail(true);
       onCommunityUpdated?.();
+      if (!refreshed) return;
       onNotice?.({
         message: `${name.trim()} profile updated.`,
         type: "success",
@@ -528,6 +600,7 @@ export function AdminCommunityDetailPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => {
+                          setEditingFics(false);
                           setSelectedLeadId(community.lead_id || "");
                           setEditingLead(true);
                         }}
@@ -580,6 +653,7 @@ export function AdminCommunityDetailPanel({
                       type="button"
                       disabled={isBusy}
                       onClick={() => {
+                        setEditingLead(false);
                         setSelectedFicIds(community.fic_ids || []);
                         setEditingFics(true);
                       }}
