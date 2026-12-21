@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   FileCheck2,
   IndianRupee,
   Plus,
   Trash2,
   Users,
-  X,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
+import { Modal } from "@/components/ui/modal";
 import type { CampusEvent } from "@/types/database";
 
 interface MentorDraft {
@@ -154,55 +154,27 @@ export function ClosureReportModal({
     }
   };
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !submitting) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, submitting]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-zinc-950/50 backdrop-blur-xs overscroll-contain"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="closure-report-modal-title"
-        className="w-full sm:max-w-2xl max-h-[92vh] bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-zinc-200 flex flex-col overflow-hidden"
-      >
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-3 bg-zinc-50/70">
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-700">
-              <FileCheck2 className="w-3.5 h-3.5" />
-              <span>Post-Event NAAC/NBA Closure Report</span>
-            </div>
-            <h2 id="closure-report-modal-title" className="text-base font-bold text-zinc-900 truncate mt-0.5">
-              {event.title}
-            </h2>
-            {event.reference_number && (
-              <p className="text-[11px] font-mono text-zinc-500">{event.reference_number}</p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/60 cursor-pointer"
-            aria-label="Close modal"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={event.title}
+      description={
+        event.reference_number
+          ? `Post-event NAAC/NBA closure report · ${event.reference_number}`
+          : "Post-event NAAC/NBA closure report"
+      }
+      maxWidth="2xl"
+      disabled={submitting}
+      className="max-h-[92vh] flex flex-col"
+      icon={
+        <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+          <FileCheck2 className="w-4 h-4" aria-hidden="true" />
         </div>
-
+      }
+    >
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
+        <form onSubmit={handleSubmit} className="max-h-[68vh] overflow-y-auto pr-1 space-y-5">
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
               {error}
@@ -216,7 +188,7 @@ export function ClosureReportModal({
                 <Users className="w-3.5 h-3.5 text-zinc-500" />
                 <span>Attendance Breakdown</span>
               </label>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 font-semibold">
+              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 font-semibold">
                 Total: {totalParticipants}
               </span>
             </div>
@@ -333,31 +305,35 @@ export function ClosureReportModal({
                       type="text"
                       value={mentor.name}
                       onChange={(e) => updateMentor(idx, { name: e.target.value })}
-                      placeholder="Full Name"
+                      placeholder="Full name…"
+                      aria-label={`Mentor ${idx + 1} full name`}
                       className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs"
                     />
                     <input
                       type="text"
                       value={mentor.roleTitle}
                       onChange={(e) => updateMentor(idx, { roleTitle: e.target.value })}
-                      placeholder="Designation / Role"
+                      placeholder="Designation…"
+                      aria-label={`Mentor ${idx + 1} designation`}
                       className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs"
                     />
                     <input
                       type="text"
                       value={mentor.organization}
                       onChange={(e) => updateMentor(idx, { organization: e.target.value })}
-                      placeholder="Organization / Dept"
+                      placeholder="Organization…"
+                      aria-label={`Mentor ${idx + 1} organization`}
                       className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs"
                     />
                     <select
                       value={mentor.mentorType}
+                      aria-label={`Mentor ${idx + 1} type`}
                       onChange={(e) =>
                         updateMentor(idx, {
                           mentorType: e.target.value === "internal" ? "internal" : "external",
                         })
                       }
-                      className="sm:col-span-2 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs"
+                      className="sm:col-span-2 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-900 text-xs"
                     >
                       <option value="external">External</option>
                       <option value="internal">Internal</option>
@@ -366,9 +342,9 @@ export function ClosureReportModal({
                       type="button"
                       onClick={() => removeMentor(idx)}
                       className="sm:col-span-1 p-1.5 text-zinc-400 hover:text-rose-600 cursor-pointer justify-self-end"
-                      aria-label="Remove mentor"
+                      aria-label={`Remove mentor ${idx + 1}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -388,7 +364,7 @@ export function ClosureReportModal({
                 required
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Summarize session flow, topics covered, and key highlights (min 20 chars)..."
+                placeholder="Summarize session flow, topics covered, and key highlights (min 20 chars)…"
                 className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
@@ -402,7 +378,7 @@ export function ClosureReportModal({
                 required
                 value={outcomes}
                 onChange={(e) => setOutcomes(e.target.value)}
-                placeholder="Describe measurable student/faculty outcomes (min 10 chars)..."
+                placeholder="Describe measurable student/faculty outcomes (min 10 chars)…"
                 className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
@@ -415,7 +391,7 @@ export function ClosureReportModal({
                 type="url"
                 value={evidenceUrl}
                 onChange={(e) => setEvidenceUrl(e.target.value)}
-                placeholder="https://drive.google.com/..."
+                placeholder="https://drive.google.com/…"
                 className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
@@ -435,11 +411,10 @@ export function ClosureReportModal({
               disabled={submitting}
               className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer active:scale-[0.98]"
             >
-              {submitting ? "Submitting..." : existingReport ? "Update & Resubmit Report" : "Submit Closure Report"}
+              {submitting ? "Submitting…" : existingReport ? "Update & resubmit report" : "Submit closure report"}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

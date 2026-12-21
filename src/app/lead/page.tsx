@@ -2,20 +2,22 @@
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  Calendar,
-  Plus,
-  ExternalLink,
-  Sparkles,
-  CheckCircle2,
-  AlertTriangle,
-  X,
-} from "lucide-react";
+import { Plus, AlertTriangle, FileCheck2, Pencil, Send, Ban, Trash2 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
-import { useLeadWorkspace } from "@/features/lead/hooks/use-lead-workspace";
-import { LeadStatsRow } from "@/features/lead/components/lead-stats-row";
+import { Button } from "@/components/ui/button";
+import { NotificationBanner } from "@/components/ui/notification-banner";
+import type { SelectOption } from "@/components/ui/select";
+import {
+  isActionRequired,
+  isReportDue,
+  matchesStatusFilter,
+  useLeadWorkspace,
+  type LeadStatusFilter,
+} from "@/features/lead/hooks/use-lead-workspace";
+import {
+  LeadNavSidebar,
+  type LeadNavCounts,
+} from "@/features/lead/components/lead-nav-sidebar";
 import { LeadFilterBar } from "@/features/lead/components/lead-filter-bar";
 import { LeadEventsList } from "@/features/lead/components/lead-events-list";
 import LeadLoading from "./loading";
@@ -40,16 +42,59 @@ const ClosureReportModal = dynamic(
   () => import("@/features/lead/components/closure-report-modal").then((m) => m.ClosureReportModal),
   { ssr: false }
 );
+const InternalEventDetailView = dynamic(
+  () =>
+    import("@/features/events/components/internal-event-detail-view").then(
+      (m) => m.InternalEventDetailView
+    ),
+  { ssr: false }
+);
+
+const SECTION_META: Record<
+  LeadStatusFilter,
+  { title: string; subtitle: string }
+> = {
+  all: {
+    title: "All Proposals",
+    subtitle: "Action-required items pinned first, followed by upcoming and past events.",
+  },
+  action: {
+    title: "Needs Action",
+    subtitle: "Proposals needing revision, rescheduling, or an overdue closure report.",
+  },
+  pending: {
+    title: "In Review",
+    subtitle: "Proposals awaiting Stage 2 host, executive, or report verification.",
+  },
+  draft: {
+    title: "Drafts",
+    subtitle: "Saved proposals not yet submitted for review.",
+  },
+  published: {
+    title: "Live on Campus",
+    subtitle: "Approved events currently published on the campus calendar.",
+  },
+  completed: {
+    title: "Completed",
+    subtitle: "Concluded events with verified closure reports.",
+  },
+  cancelled: {
+    title: "Cancelled",
+    subtitle: "Events cancelled with their venue slots released.",
+  },
+};
 
 function LeadWorkspaceContent() {
-  const router = useRouter();
   const {
     user,
+    now,
+    events,
     overdueReports,
     venues,
     departments,
     allCommunities,
     loading,
+    detailEventId,
     setSelectedCommunityId,
     statusFilter,
     categoryFilter,
@@ -74,6 +119,8 @@ function LeadWorkspaceContent() {
     setActionNotice,
     showNotice,
     handleStatusFilterChange,
+    handleOpenEventDetail,
+    handleCloseEventDetail,
     handleConfirmWithdraw,
     handleConfirmCancel,
     handleSubmitDraft,
@@ -145,166 +192,363 @@ function LeadWorkspaceContent() {
 
   const manageableDepartmentId = manageableDepartments[0]?.id;
 
+  const navCounts = useMemo<LeadNavCounts>(
+    () => ({
+      all: communityEvents.length,
+      action: communityEvents.filter((e) => isActionRequired(e, now)).length,
+      pending: communityEvents.filter((e) =>
+        matchesStatusFilter(e, "pending", now)
+      ).length,
+      draft: communityEvents.filter((e) => matchesStatusFilter(e, "draft", now))
+        .length,
+      published: communityEvents.filter((e) =>
+        matchesStatusFilter(e, "published", now)
+      ).length,
+      completed: communityEvents.filter((e) =>
+        matchesStatusFilter(e, "completed", now)
+      ).length,
+      cancelled: communityEvents.filter((e) =>
+        matchesStatusFilter(e, "cancelled", now)
+      ).length,
+    }),
+    [communityEvents, now]
+  );
+
+  const clubSwitcherOptions = useMemo<SelectOption[]>(() => {
+    if (!user?.leadCommunities || user.leadCommunities.length <= 1) return [];
+    return user.leadCommunities.map((c) => {
+      const actionCount = events.filter(
+        (ev) => ev.community_id === c.id && isActionRequired(ev, now)
+      ).length;
+      return {
+        value: c.id,
+        label: c.name,
+        description:
+          actionCount > 0 ? `${actionCount} needing action` : undefined,
+        icon:
+          actionCount > 0 ? (
+            <span
+              aria-hidden="true"
+              className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block"
+            />
+          ) : undefined,
+      };
+    });
+  }, [user, events, now]);
+
+  const handleOpenOverdueReport = useCallback(
+    (overdueId: string) => {
+      const match = events.find((ev) => ev.id === overdueId);
+      if (match) {
+        setClosingReportEvent(match);
+      } else {
+        handleStatusFilterChange("action");
+      }
+    },
+    [events, handleStatusFilterChange]
+  );
+
+  const detailEvent = useMemo(
+    () =>
+      detailEventId
+        ? events.find((ev) => ev.id === detailEventId) || null
+        : null,
+    [detailEventId, events]
+  );
+
+  const openProposeModal = useCallback(() => {
+    setEditingEvent(null);
+    setIsProposeOpen(true);
+  }, [setEditingEvent, setIsProposeOpen]);
+
   if (loading) {
     return <LeadLoading />;
   }
 
+  const section = SECTION_META[statusFilter];
+  const visibleOverdue = overdueReports.slice(0, 3);
+  const remainingOverdueCount = Math.max(0, overdueReports.length - visibleOverdue.length);
+
+  const detailCanManage = detailEvent ? canManageEvent(detailEvent) : false;
+  const detailCanReport = detailEvent ? canFileReport(detailEvent) : false;
+  const detailReportDue = detailEvent ? isReportDue(detailEvent, now) : false;
+  const showDetailActionBar =
+    detailEvent &&
+    ((detailCanManage &&
+      (detailEvent.status === "draft" ||
+        detailEvent.status === "pending_stage2" ||
+        detailEvent.status === "rejected" ||
+        detailEvent.status === "needs_reschedule" ||
+        (detailEvent.status === "published" && !detailEvent.report))) ||
+      (detailCanReport &&
+        (detailReportDue ||
+          detailEvent.status === "pending_report_verification")));
+
   return (
-    <div className="flex-1 w-full flex flex-col bg-zinc-50/50">
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Toast Notification */}
+    <div className="w-full h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row overflow-hidden bg-white relative">
       {actionNotice && (
-        <div
-          role="alert"
-          className={`fixed bottom-6 right-6 z-50 p-4 rounded-2xl shadow-xl border flex items-center gap-3 transition-all animate-in fade-in slide-in-from-bottom-2 ${
-            actionNotice.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-              : "bg-rose-50 border-rose-200 text-rose-900"
-          }`}
-        >
-          {actionNotice.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          ) : (
-            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
-          )}
-          <span className="text-sm font-medium">{actionNotice.message}</span>
-          <button
-            type="button"
-            onClick={() => setActionNotice(null)}
-            className="text-zinc-400 hover:text-zinc-600 p-1 ml-2"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <NotificationBanner
+          variant="toast"
+          type={actionNotice.type}
+          message={actionNotice.message}
+          onClose={() => setActionNotice(null)}
+        />
       )}
 
-      {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-8 border-b border-zinc-200/80">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100/80 text-indigo-700 text-xs font-semibold uppercase tracking-wider mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Lead Dispatcher & Triage</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-zinc-900 tracking-tight">
-            Organizer&apos;s Workspace
-          </h1>
-          <p className="text-sm text-zinc-500 mt-1">
-            Propose, monitor, and refine events on behalf of{" "}
-            <span className="font-semibold text-zinc-700">
-              {assignedCommunity?.name || assignedDepartment?.name || "your assigned club or department"}
-            </span>
-            .
-          </p>
+      {/* Left Collapsible SaaS Sidebar (matches /hod and /principal) */}
+      <LeadNavSidebar
+        activeStatus={statusFilter}
+        onStatusChange={handleStatusFilterChange}
+        counts={navCounts}
+        clubName={assignedCommunity?.name || assignedDepartment?.name}
+        clubOptions={clubSwitcherOptions}
+        selectedClubId={assignedCommunity?.id}
+        onClubChange={(id) => setSelectedCommunityId(id)}
+        mobileDetailView={Boolean(detailEvent)}
+      />
 
-          {/* Multiple Community Selector */}
-          {user?.leadCommunities && user.leadCommunities.length > 1 && (
-            <div className="flex items-center gap-2 mt-3 text-xs">
-              <span className="text-zinc-500 font-medium">Switch club:</span>
-              <div className="flex flex-wrap gap-1.5">
-                {user.leadCommunities.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setSelectedCommunityId(c.id)}
-                    className={`px-2.5 py-1 rounded-lg border font-medium transition-all ${
-                      assignedCommunity?.id === c.id
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                        : "bg-white text-zinc-700 border-zinc-200/90 hover:bg-zinc-50"
-                    }`}
-                  >
-                    {c.name}
-                  </button>
-                ))}
+      {/* Main Content Pane */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white">
+        {detailEvent ? (
+          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+            {showDetailActionBar && (
+              <div className="border-b border-zinc-200/80 bg-zinc-50/80 px-4 py-2.5 sm:px-6 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <span className="text-xs text-zinc-600">
+                  {detailReportDue
+                    ? "This event has ended — file its closure report to resume new submissions."
+                    : detailEvent.status === "rejected" ||
+                        detailEvent.status === "needs_reschedule"
+                      ? "Reviewer feedback requires updates before resubmitting."
+                      : detailEvent.status === "draft"
+                        ? "Saved as draft — edit details or submit for Stage 2 review."
+                        : "Organizer actions"}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {detailCanReport &&
+                    (detailReportDue ||
+                      detailEvent.status === "pending_report_verification") && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setClosingReportEvent(detailEvent)}
+                        leftIcon={<FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                      >
+                        {detailEvent.status === "pending_report_verification"
+                          ? "Update report"
+                          : "File report"}
+                      </Button>
+                    )}
+
+                  {detailCanManage && detailEvent.status === "draft" && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handleSubmitDraft(detailEvent)}
+                      leftIcon={<Send className="w-3.5 h-3.5" aria-hidden="true" />}
+                    >
+                      Submit
+                    </Button>
+                  )}
+
+                  {detailCanManage &&
+                    (detailEvent.status === "rejected" ||
+                      detailEvent.status === "needs_reschedule") && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          setEditingEvent(detailEvent);
+                          setIsProposeOpen(true);
+                        }}
+                      >
+                        {detailEvent.status === "needs_reschedule"
+                          ? "Reschedule"
+                          : "Revise"}
+                      </Button>
+                    )}
+
+                  {detailCanManage &&
+                    (detailEvent.status === "draft" ||
+                      detailEvent.status === "pending_stage2") && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setEditingEvent(detailEvent);
+                          setIsProposeOpen(true);
+                        }}
+                        leftIcon={<Pencil className="w-3 h-3 text-zinc-400" aria-hidden="true" />}
+                      >
+                        Edit
+                      </Button>
+                    )}
+
+                  {detailCanManage &&
+                    detailEvent.status === "published" &&
+                    !detailEvent.report && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCancellingEvent(detailEvent)}
+                        leftIcon={<Ban className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />}
+                        className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        Cancel event
+                      </Button>
+                    )}
+
+                  {detailCanManage &&
+                    (detailEvent.status === "draft" ||
+                      detailEvent.status === "rejected" ||
+                      detailEvent.status === "needs_reschedule" ||
+                      detailEvent.status === "pending_stage2") && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setWithdrawingEvent(detailEvent)}
+                        leftIcon={<Trash2 className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />}
+                        className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        Withdraw
+                      </Button>
+                    )}
+                </div>
+              </div>
+            )}
+
+            <InternalEventDetailView
+              event={detailEvent}
+              coordinator={null}
+              backHref="/lead"
+              backLabel={section.title}
+              onBack={handleCloseEventDetail}
+              embedded
+            />
+          </div>
+        ) : (
+          <>
+        {/* Pane Header */}
+        <header className="px-4 py-3.5 sm:px-6 border-b border-zinc-200/80 flex items-center justify-between gap-3 shrink-0 bg-white">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-semibold text-zinc-900 tracking-tight truncate">
+                {section.title}
+              </h1>
+              <span className="text-xs font-medium tabular-nums text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full shrink-0">
+                {filteredEvents.length}
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500 mt-0.5 truncate hidden sm:block">
+              {section.subtitle}
+            </p>
+          </div>
+
+          {canPropose && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={openProposeModal}
+              leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
+              className="whitespace-nowrap shrink-0"
+            >
+              Propose event
+            </Button>
+          )}
+        </header>
+
+        {/* Actionable Overdue Closure Gate Bar */}
+        {overdueReports.length > 0 && (
+          <div
+            role="region"
+            aria-label="Overdue closure reports"
+            className="px-4 py-3 sm:px-6 border-b border-amber-200/80 bg-amber-50/70 text-amber-950 shrink-0 space-y-2"
+          >
+            <div className="flex items-start gap-2.5 text-xs">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="font-semibold text-amber-950">
+                  {overdueReports.length} overdue closure report{overdueReports.length === 1 ? "" : "s"} — new submissions paused.
+                </span>{" "}
+                <span className="text-amber-800">
+                  Drafts are still allowed. File overdue reports to resume submissions.
+                </span>
               </div>
             </div>
-          )}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <Link
-            href="/"
-            className="btn-base btn-secondary text-xs sm:text-sm"
-          >
-            <Calendar className="w-4 h-4 text-zinc-500" />
-            <span>Student View</span>
-            <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
-          </Link>
-          {canPropose && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingEvent(null);
-                setIsProposeOpen(true);
-              }}
-              className="btn-base btn-primary text-xs sm:text-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Propose Campus Event</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Overdue Closure Gate Banner */}
-      {overdueReports.length > 0 && (
-        <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/90 text-amber-950 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="text-xs space-y-1">
-            <p className="font-bold text-amber-950">
-              New submissions are paused: {overdueReports.length} overdue post-event closure report{overdueReports.length === 1 ? "" : "s"} required
-            </p>
-            <p className="text-amber-800">
-              Pending closure reports: {overdueReports.map((o) => o.reference_number ? `${o.title} (${o.reference_number})` : o.title).join(", ")}. You can still save new drafts while completing pending closures.
-            </p>
+            <div className="flex flex-wrap gap-2 pl-6">
+              {visibleOverdue.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleOpenOverdueReport(item.id)}
+                  className="px-2.5 py-1 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-[0.98]"
+                >
+                  <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="truncate max-w-[180px]">File: {item.title}</span>
+                </button>
+              ))}
+              {remainingOverdueCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleStatusFilterChange("action")}
+                  className="text-xs font-medium text-amber-900 underline underline-offset-2 hover:text-amber-950 cursor-pointer px-1"
+                >
+                  +{remainingOverdueCount} more
+                </button>
+              )}
+            </div>
           </div>
+        )}
+
+        {/* Flush Filter Toolbar */}
+        <div className="shrink-0">
+          <LeadFilterBar
+            totalCount={communityEvents.length}
+            filteredCount={filteredEvents.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            categoryFilter={categoryFilter}
+            onCategoryChange={setCategoryFilter}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            hasActiveFilters={hasActiveFilters}
+            onResetFilters={resetFilters}
+          />
         </div>
-      )}
 
-      {/* Metrics Row */}
-      <div className="mt-8">
-        <LeadStatsRow
-          communityEvents={communityEvents}
-          statusFilter={statusFilter}
-          onStatusFilterChange={handleStatusFilterChange}
-        />
-      </div>
-
-      {/* Filter Toolbar & Events Listing Card */}
-      <div className="rounded-2xl border border-zinc-200/90 bg-white shadow-2xs overflow-hidden">
-        <LeadFilterBar
-          totalCount={communityEvents.length}
-          filteredCount={filteredEvents.length}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          categoryFilter={categoryFilter}
-          onCategoryChange={setCategoryFilter}
-          sortBy={sortBy}
-          onSortChange={setSortBy}
-          hasActiveFilters={hasActiveFilters}
-          onResetFilters={resetFilters}
-        />
-        <LeadEventsList
-          events={filteredEvents}
-          hasActiveFilters={hasActiveFilters}
-          canPropose={canPropose}
-          canManageEvent={canManageEvent}
-          canFileReport={canFileReport}
-          onResetFilters={resetFilters}
-          onProposeNew={() => {
-            setEditingEvent(null);
-            setIsProposeOpen(true);
-          }}
-          onEdit={(e: CampusEvent) => {
-            setEditingEvent(e);
-            setIsProposeOpen(true);
-          }}
-          onPreview={(e: CampusEvent) => router.push(`/events/${e.id}`)}
-          onShowRejectionNotice={(e: CampusEvent) => setSelectedRejectedEvent(e)}
-          onSubmitDraft={handleSubmitDraft}
-          onCancelPublished={(e: CampusEvent) => setCancellingEvent(e)}
-          onFileReport={(e: CampusEvent) => setClosingReportEvent(e)}
-          onWithdraw={(e: CampusEvent) => setWithdrawingEvent(e)}
-        />
+        {/* Scrollable Full-Bleed Events List */}
+        <main className="flex-1 overflow-y-auto bg-white">
+          <LeadEventsList
+            events={filteredEvents}
+            hasActiveFilters={hasActiveFilters}
+            statusFilter={statusFilter}
+            categoryFilter={categoryFilter}
+            searchQuery={searchQuery}
+            sortBy={sortBy}
+            now={now}
+            onClearStatusFilter={() => handleStatusFilterChange("all")}
+            onClearCategoryFilter={() => setCategoryFilter("all")}
+            onClearSearch={() => setSearchQuery("")}
+            onSelectEvent={handleOpenEventDetail}
+            canPropose={canPropose}
+            canManageEvent={canManageEvent}
+            canFileReport={canFileReport}
+            onResetFilters={resetFilters}
+            onProposeNew={openProposeModal}
+            onEdit={(e: CampusEvent) => {
+              setEditingEvent(e);
+              setIsProposeOpen(true);
+            }}
+            onShowRejectionNotice={(e: CampusEvent) => setSelectedRejectedEvent(e)}
+            onSubmitDraft={handleSubmitDraft}
+            onCancelPublished={(e: CampusEvent) => setCancellingEvent(e)}
+            onFileReport={(e: CampusEvent) => setClosingReportEvent(e)}
+            onCopyLink={() => showNotice("Event link copied to clipboard.")}
+            onWithdraw={(e: CampusEvent) => setWithdrawingEvent(e)}
+          />
+        </main>
+          </>
+        )}
       </div>
 
       {/* Propose / Edit Event Wizard Modal */}
@@ -338,8 +582,8 @@ function LeadWorkspaceContent() {
               action === "draft"
                 ? "Proposal saved as draft."
                 : isEditing
-                ? "Event proposal updated and submitted for Stage 2 review!"
-                : "Event proposal submitted successfully for Stage 2 review!"
+                  ? "Proposal updated and submitted for Stage 2 review."
+                  : "Proposal submitted for Stage 2 review."
             );
           }}
         />
@@ -395,13 +639,12 @@ function LeadWorkspaceContent() {
             loadEvents();
             showNotice(
               status === "completed"
-                ? "Report filed & event marked completed!"
+                ? "Closure report filed and event marked completed."
                 : "Closure report submitted for verification."
             );
           }}
         />
       )}
-      </div>
     </div>
   );
 }

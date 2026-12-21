@@ -517,11 +517,11 @@ export function ProposeEventModal({
           </div>
         )}
 
-        {overdueCount > 0 && currentStep === 4 && (
+        {overdueCount > 0 && (currentStep === 1 || currentStep === 4) && (
           <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2 shrink-0">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              You have {overdueCount} overdue closure report{overdueCount === 1 ? "" : "s"}. You may save as draft, but Stage 2 submission is blocked until closure reports are filed.
+              You have {overdueCount} overdue closure report{overdueCount === 1 ? "" : "s"}. You can save a draft now, but submitting for Stage 2 review is paused until overdue reports are filed.
             </span>
           </div>
         )}

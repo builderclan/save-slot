@@ -59,18 +59,17 @@ describe("Route Loading Skeletons & Error Boundaries", () => {
       expect(html).toContain("Admin Home");
     });
 
-    it("renders lead error boundary with scoped notice and lead link", () => {
+    it("renders lead error boundary with retry and campus calendar link", () => {
       const mockReset = vi.fn();
       const mockError = Object.assign(new Error("Club proposal fetch failed"), {
         digest: "DIGEST-LEAD-789",
       });
 
       const html = renderToString(<LeadError error={mockError} reset={mockReset} />);
-      expect(html).toContain("Workspace Notice");
-      expect(html).toContain("Lead Workspace Interrupted");
+      expect(html).toContain("Organizer Workspace couldn&#x27;t load");
       expect(html).toContain("DIGEST-LEAD-789");
-      expect(html).toContain("Reload Workspace");
-      expect(html).toContain("Lead Home");
+      expect(html).toContain("Retry");
+      expect(html).toContain("Campus calendar");
     });
 
     it("renders principal error boundary with scoped notice and principal link", () => {
