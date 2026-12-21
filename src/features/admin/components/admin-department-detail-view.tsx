@@ -123,6 +123,9 @@ export function AdminDepartmentDetailPanel({
   const [selectedActingHodId, setSelectedActingHodId] = useState("");
   const [savingLeadership, setSavingLeadership] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const requestIdRef = useRef(0);
+  const loadedDepartmentIdRef = useRef<string | null>(null);
+  const activeDepartmentIdRef = useRef(departmentId);
 
   const eligibleDeptFaculty = useMemo(() => {
     const currentHodId = detail?.department.hod_user_id;
@@ -170,25 +173,73 @@ export function AdminDepartmentDetailPanel({
   }, [eligibleDeptFaculty, detail?.department.hod_user_id]);
 
   const loadDetail = useCallback(
-    async (refresh = false) => {
-      if (refresh) setIsRefreshing(true);
+    async (refresh = false): Promise<boolean> => {
+      if (activeDepartmentIdRef.current !== departmentId) return false;
+      const reqId = ++requestIdRef.current;
+      const isSameLoaded = refresh && loadedDepartmentIdRef.current === departmentId;
+      if (isSameLoaded) setIsRefreshing(true);
       else setLoading(true);
       setError(null);
       try {
         const res = await adminApi.getDepartment(departmentId);
+        if (
+          reqId !== requestIdRef.current ||
+          activeDepartmentIdRef.current !== departmentId
+        ) {
+          return false;
+        }
+        loadedDepartmentIdRef.current = departmentId;
         setDetail(res);
+        return true;
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to load department");
+        if (
+          reqId !== requestIdRef.current ||
+          activeDepartmentIdRef.current !== departmentId
+        ) {
+          return false;
+        }
+        const message =
+          err instanceof Error ? err.message : "Failed to load department";
+        if (isSameLoaded && onNotice) {
+          onNotice({ message, type: "error" });
+        } else {
+          loadedDepartmentIdRef.current = null;
+          setDetail(null);
+          setError(message);
+        }
+        return false;
       } finally {
-        setLoading(false);
-        setIsRefreshing(false);
+        if (
+          reqId === requestIdRef.current &&
+          activeDepartmentIdRef.current === departmentId
+        ) {
+          setLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
-    [departmentId]
+    [departmentId, onNotice]
   );
 
   useEffect(() => {
-    loadDetail(detail !== null);
+    activeDepartmentIdRef.current = departmentId;
+    const isEntitySwitch = loadedDepartmentIdRef.current !== departmentId;
+    if (isEntitySwitch) {
+      loadedDepartmentIdRef.current = null;
+      setDetail(null);
+      setError(null);
+      setActiveTab("team");
+      setUserFilter("");
+      setEventFilter("all");
+      setEditingPrimaryHod(false);
+      setSelectedPrimaryHodId("");
+      setEditingActingHod(false);
+      setSelectedActingHodId("");
+    }
+    void loadDetail(!isEntitySwitch);
+    return () => {
+      requestIdRef.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [departmentId, refreshTrigger]);
 
@@ -257,14 +308,20 @@ export function AdminDepartmentDetailPanel({
     Boolean(department.hod) && !department.is_acting_hod_active;
 
   const handleSavePrimaryHod = async () => {
+    const targetId = department.id;
     setSavingLeadership(true);
     try {
-      await adminApi.updateDepartment(department.id, {
+      await adminApi.updateDepartment(targetId, {
         hodUserId: selectedPrimaryHodId || null,
       });
+      if (activeDepartmentIdRef.current !== targetId) {
+        onDepartmentUpdated?.();
+        return;
+      }
       setEditingPrimaryHod(false);
-      await loadDetail(true);
+      const refreshed = await loadDetail(true);
       onDepartmentUpdated?.();
+      if (!refreshed) return;
       onNotice?.({
         message: selectedPrimaryHodId
           ? `Primary HOD updated for ${department.code}.`
@@ -272,6 +329,7 @@ export function AdminDepartmentDetailPanel({
         type: "success",
       });
     } catch (err: unknown) {
+      if (activeDepartmentIdRef.current !== targetId) return;
       onNotice?.({
         message:
           err instanceof Error ? err.message : "Failed to update Primary HOD",
@@ -283,15 +341,21 @@ export function AdminDepartmentDetailPanel({
   };
 
   const handleSaveActingHod = async () => {
+    const targetId = department.id;
     setSavingLeadership(true);
     try {
-      await adminApi.updateDepartment(department.id, {
+      await adminApi.updateDepartment(targetId, {
         actingHodUserId: selectedActingHodId || null,
         ...(selectedActingHodId ? {} : { isActingHodActive: false }),
       });
+      if (activeDepartmentIdRef.current !== targetId) {
+        onDepartmentUpdated?.();
+        return;
+      }
       setEditingActingHod(false);
-      await loadDetail(true);
+      const refreshed = await loadDetail(true);
       onDepartmentUpdated?.();
+      if (!refreshed) return;
       onNotice?.({
         message: selectedActingHodId
           ? `Acting HOD updated for ${department.code}.`
@@ -299,6 +363,7 @@ export function AdminDepartmentDetailPanel({
         type: "success",
       });
     } catch (err: unknown) {
+      if (activeDepartmentIdRef.current !== targetId) return;
       onNotice?.({
         message:
           err instanceof Error ? err.message : "Failed to update Acting HOD",
@@ -310,13 +375,19 @@ export function AdminDepartmentDetailPanel({
   };
 
   const handleToggleActiveStatus = async () => {
+    const targetId = department.id;
     setTogglingStatus(true);
     try {
-      await adminApi.updateDepartment(department.id, {
+      await adminApi.updateDepartment(targetId, {
         isActive: !department.is_active,
       });
-      await loadDetail(true);
+      if (activeDepartmentIdRef.current !== targetId) {
+        onDepartmentUpdated?.();
+        return;
+      }
+      const refreshed = await loadDetail(true);
       onDepartmentUpdated?.();
+      if (!refreshed) return;
       onNotice?.({
         message: !department.is_active
           ? `${department.name} is now active.`
@@ -324,6 +395,7 @@ export function AdminDepartmentDetailPanel({
         type: "success",
       });
     } catch (err: unknown) {
+      if (activeDepartmentIdRef.current !== targetId) return;
       onNotice?.({
         message:
           err instanceof Error ? err.message : "Failed to update department status",
