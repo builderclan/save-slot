@@ -285,19 +285,24 @@ export const UpdateVenueSchema = z.object({
   is_active: z.boolean({ message: "is_active must be a boolean" }),
 });
 
-export const ConflictCheckSchema = z.object({
-  venueId: z.string().uuid("Invalid venue ID"),
-  startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
-    message: "Invalid start time ISO format",
-  }),
-  endTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
-    message: "Invalid end time ISO format",
-  }),
-  category: z.string().optional(),
-  audience: EventAudienceSchema.optional(),
-  targetAudience: z.array(TargetAudienceItemSchema).optional(),
-  excludeEventId: z.string().uuid().optional(),
-});
+export const ConflictCheckSchema = z
+  .object({
+    venueId: z.string().uuid("Invalid venue ID"),
+    startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
+      message: "Invalid start time ISO format",
+    }),
+    endTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
+      message: "Invalid end time ISO format",
+    }),
+    category: z.string().optional(),
+    audience: EventAudienceSchema.optional(),
+    targetAudience: z.array(TargetAudienceItemSchema).optional(),
+    excludeEventId: z.string().uuid().optional(),
+  })
+  .refine((data) => Date.parse(data.startTime) !== Date.parse(data.endTime), {
+    message: "End time must be different from start time.",
+    path: ["endTime"],
+  });
 
 export const CommunityAssignmentItemSchema = z.object({
   communityId: z.string().uuid("Invalid community ID"),

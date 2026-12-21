@@ -12,6 +12,7 @@ import {
 import { format, addDays } from "date-fns";
 import { Select, DatePicker, TimePicker } from "@/components/ui";
 import { ConflictCheckResult, SafeSlotSuggestion, Venue } from "@/types/database";
+import { VenueDayTimeline } from "./venue-day-timeline";
 
 interface StepScheduleProps {
   venues: Venue[];
@@ -24,8 +25,12 @@ interface StepScheduleProps {
   endTimeStr: string;
   setEndTimeStr: (time: string) => void;
   isOvernight: boolean;
+  endsNextDay?: boolean;
+  setEndsNextDay?: (value: boolean) => void;
   checkingConflict: boolean;
   conflictResult: ConflictCheckResult | null;
+  conflictError?: string | null;
+  onRetryConflictCheck?: () => void;
   onApplySafeSlot: (slot: SafeSlotSuggestion) => void;
   onClearErrors: () => void;
 }
@@ -41,11 +46,35 @@ export function StepSchedule({
   endTimeStr,
   setEndTimeStr,
   isOvernight,
+  endsNextDay,
+  setEndsNextDay,
   checkingConflict,
   conflictResult,
+  conflictError,
+  onRetryConflictCheck,
   onApplySafeSlot,
   onClearErrors,
 }: StepScheduleProps) {
+  const overnightEnabled = endsNextDay ?? isOvernight;
+  const hasInvalidDuration = Boolean(
+    startTimeStr && endTimeStr && !overnightEnabled && endTimeStr <= startTimeStr
+  );
+  const durationLabel = (() => {
+    if (!startTimeStr || !endTimeStr || hasInvalidDuration) return null;
+    const [sh, sm] = startTimeStr.split(":").map(Number);
+    const [eh, em] = endTimeStr.split(":").map(Number);
+    if (![sh, sm, eh, em].every(Number.isFinite)) return null;
+    const startMins = sh * 60 + sm;
+    const endMins = eh * 60 + em + (overnightEnabled ? 24 * 60 : 0);
+    const diff = endMins - startMins;
+    if (diff <= 0) return null;
+    const hrs = Math.floor(diff / 60);
+    const mins = diff % 60;
+    if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m`;
+    if (hrs > 0) return `${hrs}h`;
+    return `${mins}m`;
+  })();
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
@@ -89,7 +118,7 @@ export function StepSchedule({
             <TimePicker
               label="End Time"
               badge={
-                isOvernight ? (
+                overnightEnabled ? (
                   <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200/70 px-1 py-0.2 rounded-md">
                     +1d
                   </span>
@@ -102,18 +131,44 @@ export function StepSchedule({
               }}
             />
           </div>
+
+          <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            {setEndsNextDay ? (
+              <label className="inline-flex items-center gap-2 text-xs text-zinc-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={overnightEnabled}
+                  onChange={(e) => {
+                    setEndsNextDay(e.target.checked);
+                    onClearErrors();
+                  }}
+                  className="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500/40"
+                />
+                <span>Ends next day (overnight event)</span>
+              </label>
+            ) : (
+              <span />
+            )}
+            {durationLabel && (
+              <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
+                {overnightEnabled ? `Ends next day • ${durationLabel}` : `Duration: ${durationLabel}`}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
         {/* REAL-TIME SAFE SLOT ASSISTANT PANEL */}
         <div className="pt-3 border-t border-zinc-200/80" aria-live="polite">
-          {startTimeStr && endTimeStr && startTimeStr === endTimeStr ? (
+          {hasInvalidDuration ? (
             <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-xs flex items-start gap-2.5 shadow-2xs">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
               <div className="space-y-0.5">
                 <div className="font-semibold text-xs sm:text-sm">Invalid Duration</div>
                 <div className="text-xs leading-relaxed opacity-90">
-                  End time cannot be identical to start time (minimum 30 minutes duration).
+                  {startTimeStr === endTimeStr
+                    ? "End time cannot be identical to start time."
+                    : "End time is earlier than start time. Choose a later end time, or enable \"Ends next day\" for an overnight event."}
                 </div>
               </div>
             </div>
@@ -122,27 +177,74 @@ export function StepSchedule({
               <div className="w-4 h-4 border-2 border-zinc-300 border-t-indigo-600 rounded-full animate-spin" aria-hidden="true" />
               <span>Checking room availability…</span>
             </div>
+          ) : conflictError ? (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-xs flex items-start justify-between gap-3 shadow-2xs"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
+                <div className="space-y-0.5">
+                  <div className="font-semibold text-xs sm:text-sm">Availability Check Failed</div>
+                  <div className="text-xs leading-relaxed opacity-90">{conflictError}</div>
+                </div>
+              </div>
+              {onRetryConflictCheck && (
+                <button
+                  type="button"
+                  onClick={onRetryConflictCheck}
+                  className="shrink-0 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-100/60 text-xs font-semibold text-rose-800 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
           ) : conflictResult ? (
             <div className="space-y-3">
+              {conflictResult.dayBookings && (
+                <VenueDayTimeline
+                  venueName={venues.find((v) => v.id === venueId)?.name}
+                  dateStr={dateStr}
+                  startTimeStr={startTimeStr}
+                  endTimeStr={endTimeStr}
+                  isOvernight={overnightEnabled}
+                  dayBookings={conflictResult.dayBookings}
+                  hasConflict={Boolean(
+                    conflictResult.hasConflict ||
+                      conflictResult.severity === "blocker",
+                  )}
+                  hasWarning={Boolean(
+                    conflictResult.hasAudienceConflict ||
+                      conflictResult.hasLeadTimeViolation ||
+                      (conflictResult.policyWarnings &&
+                        conflictResult.policyWarnings.length > 0),
+                  )}
+                />
+              )}
               {/* Status Banner */}
               {!conflictResult.hasConflict &&
               !conflictResult.hasLeadTimeViolation &&
-              !conflictResult.hasAudienceConflict ? (
+              !conflictResult.hasAudienceConflict &&
+              conflictResult.severity !== "blocker" &&
+              !(conflictResult.policyWarnings && conflictResult.policyWarnings.length > 0) ? (
                 <div className="p-3.5 rounded-xl border border-emerald-200/90 bg-emerald-50 text-emerald-900 text-xs flex items-center gap-2.5 shadow-2xs">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>
                     <strong>Safe Slot Verified:</strong> Venue is available, no audience clash, and meets the 7-day notice rule ({conflictResult.leadTimeDays} days ahead).
                   </span>
                 </div>
-              ) : (
+              ) : !conflictResult.hasConflict &&
+                !conflictResult.hasLeadTimeViolation &&
+                !conflictResult.hasAudienceConflict &&
+                conflictResult.severity !== "blocker" ? null : (
                 <div
                   className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 shadow-2xs ${
-                    conflictResult.hasConflict
+                    conflictResult.hasConflict || conflictResult.severity === "blocker"
                       ? "border-rose-200 bg-rose-50 text-rose-900"
                       : "border-amber-200 bg-amber-50 text-amber-900"
                   }`}
                 >
-                  {conflictResult.hasConflict ? (
+                  {conflictResult.hasConflict || conflictResult.severity === "blocker" ? (
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                   ) : conflictResult.hasAudienceConflict ? (
                     <Users className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
@@ -151,7 +253,16 @@ export function StepSchedule({
                   )}
                   <div className="flex-1 space-y-1">
                     <div className="font-semibold text-xs sm:text-sm">
-                      {conflictResult.hasConflict
+                      {conflictResult.reasons?.some((r) => r.code === "VENUE_INACTIVE")
+                        ? "Venue Unavailable"
+                        : conflictResult.reasons?.some((r) => r.code === "VENUE_NOT_FOUND")
+                        ? "Venue Not Found"
+                        : conflictResult.reasons?.some((r) => r.code === "PAST_DATE")
+                        ? "Past Date Selected"
+                        : conflictResult.reasons?.some((r) => r.code === "VENUE_SOFT_HOLD") &&
+                          !conflictResult.reasons?.some((r) => r.code === "VENUE_HARD_CONFLICT")
+                        ? "Tentative Hold in Venue"
+                        : conflictResult.hasConflict
                         ? "Venue Already Booked"
                         : conflictResult.hasAudienceConflict
                         ? "Audience Overlap with Another Event"
@@ -197,9 +308,9 @@ export function StepSchedule({
                     <span>Recommended safe slots (1-click apply)</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {conflictResult.safeSlots.map((slot, idx) => (
+                    {conflictResult.safeSlots.map((slot) => (
                       <button
-                        key={idx}
+                        key={`${slot.venue_id}-${slot.start_time}`}
                         type="button"
                         onClick={() => onApplySafeSlot(slot)}
                         className="text-left p-3 rounded-xl border border-zinc-200/90 bg-white hover:border-indigo-600 hover:shadow-xs transition-colors text-xs cursor-pointer group shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
@@ -214,6 +325,18 @@ export function StepSchedule({
                         <div className="text-[11px] text-zinc-600 mt-1 leading-snug">
                           {slot.reason}
                         </div>
+                        {slot.fixes && slot.fixes.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {slot.fixes.slice(0, 2).map((fix) => (
+                              <span
+                                key={fix}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-zinc-100 text-[10px] font-medium text-zinc-600"
+                              >
+                                {fix}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </button>
                     ))}
                   </div>

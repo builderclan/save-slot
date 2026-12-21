@@ -9,8 +9,17 @@ vi.mock("@/lib/conflicts/engine", () => ({
   checkEventConflicts: vi.fn(),
 }));
 
+const { mockWithDbRetry } = vi.hoisted(() => ({
+  mockWithDbRetry: vi.fn(),
+}));
+
+vi.mock("@/lib/db", () => ({
+  withDbRetry: mockWithDbRetry,
+}));
+
 import { getCurrentUser } from "@/lib/auth";
 import { checkEventConflicts } from "@/lib/conflicts/engine";
+import { DEFAULT_SCHEDULING_POLICY } from "@/lib/conflicts/timezone";
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
 const mockCheckConflicts = vi.mocked(checkEventConflicts);
@@ -74,6 +83,23 @@ describe("Conflict Check API Endpoint (POST /api/conflicts/check)", () => {
     expect(res.status).toBe(400);
     const data = await res.json();
     expect(data.error).toContain("Invalid venue ID");
+  });
+
+  it("returns 400 when startTime and endTime are identical", async () => {
+    const req = new Request("http://localhost/api/conflicts/check", {
+      method: "POST",
+      body: JSON.stringify({
+        venueId: "a1b2c3d4-e5f6-4a7b-8c9d-ef0123456789",
+        startTime: "2026-10-25T10:00:00.000Z",
+        endTime: "2026-10-25T10:00:00.000Z",
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain("End time must be different from start time");
+    expect(mockCheckConflicts).not.toHaveBeenCalled();
   });
 
   it("delegates to checkEventConflicts and returns result on valid payload", async () => {
@@ -183,5 +209,44 @@ describe("Conflict Check API Endpoint (POST /api/conflicts/check)", () => {
     expect(mockCheckConflicts).toHaveBeenCalledWith(
       expect.objectContaining({ audience })
     );
+  });
+
+  it("logs a warning and falls back to DEFAULT_SCHEDULING_POLICY if collegeSettings fails", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockWithDbRetry.mockRejectedValueOnce(new Error("db timeout"));
+    mockCheckConflicts.mockResolvedValueOnce({
+      hasConflict: false,
+      hasLeadTimeViolation: false,
+      leadTimeDays: 10,
+      conflictingEvent: null,
+      message: "No conflicts",
+      safeSlots: [],
+    });
+
+    try {
+      const res = await POST(
+        new Request("http://localhost/api/conflicts/check", {
+          method: "POST",
+          body: JSON.stringify({
+            venueId: "a1b2c3d4-e5f6-4a7b-8c9d-ef0123456789",
+            startTime: "2026-10-25T10:00:00.000Z",
+            endTime: "2026-10-25T12:00:00.000Z",
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining("Failed to load collegeSettings"),
+        expect.any(Error),
+      );
+      expect(mockCheckConflicts).toHaveBeenCalledWith(
+        expect.objectContaining({
+          schedulingPolicy: DEFAULT_SCHEDULING_POLICY,
+        })
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

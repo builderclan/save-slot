@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { differenceInCalendarDays } from "date-fns";
+import {
+  DEFAULT_CAMPUS_TIMEZONE,
+  differenceInCampusCalendarDays,
+} from "@/lib/conflicts/timezone";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
@@ -43,19 +46,6 @@ export async function POST(request: Request) {
     const startTime = new Date(data.startTime);
     const endTime = new Date(data.endTime);
     const now = new Date();
-    const diffDays = differenceInCalendarDays(startTime, now);
-    const hasLeadViolation = diffDays < 7;
-
-    if (hasLeadViolation && !data.overrideLeadTime) {
-      return NextResponse.json(
-        {
-          error: `This event starts in ${diffDays} day(s) (< 7 days notice). Confirm executive override to proceed.`,
-          code: "LEAD_TIME_OVERRIDE_REQUIRED",
-        },
-        { status: 409 }
-      );
-    }
-
     const forceSet = new Set(data.forceRescheduleEventIds);
 
     const result = await withDbRetry((client) =>
@@ -72,6 +62,24 @@ export async function POST(request: Request) {
             ok: false as const,
             status: venueRow ? 400 : 404,
             error: venueRow ? "Selected venue is inactive." : "Selected venue not found.",
+          };
+        }
+
+        const [settings] = await tx.select().from(collegeSettings).limit(1);
+        const campusTimezone = settings?.timezone || DEFAULT_CAMPUS_TIMEZONE;
+        const diffDays = differenceInCampusCalendarDays(
+          startTime,
+          now,
+          campusTimezone,
+        );
+        const hasLeadViolation = diffDays < 7;
+
+        if (hasLeadViolation && !data.overrideLeadTime) {
+          return {
+            ok: false as const,
+            status: 409,
+            code: "LEAD_TIME_OVERRIDE_REQUIRED",
+            error: `This event starts in ${diffDays} day(s) (< 7 days notice). Confirm executive override to proceed.`,
           };
         }
 
@@ -110,7 +118,6 @@ export async function POST(request: Request) {
           };
         }
 
-        const [settings] = await tx.select().from(collegeSettings).limit(1);
         const collegeCode = (settings?.shortCode || "AISAT").trim().toUpperCase();
 
         const { referenceNumber, academicYear } = await generateEventReferenceNumber(tx, {

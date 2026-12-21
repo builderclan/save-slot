@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { checkEventConflicts, type SchedulingPolicy } from "@/lib/conflicts/engine";
+import { DEFAULT_SCHEDULING_POLICY } from "@/lib/conflicts/timezone";
 import { ConflictCheckSchema } from "@/lib/validations";
 import { withDbRetry } from "@/lib/db";
 import { collegeSettings } from "@/db/schema";
@@ -44,12 +45,7 @@ export async function POST(request: Request) {
       }
     }
 
-    let schedulingPolicy: SchedulingPolicy = {
-      timezone: "Asia/Kolkata",
-      allowSundays: false,
-      campusOpenTime: "08:00",
-      campusCloseTime: "18:00",
-    };
+    let schedulingPolicy: SchedulingPolicy = { ...DEFAULT_SCHEDULING_POLICY };
     try {
       const rows = await withDbRetry((client) =>
         client
@@ -66,8 +62,11 @@ export async function POST(request: Request) {
       if (rows?.[0]) {
         schedulingPolicy = rows[0];
       }
-    } catch {
-      // Fall back to default scheduling policy if settings cannot be queried
+    } catch (settingsErr) {
+      console.warn(
+        "[POST /api/conflicts/check] Failed to load collegeSettings; using default scheduling policy.",
+        settingsErr,
+      );
     }
 
     const result = await checkEventConflicts({

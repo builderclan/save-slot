@@ -25,8 +25,9 @@ To run the whole college on SaveSlot, `v1.0.0` expands the POC in five practical
 
 1. **Soft Reservations (`pending_stage2`, `pending_executive`):** While an event is waiting for approval, its venue and time are soft-reserved. Other organizers cannot book that slot, and approvers can see the hold, but students browsing `/` do not see unapproved events.
 2. **Hard Reservations (`published`):** Once the Principal or Vice Principal approves (or creates a College event), the slot locks permanently and goes live on the public notice board.
-3. **7-Day Advance Notice:** Community and Department events must be submitted at least 7 days ahead. The Principal or Vice Principal can override this rule if needed—the system shows a clear warning first and records the override in the audit log.
-4. **College Event Priority:** When the Principal or VP schedules a College-wide event that overlaps existing Community or Department bookings, they can bump the conflicting events (`needs_reschedule`) and notify those organizers to pick a new slot.
+3. **7-Day Advance Notice:** Community and Department events must be submitted at least 7 calendar days ahead in the configured campus timezone (`Asia/Kolkata` fallback). The Principal or Vice Principal can override this rule if needed—the system shows a clear warning first and records the override in the audit log.
+4. **Explicit Overnight Events:** Reversed times on the same date (e.g., 4:00 PM → 2:00 PM) are rejected as **Invalid Duration** unless the organizer explicitly enables **Ends next day**.
+5. **College Event Priority:** When the Principal or VP schedules a College-wide event that overlaps existing Community or Department bookings, they can bump the conflicting events (`needs_reschedule`) and notify those organizers to pick a new slot.
 
 ---
 

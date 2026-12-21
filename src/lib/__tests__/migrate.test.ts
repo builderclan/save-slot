@@ -62,10 +62,10 @@ DB_PORT=5432
     it("returns sorted SQL files from migrations directory", () => {
       const files = getMigrationFiles();
       expect(Array.isArray(files)).toBe(true);
-      expect(files.length).toBeGreaterThanOrEqual(18);
+      expect(files.length).toBeGreaterThanOrEqual(19);
       expect(files[0]).toBe("001_initial_schema.sql");
       expect(files[1]).toBe("002_optional_registration_url.sql");
-      expect(files[files.length - 1]).toBe("018_enforce_unique_hod_assignments.sql");
+      expect(files[files.length - 1]).toBe("019_harden_conflict_engine.sql");
 
       // Verify all items are .sql
       for (const file of files) {
@@ -281,6 +281,10 @@ DB_PORT=5432
                 name: "017_refine_event_audiences.sql",
                 applied_at: "2026-12-15T10:00:00.000Z",
               },
+              {
+                name: "018_enforce_unique_hod_assignments.sql",
+                applied_at: "2026-12-18T10:00:00.000Z",
+              },
             ],
           });
         }
@@ -290,7 +294,7 @@ DB_PORT=5432
       const mockClient = { query: mockQuery };
       const res = await runMigrations({ client: mockClient });
 
-      expect(res.appliedCount).toBe(1); // Only 018 was pending
+      expect(res.appliedCount).toBe(1); // Only 019 was pending
       expect(queryLog).toContain("BEGIN;");
       expect(queryLog).toContain("COMMIT;");
       expect(queryLog.some((q) => q.includes("pg_advisory_lock"))).toBe(true);

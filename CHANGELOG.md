@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+### Added
+
+- **Conflict Engine DB Hardening, Venue Day Timeline & Quick Reschedule**: Added migration `019_harden_conflict_engine.sql` (`btree_gist` exclusion constraint `events_no_overlapping_active_venue_bookings`, `idx_events_audience` GIN index, and revoking `EXECUTE` on legacy `check_venue_conflict` from `PUBLIC`, `anon`, and `authenticated`), lightweight `dayBookings[]` returned with conflict checks, the compact `VenueDayTimeline` strip in `StepSchedule`, server-side `campusTimezone` wiring into `/principal`, a 1-click **Suggest Safe Slot** action in `PrincipalInboxView` to pre-fill the decline modal, and a guarded PostgreSQL integration test (`engine.integration.test.ts`).
+
+- **Conflict Engine v2**: Added shared conflict constants (`ACTIVE_BOOKING_STATUSES`, `SOFT_HOLD_STATUSES`, `DEFAULT_LEAD_TIME_DAYS`), structured `severity` / `reasons[]` and ordered `conflictingEvents` / `conflictingAudienceEvents` lists (up to 5 each), explicit `VENUE_NOT_FOUND`, `VENUE_INACTIVE`, `PAST_DATE`, and `VENUE_SOFT_HOLD` vs `VENUE_HARD_CONFLICT` classification, and a pure in-memory safe-slot gap scanner (`findSafeSlots`) that replaces 6–8 sequential DB queries with 2 parallel batched queries and ranks alternative venues by best-fit capacity with `fixes` tags. Updated `StepSchedule` and `PrincipalInboxView` to distinguish tentative holds, render `fixes` tags, and accept an optional `campusTimezone` prop.
+
+### Fixed
+
+- **Build Noise (`getCurrentUser`)**: Re-threw Next.js `DYNAMIC_SERVER_USAGE` signals in `getCurrentUser()` (`src/server/auth/index.ts`) so cookie-reading dynamic routes (`/fic`, `/hod`, `/lead`, `/reports/summary`) build cleanly without false error logs.
+
+- **Admin Community & Department Detail Stale-State Fixes**: Cleared previous entity data, errors, active tab, filters, and inline edit states immediately when switching `communityId` or `departmentId`, guarded fetches and post-save callbacks with selection-generation and request-sequence refs so out-of-order responses or stale saves cannot overwrite the currently selected entity, preserved the loaded view with an error notice on background refresh failures (falling back to the error state when no notice handler is provided), ensured post-save refreshes finish before triggering parent updates so success notices are not dropped, and made Student Lead and Faculty-in-Charge inline editors mutually exclusive in `AdminCommunityDetailPanel` (matching `AdminDepartmentDetailPanel`).
+
+- **Conflict Engine Timezone & UI Trust Fixes**: Computed 7-day lead-time notice consistently in the campus timezone (`Asia/Kolkata` fallback) across conflict checks, executive approvals, college event creation, and the Principal Inbox (`differenceInCampusCalendarDays`). Rejected zero-duration (`startTime === endTime`) requests in `ConflictCheckSchema` and `checkEventConflicts`, added an explicit **"Ends next day"** toggle in `StepSchedule` so reversed same-day times (e.g. 4 PM → 2 PM) show **Invalid Duration** instead of silently creating a 22-hour overnight event, unified the default scheduling policy and logged settings query failures, cleared stale conflict results on check failures/event switches with inline retry in `ProposeEventModal`, removed the contradictory green "Safe Slot Verified" state when scheduling policy warnings exist, and surfaced all conflict and policy warnings (including Sunday and after-hours notices) alongside structured audience labels in `PrincipalInboxView`.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added
