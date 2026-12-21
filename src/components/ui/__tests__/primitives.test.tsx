@@ -55,7 +55,7 @@ describe("UI Design System Primitives", () => {
     it("handles fallback for unknown status keys gracefully", () => {
       const el = StatusBadge({ status: "archived" });
       expect(el).toBeTruthy();
-      expect(el.props.className).toContain("bg-slate-50");
+      expect(el.props.className).toContain("bg-zinc-50");
       const labelSpan = el.props.children[1];
       expect(labelSpan.props.children).toBe("archived");
     });

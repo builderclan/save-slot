@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldAlert, Sparkles } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { CampusEvent } from "@/types/database";
 
@@ -53,10 +53,9 @@ export function LeadRejectionNoticeModal({
               onClick={() => {
                 onRevise(event);
               }}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs cursor-pointer shadow-xs transition-all flex items-center gap-1.5 active:scale-[0.98]"
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs cursor-pointer shadow-xs transition-colors flex items-center gap-1.5 active:scale-[0.98]"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Revise & Resubmit</span>
+              <span>Revise &amp; Resubmit</span>
             </button>
           )}
         </div>

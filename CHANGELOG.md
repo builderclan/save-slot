@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Lead / Organizer Workspace (`/lead`) Redesign**: Rebuilt `/lead` as a full-height sidebar workspace matching `/hod` and `/principal`, with grouped **Proposals** and **Events** sections, a top-of-sidebar club switcher showing per-club action counts, and a top-right **Propose event** button.
+- **Action-First Event Triage**: Replaced the summary stat cards with an edge-to-edge date-rail list that groups action-required items first, highlights overdue published events as **Report due**, names pending Stage 2 approvers (`Waiting on:`), and supports clicking any row to open full event details inline (`?event=<id>`) with contextual organizer actions.
+- **Actionable Closure Reminders**: Replaced the text-only overdue banner with direct per-event **File report** actions and moved the overdue submission warning to Step 1 of the proposal wizard so organizers see it before filling out the form.
+- **Design-System Alignment**: Extended `StatusBadge` to cover every event workflow state (`pending_stage2`, `pending_executive`, `needs_reschedule`, `report_due`, `pending_report_verification`, `completed`) and reused shared UI primitives across `/lead` filters, actions, empty states, and the closure report modal.
+
+### Fixed
+
+- **Back Navigation from Event Details**: Opening an event inline inside `/lead` now pushes a browser history entry so the Back button returns to the proposals list instead of leaving `/lead`.
+- **Filter URL Sync & Live Deadlines**: Rapid filter changes no longer overwrite each other in the URL, toast dismissal timers no longer cut newer notifications short, and unreported published events automatically transition to **Report due** when they end.
+- **Responsive Status & Loading Polish**: Kept event status visible across `sm`–`md` screen widths and aligned loading/error screens and empty-state icons with the redesigned layout.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

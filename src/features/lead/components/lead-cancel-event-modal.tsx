@@ -74,8 +74,8 @@ export function LeadCancelEventModal({
             required
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Resource person unavailable; rescheduling next month..."
-            className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+            placeholder="e.g. Resource person unavailable; rescheduling next month…"
+            className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/10"
           />
         </div>
 
@@ -85,14 +85,14 @@ export function LeadCancelEventModal({
             onClick={onClose}
             className="px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer"
           >
-            Keep Event
+            Keep event
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
           >
-            {isSubmitting ? "Cancelling..." : "Confirm Cancel"}
+            {isSubmitting ? "Cancelling…" : "Cancel event"}
           </button>
         </div>
       </form>
