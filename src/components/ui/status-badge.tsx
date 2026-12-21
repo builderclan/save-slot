@@ -1,7 +1,7 @@
-import { CheckCircle2, Clock3, XCircle, Ban, FileEdit, Check } from "lucide-react";
+import { CheckCircle2, Clock3, XCircle, Ban, FileEdit, Check, AlertTriangle, FileCheck2 } from "lucide-react";
 import type { EventStatus } from "@/types/database";
 
-export type StatusType = EventStatus | "approved";
+export type StatusType = EventStatus | "approved" | "report_due";
 
 export interface StatusBadgeProps {
   status: StatusType | string;
@@ -42,6 +42,48 @@ const STATUS_CONFIGS: Record<string, StatusConfig> = {
     badgeClasses: "border-amber-200 bg-amber-50 text-amber-800",
     dotColor: "bg-amber-500",
   },
+  pending_stage2: {
+    label: "Stage 2 review",
+    icon: Clock3,
+    pillClasses: "border-amber-200 bg-amber-50 text-amber-800",
+    badgeClasses: "border-amber-200 bg-amber-50 text-amber-800",
+    dotColor: "bg-amber-400",
+  },
+  pending_executive: {
+    label: "Executive review",
+    icon: Clock3,
+    pillClasses: "border-amber-200 bg-amber-50 text-amber-800",
+    badgeClasses: "border-amber-200 bg-amber-50 text-amber-800",
+    dotColor: "bg-amber-500",
+  },
+  needs_reschedule: {
+    label: "Reschedule needed",
+    icon: AlertTriangle,
+    pillClasses: "border-orange-200 bg-orange-50 text-orange-800",
+    badgeClasses: "border-orange-200 bg-orange-50 text-orange-800",
+    dotColor: "bg-orange-500",
+  },
+  report_due: {
+    label: "Report due",
+    icon: AlertTriangle,
+    pillClasses: "border-amber-200 bg-amber-50 text-amber-800",
+    badgeClasses: "border-amber-200 bg-amber-50 text-amber-800",
+    dotColor: "bg-amber-500",
+  },
+  pending_report_verification: {
+    label: "Report verifying",
+    icon: FileCheck2,
+    pillClasses: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    badgeClasses: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    dotColor: "bg-indigo-500",
+  },
+  completed: {
+    label: "Completed",
+    icon: CheckCircle2,
+    pillClasses: "border-teal-200 bg-teal-50 text-teal-800",
+    badgeClasses: "border-teal-200 bg-teal-50 text-teal-800",
+    dotColor: "bg-teal-500",
+  },
   rejected: {
     label: "Needs Revision",
     icon: XCircle,
@@ -52,25 +94,25 @@ const STATUS_CONFIGS: Record<string, StatusConfig> = {
   cancelled: {
     label: "Cancelled",
     icon: Ban,
-    pillClasses: "border-slate-200 bg-slate-100 text-slate-700",
-    badgeClasses: "border-slate-200 bg-slate-100 text-slate-700",
-    dotColor: "bg-slate-400",
+    pillClasses: "border-zinc-200 bg-zinc-100 text-zinc-600",
+    badgeClasses: "border-zinc-200 bg-zinc-100 text-zinc-600",
+    dotColor: "bg-zinc-400",
   },
   draft: {
     label: "Draft",
     icon: FileEdit,
-    pillClasses: "border-indigo-200 bg-indigo-50 text-indigo-700",
-    badgeClasses: "border-indigo-200 bg-indigo-50 text-indigo-700",
-    dotColor: "bg-indigo-500",
+    pillClasses: "border-zinc-200 bg-zinc-100 text-zinc-700",
+    badgeClasses: "border-zinc-200 bg-zinc-100 text-zinc-700",
+    dotColor: "bg-zinc-400",
   },
 };
 
 const DEFAULT_CONFIG: StatusConfig = {
   label: "Unknown",
   icon: Clock3,
-  pillClasses: "border-slate-200 bg-slate-50 text-slate-700",
-  badgeClasses: "border-slate-200 bg-slate-50 text-slate-700",
-  dotColor: "bg-slate-400",
+  pillClasses: "border-zinc-200 bg-zinc-50 text-zinc-700",
+  badgeClasses: "border-zinc-200 bg-zinc-50 text-zinc-700",
+  dotColor: "bg-zinc-400",
 };
 
 export function StatusBadge({
@@ -116,8 +158,8 @@ export function StatusBadge({
 
   if (variant === "dot") {
     return (
-      <span className={`inline-flex items-center ${sizeClasses.dot} text-slate-700 ${className}`}>
-        <span className={`rounded-full shrink-0 ${sizeClasses.dotSize} ${config.dotColor}`} />
+      <span className={`inline-flex items-center ${sizeClasses.dot} text-zinc-700 ${className}`}>
+        <span aria-hidden="true" className={`rounded-full shrink-0 ${sizeClasses.dotSize} ${config.dotColor}`} />
         <span>{displayLabel}</span>
       </span>
     );
