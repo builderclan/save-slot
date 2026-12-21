@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest";
 import type { CampusEvent } from "@/types/database";
-import { filterWorkspaceCommunityEvents } from "../use-lead-workspace";
+import {
+  filterWorkspaceCommunityEvents,
+  isReportDue,
+  isActionRequired,
+  getEventGroup,
+  matchesStatusFilter,
+  compareEventsBySort,
+} from "../use-lead-workspace";
 
 function makeEvent(overrides: Partial<CampusEvent>): CampusEvent {
   return {
@@ -128,5 +135,107 @@ describe("filterWorkspaceCommunityEvents", () => {
   it("returns all events unchanged when user is null", () => {
     const result = filterWorkspaceCommunityEvents(allEvents, null, null);
     expect(result).toHaveLength(allEvents.length);
+  });
+});
+
+describe("Lead workspace status helpers", () => {
+  const fixedNow = new Date("2026-12-20T12:00:00.000Z").getTime();
+
+  const pastLiveNoReport = makeEvent({
+    id: "ev-report-due",
+    status: "published",
+    start_time: "2026-12-18T10:00:00.000Z",
+    end_time: "2026-12-18T12:00:00.000Z",
+    report: null,
+  });
+
+  const futureLive = makeEvent({
+    id: "ev-live-future",
+    status: "published",
+    start_time: "2026-12-22T10:00:00.000Z",
+    end_time: "2026-12-22T12:00:00.000Z",
+  });
+
+  const rejected = makeEvent({
+    id: "ev-rejected",
+    status: "rejected",
+    start_time: "2026-12-25T10:00:00.000Z",
+    end_time: "2026-12-25T12:00:00.000Z",
+  });
+
+  const needsReschedule = makeEvent({
+    id: "ev-resched",
+    status: "needs_reschedule",
+    start_time: "2026-12-24T10:00:00.000Z",
+    end_time: "2026-12-24T12:00:00.000Z",
+  });
+
+  const pendingStage2 = makeEvent({
+    id: "ev-s2",
+    status: "pending_stage2",
+    start_time: "2026-12-21T10:00:00.000Z",
+    end_time: "2026-12-21T12:00:00.000Z",
+  });
+
+  const draft = makeEvent({
+    id: "ev-draft",
+    status: "draft",
+    start_time: "2026-12-28T10:00:00.000Z",
+    end_time: "2026-12-28T12:00:00.000Z",
+  });
+
+  const completed = makeEvent({
+    id: "ev-done",
+    status: "completed",
+    start_time: "2026-12-01T10:00:00.000Z",
+    end_time: "2026-12-01T12:00:00.000Z",
+  });
+
+  const cancelled = makeEvent({
+    id: "ev-cancelled",
+    status: "cancelled",
+    start_time: "2026-12-02T10:00:00.000Z",
+    end_time: "2026-12-02T12:00:00.000Z",
+  });
+
+  it("flags ended published events without a report as report due and action required", () => {
+    expect(isReportDue(pastLiveNoReport, fixedNow)).toBe(true);
+    expect(isActionRequired(pastLiveNoReport, fixedNow)).toBe(true);
+    expect(isReportDue(futureLive, fixedNow)).toBe(false);
+    expect(isActionRequired(futureLive, fixedNow)).toBe(false);
+  });
+
+  it("groups events into action, active, and past accurately", () => {
+    expect(getEventGroup(rejected, fixedNow)).toBe("action");
+    expect(getEventGroup(needsReschedule, fixedNow)).toBe("action");
+    expect(getEventGroup(pastLiveNoReport, fixedNow)).toBe("action");
+    expect(getEventGroup(pendingStage2, fixedNow)).toBe("active");
+    expect(getEventGroup(draft, fixedNow)).toBe("active");
+    expect(getEventGroup(futureLive, fixedNow)).toBe("active");
+    expect(getEventGroup(completed, fixedNow)).toBe("past");
+    expect(getEventGroup(cancelled, fixedNow)).toBe("past");
+  });
+
+  it("matches every status filter cleanly", () => {
+    expect(matchesStatusFilter(needsReschedule, "action", fixedNow)).toBe(true);
+    expect(matchesStatusFilter(needsReschedule, "pending", fixedNow)).toBe(false);
+    expect(matchesStatusFilter(pendingStage2, "pending", fixedNow)).toBe(true);
+    expect(matchesStatusFilter(draft, "draft", fixedNow)).toBe(true);
+    expect(matchesStatusFilter(completed, "completed", fixedNow)).toBe(true);
+    expect(matchesStatusFilter(cancelled, "cancelled", fixedNow)).toBe(true);
+  });
+
+  it("sorts priority with action items first, then soonest active, then past", () => {
+    const sorted = [completed, futureLive, draft, pendingStage2, rejected, pastLiveNoReport].sort(
+      (a, b) => compareEventsBySort(a, b, "priority", fixedNow),
+    );
+    expect(sorted.map((e) => e.id)).toEqual([
+      "ev-rejected",
+      "ev-report-due",
+      "ev-s2",
+      "ev-live-future",
+      "ev-draft",
+      "ev-done",
+    ]);
   });
 });
