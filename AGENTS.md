@@ -86,7 +86,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Communication & Explanation Style
 
 * **Conversations & Technical Explanations**: Explain issues, root causes, and system behavior in clear, natural, human-readable language (plain cause-and-effect and concrete examples) while keeping full technical precision (exact file paths, symbol names, endpoints, schemas, and queries).
-* **PR Descriptions (Why First, Surgical Paths)**: Lead `## Problem` and `## Solution` with plain-English *why*, behavior, and trade-offs rather than narrating the diff. Never structure `## Solution` as a file-by-file, folder-by-folder, or commit-by-commit list, and never open bullets with file paths or "Added/Updated X in Y". Include endpoints, migrations, or key symbols only when they orient the reviewer or clarify a contract, and follow `.github/pull_request_template.md`.
+* **PR Descriptions (Strict Human-Readable Style — No AI Slop)**:
+  * Follow `.github/pull_request_template.md`, lead `## Problem` and `## Solution` with plain-English *why* and concrete behavior, and never narrate the diff file-by-file, folder-by-folder, or commit-by-commit.
+  * **One idea per bullet (~25 words max).** Split long compound sentences instead of chaining clauses with commas, parentheses, or semicolons.
+  * **NO `**Bold Label**:` prefixes on bullets.** Start directly with a plain verb or subject (e.g. *"Clicking a row opens event details inline..."*, never *"**Inline details**: Clicking a row..."*).
+  * **NO AI buzzwords or marketing tone.** Avoid words like *"seamless"*, *"robust"*, *"comprehensive"*, *"alignment"*, *"action-first"*, *"sharply"*, *"centered on"*, or *"directly reachable"*. Write like a teammate skimming on GitHub (read-it-out-loud test).
+  * **Use concrete Before → After behavior** instead of implementation jargon (*"changing two filters quickly won't drop the first one from the URL"*, not *"ref-backed pending params buffer"*).
+  * Never open bullets with file paths or *"Added/Updated X in Y"*. Include endpoints, migrations, or key symbols only when they orient the reviewer or clarify a contract.
+  * Put only non-obvious trade-offs, known edge cases, or unused code left behind under a short `Notes:` list.
+  * **Never skip previewing the PR title, body, and target branch for user approval before running `gh pr create`.**
 
 ## Completion Checklist (Pre-Commit Verification)
 
