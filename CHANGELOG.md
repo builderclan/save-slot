@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Lead / Organizer Workspace (`/lead`) Redesign**: Rebuilt `/lead` as a full-height SaaS app shell matching `/hod` and `/principal`, with a collapsible `LeadNavSidebar` (grouped **Proposals** and **Events** sections plus a top-of-sidebar club switcher with per-club `Needs action` indicators), top-right **Propose event** button, flush `LeadFilterBar` with matched control heights, edge-to-edge date-rail `LeadEventsList` with action-first grouping (`Needs your action` → `Upcoming & in review` → `Past & archived`), blocker-aware `Waiting on:` approver hints, explicit `Report due` urgency states, clickable full rows, accessible `LeadRowActionsMenu` (`⋮`), and inline `InternalEventDetailView` (`?event=<id>`) with a contextual organizer action strip. Migrated `ClosureReportModal` to the shared `<Modal>`, surfaced overdue closure report warnings at Step 1 of `ProposeEventModal`, turned the overdue banner into direct per-event **File report** actions, reused shared `<Button>`, `<Input>`, `<Tabs>`, `<StatusBadge>`, and `<EmptyState>` primitives, and extended `StatusBadge` with full `EventStatus` configs (`pending_stage2`, `pending_executive`, `needs_reschedule`, `report_due`, `pending_report_verification`, `completed`) and `zinc-*` neutrals.
+
+### Fixed
+
+- **Lead Workspace Navigation, Timer & Filter Sync**: Used `router.push` when opening inline event details (`?event=<id>`) so the browser Back button returns to the proposals list instead of leaving `/lead`; preserved pending query params across rapid filter updates via `pendingParamsRef`; fixed toast timer races and scheduled live `now` updates at upcoming `end_time` boundaries using `Date.now()` so `Report due` transitions automatically; fixed status badge visibility between `sm` and `md` breakpoints; and aligned `loading.tsx`/`error.tsx` states and `EmptyState` Lucide icon rendering with React 19.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added
