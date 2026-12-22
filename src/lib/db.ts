@@ -54,10 +54,16 @@ export async function withDbRetry<T>(
     } catch (err: unknown) {
       lastError = err;
       if (isTransientConnectionError(err) && attempt < maxAttempts) {
-        console.warn(
-          `Database connection issue encountered during Drizzle query (attempt ${attempt}/${maxAttempts}); refreshing connection pool and retrying in ${attempt * 150}ms...`
-        );
-        resetDbPool();
+        if (isPoolClosedError(err)) {
+          console.warn(
+            `Database pool was closed during Drizzle query (attempt ${attempt}/${maxAttempts}); recreating pool and retrying in ${attempt * 150}ms...`
+          );
+          resetDbPool();
+        } else {
+          console.warn(
+            `Transient database error during Drizzle query (attempt ${attempt}/${maxAttempts}); retrying in ${attempt * 150}ms without resetting shared pool...`
+          );
+        }
         await new Promise((resolve) => setTimeout(resolve, attempt * 150));
         continue;
       }
@@ -174,8 +180,8 @@ export function getDbPool(): Pool {
 
     pool.on("error", (err) => {
       console.warn("Unexpected error on idle PostgreSQL client:", err?.message || err);
-      // If idle client encounters socket termination or reset, reset pool reference
-      if (isTransientConnectionError(err)) {
+      // Only recreate the shared pool if the pool itself has ended; pg.Pool evicts broken idle clients automatically
+      if (isPoolClosedError(err)) {
         resetDbPool();
       }
     });
@@ -185,7 +191,35 @@ export function getDbPool(): Pool {
   return globalForDb.pgPool;
 }
 
+export function isPoolClosedError(err: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+
+  for (let depth = 0; current && depth < 5 && !seen.has(current); depth++) {
+    seen.add(current);
+    const rawMessage = (current as { message?: unknown })?.message;
+    const errorMsg =
+      typeof rawMessage === "string" ? rawMessage.toLowerCase() : "";
+
+    if (
+      errorMsg.includes("after calling end") ||
+      errorMsg.includes("pool has ended") ||
+      errorMsg.includes("closed pool")
+    ) {
+      return true;
+    }
+
+    current = (current as { cause?: unknown })?.cause;
+  }
+
+  return false;
+}
+
 export function isTransientConnectionError(err: unknown): boolean {
+  if (isPoolClosedError(err)) {
+    return true;
+  }
+
   const seen = new Set<unknown>();
   let current: unknown = err;
 
@@ -205,9 +239,6 @@ export function isTransientConnectionError(err: unknown): boolean {
       errorMsg.includes("etimedout") ||
       errorMsg.includes("enotfound") ||
       errorMsg.includes("eai_again") ||
-      errorMsg.includes("after calling end") ||
-      errorMsg.includes("pool has ended") ||
-      errorMsg.includes("closed pool") ||
       errorCode === "ECONNRESET" ||
       errorCode === "ETIMEDOUT" ||
       errorCode === "ENOTFOUND" ||
