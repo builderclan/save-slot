@@ -84,7 +84,8 @@ describe("DELETE /api/admin/events/[id]", () => {
     hodDepartments: [],
   };
 
-  const mockParams = Promise.resolve({ id: "event-uuid-1" });
+  const eventUuid = "eeeeeeee-1111-4111-8111-111111111111";
+  const mockParams = Promise.resolve({ id: eventUuid });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -134,9 +135,9 @@ describe("DELETE /api/admin/events/[id]", () => {
 
   it("should return 200 with deletedId on successful deletion", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(adminSession);
-    mockDeleteReturning.mockResolvedValueOnce([{ id: "event-uuid-1" }]);
+    mockDeleteReturning.mockResolvedValueOnce([{ id: eventUuid }]);
 
-    const req = new Request("http://localhost/api/admin/events/event-uuid-1", {
+    const req = new Request(`http://localhost/api/admin/events/${eventUuid}`, {
       method: "DELETE",
     });
 
@@ -144,7 +145,7 @@ describe("DELETE /api/admin/events/[id]", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.success).toBe(true);
-    expect(data.deletedId).toBe("event-uuid-1");
+    expect(data.deletedId).toBe(eventUuid);
   });
 
   it("should return 500 when database deletion fails", async () => {

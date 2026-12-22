@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { notifications } from "@/db/schema";
 import { formatNotification } from "@/db/adapters";
+import { isValidUuid } from "@/lib/validations";
 
 export async function PATCH(
   _request: Request,
@@ -16,6 +17,12 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json(
+        { error: "Invalid notification ID" },
+        { status: 400 }
+      );
+    }
 
     const [updated] = await withDbRetry((client) =>
       client

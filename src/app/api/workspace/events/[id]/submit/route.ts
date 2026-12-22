@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { eventStage2Approvals, events } from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
+import { isValidUuid } from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import {
@@ -38,6 +39,9 @@ export async function POST(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
 
     const result = await withDbRetry((client) =>
       client.transaction(async (tx) => {

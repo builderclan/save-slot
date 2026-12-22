@@ -2,20 +2,21 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ForgotPasswordSchema } from "@/lib/validations";
 
-function resolveResetRedirectTo(): string {
+function resolveResetRedirectTo(): string | null {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (configured) {
     try {
       return `${new URL(configured).origin}/auth/callback?next=/reset-password`;
     } catch {
-      console.warn("Invalid NEXT_PUBLIC_APP_URL; falling back to safe reset redirect.");
+      console.error("Invalid NEXT_PUBLIC_APP_URL; cannot build safe password reset redirect.");
+      return null;
     }
   }
   if (process.env.NODE_ENV !== "production") {
     return "http://localhost:3000/auth/callback?next=/reset-password";
   }
-  console.warn("NEXT_PUBLIC_APP_URL is unset in production; using relative reset redirect.");
-  return "/auth/callback?next=/reset-password";
+  console.error("NEXT_PUBLIC_APP_URL is unset in production; refusing relative reset redirect.");
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -30,6 +31,12 @@ export async function POST(request: Request) {
 
     const { email } = parsed.data;
     const redirectTo = resolveResetRedirectTo();
+    if (!redirectTo) {
+      return NextResponse.json(
+        { error: "Password reset service is temporarily unavailable." },
+        { status: 500 }
+      );
+    }
 
     const supabase = await createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email.toLowerCase(), {

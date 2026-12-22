@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value);
+}
+
 export const LoginSchema = z.object({
   email: z.string().trim().email("Please enter a valid college email address"),
   password: z.string().min(1, "Password is required"),
@@ -266,8 +273,8 @@ export const ProposeEventSchema = z
   );
 
 export const UpdateEventStatusSchema = z.object({
-  status: z.enum(["published", "rejected", "pending", "pending_executive"], {
-    message: "Status must be 'published', 'rejected', or 'pending_executive'",
+  status: z.enum(["published", "rejected"], {
+    message: "Status must be 'published' or 'rejected'",
   }),
   rejectionReason: z.string().trim().optional().nullable(),
 });
@@ -312,7 +319,10 @@ export const CommunityAssignmentItemSchema = z.object({
 export const CreateUserSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
   email: z.string().trim().email("Please enter a valid college email address"),
-  password: z.string().min(6, "Password must be at least 6 characters long"),
+  password: z
+    .string()
+    .min(10, "Password must be at least 10 characters long")
+    .max(128, "Password cannot exceed 128 characters"),
   role: UserRoleEnum,
   designation: z
     .string()
@@ -387,7 +397,10 @@ export const ForgotPasswordSchema = z.object({
 
 export const ResetPasswordSchema = z
   .object({
-    password: z.string().min(6, "Password must be at least 6 characters long"),
+    password: z
+      .string()
+      .min(10, "Password must be at least 10 characters long")
+      .max(128, "Password cannot exceed 128 characters"),
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {

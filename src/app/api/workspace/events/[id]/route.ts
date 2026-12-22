@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { eventMentors, eventStage2Approvals, events } from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
-import { WorkspaceEventSchema } from "@/lib/validations";
+import { isValidUuid, WorkspaceEventSchema } from "@/lib/validations";
 import { validateAudienceDepartments } from "@/lib/validations/validate-audience";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import {
@@ -57,6 +57,9 @@ export async function PUT(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
     const rawBody = await request.json().catch(() => null);
     const parsed = WorkspaceEventSchema.safeParse(rawBody);
     if (!parsed.success) {
@@ -326,6 +329,9 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
 
     const [existing] = await withDbRetry((client) =>
       client

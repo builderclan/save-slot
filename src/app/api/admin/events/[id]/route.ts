@@ -3,6 +3,7 @@ import { safeRevalidatePath } from "@/lib/revalidate";
 import { getCurrentUser } from "@/lib/auth";
 import { withDbRetry } from "@/lib/db";
 import { events } from "@/db/schema";
+import { isValidUuid } from "@/lib/validations";
 import { eq } from "drizzle-orm";
 
 export async function DELETE(
@@ -19,6 +20,9 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
 
     const deleted = await withDbRetry((client) =>
       client

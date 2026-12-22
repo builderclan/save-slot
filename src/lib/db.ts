@@ -91,9 +91,35 @@ export function getDatabaseConnectionString(): string {
   return "";
 }
 
+function resolveSslConfig(): { rejectUnauthorized: boolean; ca?: string } {
+  const rawCa = process.env.DB_SSL_CA?.trim();
+  if (rawCa) {
+    const ca = rawCa.includes("-----BEGIN")
+      ? rawCa.replace(/\\n/g, "\n")
+      : Buffer.from(rawCa, "base64").toString("utf8");
+    return { ca, rejectUnauthorized: true };
+  }
+  const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
+  return { rejectUnauthorized };
+}
+
+function stripConflictingSslParams(connectionString: string): string {
+  try {
+    const parsed = new URL(connectionString);
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("sslrootcert");
+    parsed.searchParams.delete("sslcert");
+    parsed.searchParams.delete("sslkey");
+    parsed.searchParams.delete("uselibpqcompat");
+    return parsed.toString();
+  } catch {
+    return connectionString;
+  }
+}
+
 export function getDbPool(): Pool {
   if (!globalForDb.pgPool) {
-    const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
+    const ssl = resolveSslConfig();
     const connectionTimeoutMillis = parseInt(
       process.env.DB_CONNECTION_TIMEOUT_MS || "10000",
       10
@@ -105,7 +131,7 @@ export function getDbPool(): Pool {
     );
 
     const baseConfig = {
-      ssl: { rejectUnauthorized },
+      ssl,
       max,
       idleTimeoutMillis: process.env.VERCEL ? 10000 : 30000,
       connectionTimeoutMillis,
@@ -116,8 +142,11 @@ export function getDbPool(): Pool {
 
     let pool: Pool;
     if (process.env.DATABASE_URL) {
+      const connectionString = ssl.ca
+        ? stripConflictingSslParams(process.env.DATABASE_URL)
+        : process.env.DATABASE_URL;
       pool = new Pool({
-        connectionString: process.env.DATABASE_URL,
+        connectionString,
         ...baseConfig,
       });
     } else {

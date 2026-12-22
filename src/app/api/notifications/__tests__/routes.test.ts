@@ -100,11 +100,12 @@ describe("Notifications API (/api/notifications/*)", () => {
   });
 
   it("marks individual and all notifications read", async () => {
+    const notifId = "11111111-2222-4333-8444-555555555555";
     mockGetCurrentUser.mockResolvedValue(makeSession());
     mockUpdateWhere.mockReturnValue({
       returning: vi.fn().mockResolvedValue([
         {
-          id: "n-1",
+          id: notifId,
           userId: "user-1",
           eventId: null,
           type: "event_published",
@@ -116,9 +117,15 @@ describe("Notifications API (/api/notifications/*)", () => {
       ]),
     });
 
+    const resInvalid = await markNotificationRead(
+      new Request("http://localhost/api/notifications/not-a-uuid/read", { method: "PATCH" }),
+      { params: Promise.resolve({ id: "not-a-uuid" }) }
+    );
+    expect(resInvalid.status).toBe(400);
+
     const resOne = await markNotificationRead(
-      new Request("http://localhost/api/notifications/n-1/read", { method: "PATCH" }),
-      { params: Promise.resolve({ id: "n-1" }) }
+      new Request(`http://localhost/api/notifications/${notifId}/read`, { method: "PATCH" }),
+      { params: Promise.resolve({ id: notifId }) }
     );
     expect(resOne.status).toBe(200);
 

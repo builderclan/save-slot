@@ -5,8 +5,13 @@ export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const rawNext = searchParams.get("next") || "/reset-password";
-  // Prevent open redirect attacks by ensuring next is an internal relative route
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/reset-password";
+  // Prevent open redirect attacks by ensuring next is a safe internal relative route
+  const next =
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/\\")
+      ? rawNext
+      : "/reset-password";
   const errorDescription = searchParams.get("error_description");
   const error = searchParams.get("error");
 
@@ -23,9 +28,17 @@ export async function GET(request: Request) {
     if (!exchangeError) {
       const forwardedHost = request.headers.get("x-forwarded-host");
       const requestHost = new URL(request.url).host;
-      const trustedSiteHost = process.env.NEXT_PUBLIC_SITE_URL
-        ? new URL(process.env.NEXT_PUBLIC_SITE_URL).host
-        : null;
+      const configuredAppUrl =
+        process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+        process.env.NEXT_PUBLIC_SITE_URL?.trim();
+      let trustedSiteHost: string | null = null;
+      if (configuredAppUrl) {
+        try {
+          trustedSiteHost = new URL(configuredAppUrl).host;
+        } catch {
+          trustedSiteHost = null;
+        }
+      }
 
       const isTrustedForwardedHost =
         forwardedHost &&

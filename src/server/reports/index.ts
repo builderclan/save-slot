@@ -1185,8 +1185,8 @@ export async function getSummaryRegister(
 
 function escapeCsvCell(value: string | number | null | undefined): string {
   const raw = value === null || value === undefined ? "" : String(value);
-  // Mitigate spreadsheet formula injection
-  const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  // Mitigate spreadsheet formula injection (including whitespace/tab/CR-prefixed formulas)
+  const safe = /^[\s\t\r]*[=+\-@]|^[\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }
@@ -1337,10 +1337,10 @@ export async function getPublicVerifyPayload(
 
     const latestFic = [...currentCycleApprovals]
       .reverse()
-      .find((a) => a.stage === "fic" && a.action === "approved");
+      .find((a) => a.stage === "stage2_fic" && a.action === "approved");
     const latestHod = [...currentCycleApprovals]
       .reverse()
-      .find((a) => a.stage === "hod" && a.action === "approved");
+      .find((a) => a.stage === "stage2_hod" && a.action === "approved");
     const latestExecutive = [...currentCycleApprovals]
       .reverse()
       .find((a) => a.stage === "executive" && a.action === "approved");
