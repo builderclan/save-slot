@@ -9,9 +9,24 @@ vi.mock("@/server/auth", () => ({
 const {
   mockSelect,
   mockTransaction,
+  mockUpdateUserById,
+  mockDeleteUser,
 } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
   mockTransaction: vi.fn(),
+  mockUpdateUserById: vi.fn(),
+  mockDeleteUser: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    auth: {
+      admin: {
+        updateUserById: mockUpdateUserById,
+        deleteUser: mockDeleteUser,
+      },
+    },
+  }),
 }));
 
 vi.mock("@/lib/db", () => {
@@ -55,6 +70,8 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUpdateUserById.mockResolvedValue({ data: { user: {} }, error: null });
+    mockDeleteUser.mockResolvedValue({ data: {}, error: null });
   });
 
   it("blocks non-admin requests", async () => {
@@ -114,6 +131,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     mockTransaction.mockImplementation(async (cb) =>
       cb({
         update: mockTxUpdate,
+        execute: vi.fn().mockResolvedValue([]),
         transaction: () => Promise.resolve([]),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
         insert: vi.fn(),
@@ -135,6 +153,89 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(mockTxUpdate).toHaveBeenCalledTimes(1);
+    expect(mockUpdateUserById).toHaveBeenCalledWith(targetUserId, {
+      user_metadata: { full_name: "Dr. Arun Kumar", role: "hod" },
+      ban_duration: "none",
+    });
+  });
+
+  it("bans the user in Supabase Auth when isActive is set to false", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([
+            { id: targetUserId, role: "staff", email: "arun@aisat.ac.in" },
+          ]),
+        }),
+      }),
+    });
+
+    const mockTxUpdate = vi.fn().mockReturnValue({
+      set: () => ({ where: vi.fn().mockResolvedValue([]) }),
+    });
+    mockTransaction.mockImplementation(async (cb) =>
+      cb({
+        update: mockTxUpdate,
+        execute: vi.fn().mockResolvedValue([]),
+        delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
+        insert: vi.fn(),
+      })
+    );
+
+    const res = await PATCH(
+      new Request(`http://localhost/api/admin/users/${targetUserId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: false }),
+      }),
+      { params: mockParams }
+    );
+    expect(res.status).toBe(200);
+    expect(mockUpdateUserById).toHaveBeenCalledWith(targetUserId, {
+      ban_duration: "876000h",
+    });
+  });
+
+  it("returns 500 if syncing ban status to Supabase Auth fails on PATCH", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([
+            { id: targetUserId, role: "staff", email: "arun@aisat.ac.in" },
+          ]),
+        }),
+      }),
+    });
+
+    const mockTxUpdate = vi.fn().mockReturnValue({
+      set: () => ({ where: vi.fn().mockResolvedValue([]) }),
+    });
+    mockTransaction.mockImplementation(async (cb) =>
+      cb({
+        update: mockTxUpdate,
+        execute: vi.fn().mockResolvedValue([]),
+        delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
+        insert: vi.fn(),
+      })
+    );
+    mockUpdateUserById.mockResolvedValueOnce({
+      data: { user: null },
+      error: { message: "Auth service unavailable" },
+    });
+
+    const res = await PATCH(
+      new Request(`http://localhost/api/admin/users/${targetUserId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: false }),
+      }),
+      { params: mockParams }
+    );
+    expect(res.status).toBe(500);
+    const data = await res.json();
+    expect(data.error).toContain("failed to sync authentication status");
+    errorSpy.mockRestore();
   });
 
   it("assigns multiple communities with per-community roles on PATCH", async () => {
@@ -238,7 +339,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(res.status).toBe(400);
   });
 
-  it("deletes target user across communityMembers, users, and auth tables", async () => {
+  it("deletes target user from public tables and Supabase Auth Admin API", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     mockSelect.mockReturnValue({
       from: () => ({
@@ -251,9 +352,8 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     const mockTxDelete = vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue([]),
     });
-    const mockTxExecute = vi.fn().mockResolvedValue([]);
     mockTransaction.mockImplementation(async (cb) =>
-      cb({ delete: mockTxDelete, execute: mockTxExecute })
+      cb({ delete: mockTxDelete })
     );
 
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
@@ -263,6 +363,57 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(mockTxDelete).toHaveBeenCalledTimes(2);
-    expect(mockTxExecute).toHaveBeenCalledTimes(2);
+    expect(mockDeleteUser).toHaveBeenCalledWith(targetUserId);
+  });
+
+  it("still removes DB rows if Auth user is already missing on DELETE", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "old@aisat.ac.in" }]),
+        }),
+      }),
+    });
+    mockDeleteUser.mockResolvedValueOnce({
+      data: {},
+      error: { message: "User not found", status: 404 },
+    });
+
+    const mockTxDelete = vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue([]),
+    });
+    mockTransaction.mockImplementation(async (cb) =>
+      cb({ delete: mockTxDelete })
+    );
+
+    const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
+      params: mockParams,
+    });
+    expect(res.status).toBe(200);
+    expect(mockTxDelete).toHaveBeenCalledTimes(2);
+  });
+
+  it("aborts DB deletion if Supabase Auth deleteUser fails with a server error", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "old@aisat.ac.in" }]),
+        }),
+      }),
+    });
+    mockDeleteUser.mockResolvedValueOnce({
+      data: {},
+      error: { message: "Internal auth error", status: 500 },
+    });
+
+    const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
+      params: mockParams,
+    });
+    expect(res.status).toBe(500);
+    expect(mockTransaction).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 });

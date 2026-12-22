@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Supabase Admin API User Management**: Migrated `/api/admin/users` creation, metadata sync, deactivation/reactivation (via `ban_duration`), and deletion off raw `auth.users` / `auth.identities` SQL onto a server-only Supabase Admin client (`SUPABASE_SERVICE_ROLE_KEY`), with compensating rollback when DB provisioning fails.
 - **Dual-Bucket Rate Limiting & Endpoint Throttling**: Added separate IP-only (`25`/15m) and IP+email (`5`/15m) login rate-limit buckets so campus NAT users stop locking each other out while password spraying is blocked, added throttling on `POST /api/auth/reset-password/request` and `GET /api/verify/[...code]`, and added throttled pruning of expired `auth_rate_limits` rows.
 - **Content-Security-Policy & Auth Hardening**: Added a baseline `Content-Security-Policy` header in `next.config.ts`, raised password minimum length to 10 characters (max 128) for newly created and reset passwords, neutralized leading whitespace/tab/CR-prefixed formula cells in CSV exports, blocked `/\` open redirects in `/auth/callback`, standardized auth/reset redirect origins on `NEXT_PUBLIC_APP_URL`, and added optional `DB_SSL_CA` support for strict PostgreSQL TLS verification.
 

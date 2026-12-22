@@ -25,6 +25,7 @@ cp .env.example .env
 | :--- | :--- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase public anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service role key required for Admin user creation, banning/deactivation, and deletion. Never expose to client bundles |
 | `DATABASE_URL` | PostgreSQL connection string (or use discrete `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) |
 | `NEXT_PUBLIC_CAMPUS_NAME` | Full college name shown in navigation, auth pages, and reports |
 | `NEXT_PUBLIC_APP_URL` | Canonical public origin (e.g. `https://events.yourcollege.edu`). Required in production for password-reset links (returns `500` if unset), auth callbacks, and QR verification URLs |

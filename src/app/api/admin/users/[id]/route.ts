@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
 import { formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
 import { isValidUuid, UpdateUserSchema } from "@/lib/validations";
 import { eq, or, sql } from "drizzle-orm";
 import { lockHodUsers } from "@/server/departments/hod-validation";
+
+function isAuthUserNotFound(error: { message?: string; status?: number }): boolean {
+  const lower = (error.message || "").toLowerCase();
+  return error.status === 404 || lower.includes("not found");
+}
 
 export async function GET(
   _request: Request,
@@ -135,10 +141,31 @@ export async function PATCH(
         ? departmentId?.trim().toLowerCase() || null
         : undefined;
 
+    const authUpdates: {
+      user_metadata?: Record<string, string>;
+      ban_duration?: string;
+    } = {};
+    const metaUpdates: Record<string, string> = {};
+    if (fullName !== undefined) metaUpdates.full_name = fullName.trim();
+    if (role !== undefined) metaUpdates.role = role;
+    if (Object.keys(metaUpdates).length > 0) {
+      authUpdates.user_metadata = metaUpdates;
+    }
+    if (isActive !== undefined) {
+      authUpdates.ban_duration = isActive ? "none" : "876000h";
+    }
+
+    // Fail fast on missing SUPABASE_SERVICE_ROLE_KEY before writing to Postgres
+    const supabaseAdmin =
+      Object.keys(authUpdates).length > 0 ? createAdminClient() : null;
+
     const patchResult = await withDbRetry(async (client) => {
       return client.transaction(async (tx) => {
-        if (nextDepartmentId !== undefined) {
+        if (nextDepartmentId !== undefined || supabaseAdmin) {
           await lockHodUsers(tx, [existingUser.id]);
+        }
+
+        if (nextDepartmentId !== undefined) {
 
           const [leadingDept] = await tx
             .select({
@@ -179,25 +206,6 @@ export async function PATCH(
 
         if (Object.keys(userUpdates).length > 0) {
           await tx.update(users).set(userUpdates).where(eq(users.id, id));
-
-          const metaUpdates: Record<string, string> = {};
-          if (fullName) metaUpdates.full_name = fullName.trim();
-          if (role) metaUpdates.role = role;
-
-          if (Object.keys(metaUpdates).length > 0) {
-            const metaJson = JSON.stringify(metaUpdates);
-            await tx
-              .transaction((sp) =>
-                sp.execute(
-                  sql`UPDATE auth.users
-                      SET raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || ${metaJson}::jsonb
-                      WHERE id = ${id}::uuid`
-                )
-              )
-              .catch(() => {
-                // Non-critical: savepoint rollback keeps the outer transaction usable
-              });
-          }
         }
 
         const effectiveRole = role ?? existingUser.role;
@@ -222,6 +230,24 @@ export async function PATCH(
                 target: [communityMembers.communityId, communityMembers.userId],
                 set: { role: assignment.role, status: "active" },
               });
+          }
+        }
+
+        if (supabaseAdmin && Object.keys(authUpdates).length > 0) {
+          const { error: authUpdateError } = await supabaseAdmin.auth.admin.updateUserById(
+            id,
+            authUpdates
+          );
+          if (authUpdateError) {
+            console.error(
+              "[PATCH /api/admin/users/[id]] Auth updateUserById failed:",
+              authUpdateError.message
+            );
+            return {
+              ok: false as const,
+              status: 500 as const,
+              error: "Profile updated, but failed to sync authentication status.",
+            };
           }
         }
 
@@ -276,12 +302,24 @@ export async function DELETE(
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    // Delete Auth user first so a missing key or transient Auth error leaves the DB intact and retryable
+    const supabaseAdmin = createAdminClient();
+    const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(id);
+    if (authDeleteError && !isAuthUserNotFound(authDeleteError)) {
+      console.error(
+        "[DELETE /api/admin/users/[id]] Auth deleteUser failed:",
+        authDeleteError.message
+      );
+      return NextResponse.json(
+        { error: "Failed to delete authentication account." },
+        { status: 500 }
+      );
+    }
+
     await withDbRetry(async (client) => {
       return client.transaction(async (tx) => {
         await tx.delete(communityMembers).where(eq(communityMembers.userId, id));
         await tx.delete(users).where(eq(users.id, id));
-        await tx.execute(sql`DELETE FROM auth.identities WHERE user_id = ${id}::uuid`);
-        await tx.execute(sql`DELETE FROM auth.users WHERE id = ${id}::uuid`);
       });
     });
 
