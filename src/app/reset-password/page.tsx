@@ -93,8 +93,13 @@ function ResetPasswordForm() {
     e.preventDefault();
     setError(null);
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters long.");
+    if (password.length < 10) {
+      setError("Password must be at least 10 characters long.");
+      return;
+    }
+
+    if (password.length > 128) {
+      setError("Password cannot exceed 128 characters.");
       return;
     }
 
@@ -186,7 +191,7 @@ function ResetPasswordForm() {
             /* Valid Form */
             <>
               <p className="text-xs text-zinc-600 mb-5 leading-relaxed">
-                Choose a strong new password for your account. Must be at least 6 characters long.
+                Choose a strong new password for your account. Must be 10 to 128 characters long.
               </p>
 
               {error && (
@@ -220,6 +225,8 @@ function ResetPasswordForm() {
                       required
                       autoComplete="new-password"
                       disabled={loading}
+                      minLength={10}
+                      maxLength={128}
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
