@@ -71,7 +71,7 @@ describe("getPublicVerifyPayload", () => {
         },
         {
           id: "a4",
-          stage: "fic",
+          stage: "stage2_fic",
           action: "approved",
           actorNameSnapshot: "Faculty Mentor",
           actorRoleSnapshot: "fic",
@@ -79,7 +79,7 @@ describe("getPublicVerifyPayload", () => {
         },
         {
           id: "a4b",
-          stage: "hod",
+          stage: "stage2_hod",
           action: "approved",
           actorNameSnapshot: "Dept HOD",
           actorRoleSnapshot: "hod",

@@ -36,20 +36,20 @@ describe("POST /api/auth/reset-password/confirm", () => {
     expect(data.error).toBe("Passwords do not match");
   });
 
-  it("returns 400 when password is under 6 characters", async () => {
+  it("returns 400 when password is under 10 characters", async () => {
     const request = new Request("http://localhost:3000/api/auth/reset-password/confirm", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        password: "123",
-        confirmPassword: "123",
+        password: "short1234",
+        confirmPassword: "short1234",
       }),
     });
 
     const res = await POST(request);
     expect(res.status).toBe(400);
     const data = await res.json();
-    expect(data.error).toContain("at least 6 characters");
+    expect(data.error).toContain("at least 10 characters");
   });
 
   it("returns 401 when user has no active recovery session", async () => {

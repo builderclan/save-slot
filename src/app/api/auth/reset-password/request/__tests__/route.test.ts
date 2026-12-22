@@ -119,4 +119,34 @@ describe("POST /api/auth/reset-password/request", () => {
       })
     );
   });
+
+  it("returns 500 in production when NEXT_PUBLIC_APP_URL is unset", async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      vi.stubEnv("NODE_ENV", "production");
+      delete process.env.NEXT_PUBLIC_APP_URL;
+
+      const request = new Request("http://localhost:3000/api/auth/reset-password/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "student@campus.edu" }),
+      });
+
+      const res = await POST(request);
+      expect(res.status).toBe(500);
+      expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      if (originalNodeEnv !== undefined) vi.stubEnv("NODE_ENV", originalNodeEnv);
+      if (originalAppUrl !== undefined) {
+        process.env.NEXT_PUBLIC_APP_URL = originalAppUrl;
+      } else {
+        delete process.env.NEXT_PUBLIC_APP_URL;
+      }
+      consoleErrorSpy.mockRestore();
+    }
+  });
 });
