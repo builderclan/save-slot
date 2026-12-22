@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, POST } from "../route";
 import type { AuthSession } from "@/server/auth";
 
+const mockRecordAdminAudit = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/audit", () => ({
+  recordAdminAudit: (...args: unknown[]) => mockRecordAdminAudit(...args),
+}));
+
 vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
@@ -198,6 +203,14 @@ describe("Admin Users API (/api/admin/users)", () => {
       user_metadata: { full_name: "Prof. Arun Kumar", role: "staff" },
     });
     expect(mockTxInsert).toHaveBeenCalledTimes(2);
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "user.created",
+        targetType: "user",
+        targetId: "u-new-1",
+      })
+    );
     expect(mockDeleteUser).not.toHaveBeenCalled();
   });
 

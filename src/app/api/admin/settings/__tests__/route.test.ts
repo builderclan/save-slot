@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, PATCH } from "../route";
 import type { AuthSession } from "@/server/auth";
 
+const mockRecordAdminAudit = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/audit", () => ({
+  recordAdminAudit: (...args: unknown[]) => mockRecordAdminAudit(...args),
+}));
+
 vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
@@ -47,9 +52,14 @@ const {
 });
 
 vi.mock("@/lib/db", () => {
-  const mockDbClient = {
+  const mockDbClient: {
+    select: typeof mockSelect;
+    update: typeof mockUpdate;
+    transaction: (op: (tx: typeof mockDbClient) => Promise<unknown>) => Promise<unknown>;
+  } = {
     select: mockSelect,
     update: mockUpdate,
+    transaction: (op) => op(mockDbClient),
   };
   return {
     db: mockDbClient,
@@ -158,5 +168,13 @@ describe("Admin College Settings API (/api/admin/settings)", () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.settings.college_name).toBe("AISAT Engineering");
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "settings.updated",
+        targetType: "settings",
+        targetId: "1",
+      })
+    );
   });
 });

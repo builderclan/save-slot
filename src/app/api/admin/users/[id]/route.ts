@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { recordAdminAudit } from "@/server/audit";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
@@ -74,7 +76,10 @@ export async function GET(
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ user: formatAdminUser(userRow) });
+    return NextResponse.json(
+      { user: formatAdminUser(userRow) },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     console.error("[GET /api/admin/users/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to load user" }, { status: 500 });
@@ -119,6 +124,13 @@ export async function PATCH(
       isActive,
     } = parsed.data;
 
+    if (session.userId.toLowerCase() === id.toLowerCase() && isActive === false) {
+      return NextResponse.json(
+        { error: "Cannot deactivate your own active administrator account." },
+        { status: 400 }
+      );
+    }
+
     const [existingUser] = await withDbRetry((client) =>
       client
         .select({
@@ -126,6 +138,7 @@ export async function PATCH(
           role: users.role,
           email: users.email,
           departmentId: users.departmentId,
+          isActive: users.isActive,
         })
         .from(users)
         .where(eq(users.id, id))
@@ -233,6 +246,16 @@ export async function PATCH(
           }
         }
 
+        const changedFields = Object.keys(parsed.data).filter(
+          (key) => parsed.data[key as keyof typeof parsed.data] !== undefined
+        );
+        const auditAction =
+          isActive === false && existingUser.isActive !== false
+            ? "user.deactivated"
+            : isActive === true && existingUser.isActive !== true
+              ? "user.reactivated"
+              : "user.updated";
+
         if (supabaseAdmin && Object.keys(authUpdates).length > 0) {
           const { error: authUpdateError } = await supabaseAdmin.auth.admin.updateUserById(
             id,
@@ -243,6 +266,13 @@ export async function PATCH(
               "[PATCH /api/admin/users/[id]] Auth updateUserById failed:",
               authUpdateError.message
             );
+            await recordAdminAudit(tx, {
+              actorSession: session,
+              action: auditAction,
+              targetType: "user",
+              targetId: id,
+              metadata: { changedFields, authSyncFailed: true },
+            });
             return {
               ok: false as const,
               status: 500 as const,
@@ -251,6 +281,14 @@ export async function PATCH(
           }
         }
 
+        await recordAdminAudit(tx, {
+          actorSession: session,
+          action: auditAction,
+          targetType: "user",
+          targetId: id,
+          metadata: { changedFields },
+        });
+
         return { ok: true as const };
       });
     });
@@ -258,11 +296,14 @@ export async function PATCH(
     if (!patchResult.ok) {
       return NextResponse.json(
         { error: patchResult.error },
-        { status: patchResult.status }
+        { status: patchResult.status, headers: PRIVATE_NO_STORE_HEADERS }
       );
     }
 
-    return NextResponse.json({ success: true, id });
+    return NextResponse.json(
+      { success: true, id },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     console.error("[PATCH /api/admin/users/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to update user" }, { status: 500 });
@@ -287,7 +328,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
     }
 
-    if (session.userId === id) {
+    if (session.userId.toLowerCase() === id.toLowerCase()) {
       return NextResponse.json(
         { error: "Cannot delete your own active administrator account." },
         { status: 400 }
@@ -302,6 +343,37 @@ export async function DELETE(
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    const deleteCheck = await withDbRetry((client) =>
+      client.transaction(async (tx) => {
+        await lockHodUsers(tx, [id]);
+        const [dept] = await tx
+          .select({
+            id: departments.id,
+            code: departments.code,
+            hodUserId: departments.hodUserId,
+            actingHodUserId: departments.actingHodUserId,
+          })
+          .from(departments)
+          .where(
+            or(
+              eq(departments.hodUserId, id),
+              eq(departments.actingHodUserId, id)
+            )
+          )
+          .limit(1);
+        return dept ?? null;
+      })
+    );
+    if (deleteCheck) {
+      const deptRole = deleteCheck.hodUserId === id ? "HOD" : "Acting HOD";
+      return NextResponse.json(
+        {
+          error: `Cannot delete user while assigned as ${deptRole} of ${deleteCheck.code}. Unassign them from the department first.`,
+        },
+        { status: 409, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+
     // Delete Auth user first so a missing key or transient Auth error leaves the DB intact and retryable
     const supabaseAdmin = createAdminClient();
     const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(id);
@@ -312,18 +384,61 @@ export async function DELETE(
       );
       return NextResponse.json(
         { error: "Failed to delete authentication account." },
-        { status: 500 }
+        { status: 500, headers: PRIVATE_NO_STORE_HEADERS }
       );
     }
 
-    await withDbRetry(async (client) => {
+    const dbDeleteResult = await withDbRetry(async (client) => {
       return client.transaction(async (tx) => {
+        await lockHodUsers(tx, [id]);
+        const [concurrentDept] = await tx
+          .select({
+            id: departments.id,
+            code: departments.code,
+            hodUserId: departments.hodUserId,
+            actingHodUserId: departments.actingHodUserId,
+          })
+          .from(departments)
+          .where(
+            or(
+              eq(departments.hodUserId, id),
+              eq(departments.actingHodUserId, id)
+            )
+          )
+          .limit(1);
+        if (concurrentDept) {
+          const deptRole = concurrentDept.hodUserId === id ? "HOD" : "Acting HOD";
+          return {
+            ok: false as const,
+            status: 409 as const,
+            error: `Cannot delete user while assigned as ${deptRole} of ${concurrentDept.code}. Unassign them from the department first.`,
+          };
+        }
+
         await tx.delete(communityMembers).where(eq(communityMembers.userId, id));
         await tx.delete(users).where(eq(users.id, id));
+        await recordAdminAudit(tx, {
+          actorSession: session,
+          action: "user.deleted",
+          targetType: "user",
+          targetId: id,
+          metadata: { email: targetUser.email },
+        });
+        return { ok: true as const };
       });
     });
 
-    return NextResponse.json({ success: true, deletedId: id });
+    if (!dbDeleteResult.ok) {
+      return NextResponse.json(
+        { error: dbDeleteResult.error },
+        { status: dbDeleteResult.status, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+
+    return NextResponse.json(
+      { success: true, deletedId: id },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     console.error("[DELETE /api/admin/users/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to delete user" }, { status: 500 });

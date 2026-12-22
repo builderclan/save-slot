@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, PATCH, DELETE } from "../route";
 import type { AuthSession } from "@/server/auth";
 
+const mockRecordAdminAudit = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/audit", () => ({
+  recordAdminAudit: (...args: unknown[]) => mockRecordAdminAudit(...args),
+}));
+
 vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
@@ -235,6 +240,15 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(res.status).toBe(500);
     const data = await res.json();
     expect(data.error).toContain("failed to sync authentication status");
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "user.deactivated",
+        targetType: "user",
+        targetId: targetUserId,
+        metadata: expect.objectContaining({ authSyncFailed: true }),
+      })
+    );
     errorSpy.mockRestore();
   });
 
@@ -331,6 +345,19 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(mockTxInsert).not.toHaveBeenCalled();
   });
 
+  it("prevents deactivating own active administrator account", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    const res = await PATCH(
+      new Request(`http://localhost/api/admin/users/${adminUserId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: false }),
+      }),
+      { params: Promise.resolve({ id: adminUserId }) }
+    );
+    expect(res.status).toBe(400);
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+  });
+
   it("prevents deleting own active administrator account", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
@@ -339,9 +366,41 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(res.status).toBe(400);
   });
 
+  it("blocks deleting a user currently assigned as HOD or Acting HOD", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "hod@aisat.ac.in" }]),
+        }),
+      }),
+    });
+
+    mockTransaction.mockImplementationOnce(async (cb) =>
+      cb({
+        execute: vi.fn().mockResolvedValue([]),
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              limit: vi.fn().mockResolvedValue([
+                { id: "dept-1", code: "CSE", hodUserId: targetUserId, actingHodUserId: null },
+              ]),
+            }),
+          }),
+        }),
+      })
+    );
+
+    const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
+      params: mockParams,
+    });
+    expect(res.status).toBe(409);
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
+
   it("deletes target user from public tables and Supabase Auth Admin API", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
-    mockSelect.mockReturnValue({
+    mockSelect.mockReturnValueOnce({
       from: () => ({
         where: () => ({
           limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "old@aisat.ac.in" }]),
@@ -352,9 +411,32 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     const mockTxDelete = vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue([]),
     });
-    mockTransaction.mockImplementation(async (cb) =>
-      cb({ delete: mockTxDelete })
-    );
+    mockTransaction
+      .mockImplementationOnce(async (cb) =>
+        cb({
+          execute: vi.fn().mockResolvedValue([]),
+          select: () => ({
+            from: () => ({
+              where: () => ({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        })
+      )
+      .mockImplementationOnce(async (cb) =>
+        cb({
+          execute: vi.fn().mockResolvedValue([]),
+          select: () => ({
+            from: () => ({
+              where: () => ({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+          delete: mockTxDelete,
+        })
+      );
 
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
       params: mockParams,
@@ -368,7 +450,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
 
   it("still removes DB rows if Auth user is already missing on DELETE", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
-    mockSelect.mockReturnValue({
+    mockSelect.mockReturnValueOnce({
       from: () => ({
         where: () => ({
           limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "old@aisat.ac.in" }]),
@@ -383,9 +465,32 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     const mockTxDelete = vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue([]),
     });
-    mockTransaction.mockImplementation(async (cb) =>
-      cb({ delete: mockTxDelete })
-    );
+    mockTransaction
+      .mockImplementationOnce(async (cb) =>
+        cb({
+          execute: vi.fn().mockResolvedValue([]),
+          select: () => ({
+            from: () => ({
+              where: () => ({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        })
+      )
+      .mockImplementationOnce(async (cb) =>
+        cb({
+          execute: vi.fn().mockResolvedValue([]),
+          select: () => ({
+            from: () => ({
+              where: () => ({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+          delete: mockTxDelete,
+        })
+      );
 
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
       params: mockParams,
@@ -397,7 +502,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
   it("aborts DB deletion if Supabase Auth deleteUser fails with a server error", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
-    mockSelect.mockReturnValue({
+    mockSelect.mockReturnValueOnce({
       from: () => ({
         where: () => ({
           limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "old@aisat.ac.in" }]),
@@ -409,11 +514,24 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
       error: { message: "Internal auth error", status: 500 },
     });
 
+    mockTransaction.mockImplementationOnce(async (cb) =>
+      cb({
+        execute: vi.fn().mockResolvedValue([]),
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              limit: vi.fn().mockResolvedValue([]),
+            }),
+          }),
+        }),
+      })
+    );
+
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
       params: mockParams,
     });
     expect(res.status).toBe(500);
-    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
   });
 });

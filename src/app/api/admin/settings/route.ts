@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { recordAdminAudit } from "@/server/audit";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { collegeSettings } from "@/db/schema";
 import { formatCollegeSettings } from "@/db/adapters";
@@ -25,17 +27,26 @@ export async function GET() {
         client.insert(collegeSettings).values({ id: 1 }).onConflictDoNothing().returning()
       );
       if (created) {
-        return NextResponse.json({ settings: formatCollegeSettings(created) });
+        return NextResponse.json(
+          { settings: formatCollegeSettings(created) },
+          { headers: PRIVATE_NO_STORE_HEADERS }
+        );
       }
       const [refetched] = await withDbRetry((client) =>
         client.select().from(collegeSettings).where(eq(collegeSettings.id, 1)).limit(1)
       );
-      return NextResponse.json({
-        settings: refetched ? formatCollegeSettings(refetched) : null,
-      });
+      return NextResponse.json(
+        {
+          settings: refetched ? formatCollegeSettings(refetched) : null,
+        },
+        { headers: PRIVATE_NO_STORE_HEADERS }
+      );
     }
 
-    return NextResponse.json({ settings: formatCollegeSettings(row) });
+    return NextResponse.json(
+      { settings: formatCollegeSettings(row) },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     console.error("[GET /api/admin/settings] Error:", err);
     return NextResponse.json({ error: "Failed to load college settings" }, { status: 500 });
@@ -93,19 +104,38 @@ export async function PATCH(request: Request) {
       updateData.campusCloseTime = parsed.data.campusCloseTime?.trim() || null;
     }
 
-    const [updated] = await withDbRetry((client) =>
-      client
-        .update(collegeSettings)
-        .set(updateData)
-        .where(eq(collegeSettings.id, 1))
-        .returning()
+    const changedFields = Object.keys(updateData).filter((k) => k !== "updatedAt");
+    if (changedFields.length === 0) {
+      return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+    }
+    const updated = await withDbRetry((client) =>
+      client.transaction(async (tx) => {
+        const [row] = await tx
+          .update(collegeSettings)
+          .set(updateData)
+          .where(eq(collegeSettings.id, 1))
+          .returning();
+        if (row) {
+          await recordAdminAudit(tx, {
+            actorSession: session,
+            action: "settings.updated",
+            targetType: "settings",
+            targetId: "1",
+            metadata: { changedFields },
+          });
+        }
+        return row;
+      })
     );
 
     if (!updated) {
       return NextResponse.json({ error: "College settings record not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, settings: formatCollegeSettings(updated) });
+    return NextResponse.json(
+      { success: true, settings: formatCollegeSettings(updated) },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     console.error("[PATCH /api/admin/settings] Error:", err);
     return NextResponse.json({ error: "Failed to update college settings" }, { status: 500 });
