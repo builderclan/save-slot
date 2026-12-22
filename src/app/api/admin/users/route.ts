@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
 import { formatUser, formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
@@ -105,77 +106,100 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "A user with this email already exists." }, { status: 400 });
     }
 
-    const createdUser = await withDbRetry(async (client) => {
-      return client.transaction(async (tx) => {
-        const newUserId = crypto.randomUUID();
-
-        await tx.execute(
-          sql`INSERT INTO auth.users (
-            id, instance_id, aud, role, email, encrypted_password,
-            email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
-            is_super_admin, is_sso_user, is_anonymous, created_at, updated_at,
-            confirmation_token, recovery_token, email_change_token_new, email_change,
-            email_change_token_current, phone_change, phone_change_token
-          )
-          VALUES (
-            ${newUserId}::uuid, '00000000-0000-0000-0000-000000000000',
-            'authenticated', 'authenticated', ${normalizedEmail}, crypt(${password}, gen_salt('bf')),
-            NOW(), '{"provider":"email","providers":["email"]}',
-            jsonb_build_object('full_name', ${fullName.trim()}::text, 'role', ${role}::text),
-            false, false, false, NOW(), NOW(),
-            '', '', '', '', '', '', ''
-          )`
-        );
-
-        await tx.execute(
-          sql`INSERT INTO auth.identities (
-            id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-          )
-          VALUES (
-            gen_random_uuid(), ${newUserId}::uuid, jsonb_build_object('sub', ${newUserId}::text, 'email', ${normalizedEmail}::text),
-            'email', ${newUserId}::text, NOW(), NOW(), NOW()
-          )`
-        );
-
-        const [insertedUser] = await tx
-          .insert(users)
-          .values({
-            id: newUserId,
-            email: normalizedEmail,
-            fullName: fullName.trim(),
-            role,
-            designation: designation?.trim() || null,
-            departmentId: departmentId?.trim() || null,
-            isActive: true,
-          })
-          .returning();
-
-        const resolvedAssignments = resolveCommunityAssignments(
-          communityAssignments,
-          communityId,
-          communityMemberRole,
-          role
-        );
-        if (resolvedAssignments && resolvedAssignments.length > 0) {
-          for (const assignment of resolvedAssignments) {
-            await tx
-              .insert(communityMembers)
-              .values({
-                communityId: assignment.communityId,
-                userId: newUserId,
-                role: assignment.role,
-                status: "active",
-              })
-              .onConflictDoUpdate({
-                target: [communityMembers.communityId, communityMembers.userId],
-                set: { role: assignment.role, status: "active" },
-              });
-          }
-        }
-
-        return insertedUser;
+    const supabaseAdmin = createAdminClient();
+    const { data: authCreated, error: authCreateError } =
+      await supabaseAdmin.auth.admin.createUser({
+        email: normalizedEmail,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName.trim(),
+          role,
+        },
       });
-    });
+
+    if (authCreateError || !authCreated?.user) {
+      const errorCode =
+        authCreateError && "code" in authCreateError
+          ? String(authCreateError.code || "").toLowerCase()
+          : "";
+      const lowerMsg = (authCreateError?.message || "").toLowerCase();
+      if (
+        errorCode === "email_exists" ||
+        lowerMsg.includes("already been registered") ||
+        lowerMsg.includes("already registered") ||
+        lowerMsg.includes("already exists") ||
+        lowerMsg.includes("duplicate")
+      ) {
+        return NextResponse.json(
+          { error: "A user with this email already exists." },
+          { status: 400 }
+        );
+      }
+      console.error("[POST /api/admin/users] Auth createUser failed:", authCreateError?.message);
+      return NextResponse.json({ error: "Failed to create user" }, { status: 500 });
+    }
+
+    const newUserId = authCreated.user.id;
+    let createdUser;
+    try {
+      createdUser = await withDbRetry(async (client) => {
+        return client.transaction(async (tx) => {
+          const [insertedUser] = await tx
+            .insert(users)
+            .values({
+              id: newUserId,
+              email: normalizedEmail,
+              fullName: fullName.trim(),
+              role,
+              designation: designation?.trim() || null,
+              departmentId: departmentId?.trim() || null,
+              isActive: true,
+            })
+            .returning();
+
+          const resolvedAssignments = resolveCommunityAssignments(
+            communityAssignments,
+            communityId,
+            communityMemberRole,
+            role
+          );
+          if (resolvedAssignments && resolvedAssignments.length > 0) {
+            for (const assignment of resolvedAssignments) {
+              await tx
+                .insert(communityMembers)
+                .values({
+                  communityId: assignment.communityId,
+                  userId: newUserId,
+                  role: assignment.role,
+                  status: "active",
+                })
+                .onConflictDoUpdate({
+                  target: [communityMembers.communityId, communityMembers.userId],
+                  set: { role: assignment.role, status: "active" },
+                });
+            }
+          }
+
+          return insertedUser;
+        });
+      });
+    } catch (dbErr) {
+      // Only remove the Auth user if the profile row was NOT committed (guards against ambiguous-commit retries)
+      const [committedUser] = await withDbRetry((client) =>
+        client.select({ id: users.id }).from(users).where(eq(users.id, newUserId)).limit(1)
+      ).catch(() => []);
+      if (!committedUser) {
+        const { error: cleanupError } = await supabaseAdmin.auth.admin.deleteUser(newUserId);
+        if (cleanupError) {
+          console.error(
+            "[POST /api/admin/users] Failed to roll back auth user after DB error:",
+            cleanupError.message
+          );
+        }
+      }
+      throw dbErr;
+    }
 
     return NextResponse.json({ success: true, user: formatUser(createdUser) });
   } catch (err: unknown) {
