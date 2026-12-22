@@ -8,6 +8,7 @@ export * from "./users";
 export * from "./events";
 export * from "./event-stage2-approvals";
 export * from "./event-approvals";
+export * from "./admin-audit-logs";
 export * from "./event-mentors";
 export * from "./event-reports";
 export * from "./event-reference-counters";
