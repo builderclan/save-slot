@@ -1,8 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET } from "../route";
 
+const mockConsumeRateLimit = vi.fn();
+
 vi.mock("@/server/reports", () => ({
   getPublicVerifyPayload: vi.fn(),
+}));
+
+vi.mock("@/lib/rate-limit", () => ({
+  VERIFY_IP_POLICY: { maxAttempts: 60, windowMs: 60000, cooldownMs: 60000 },
+  getClientIp: vi.fn(() => "127.0.0.1"),
+  consumeRateLimit: (...args: unknown[]) => mockConsumeRateLimit(...args),
 }));
 
 import { getPublicVerifyPayload } from "@/server/reports";
@@ -10,6 +18,11 @@ import { getPublicVerifyPayload } from "@/server/reports";
 describe("GET /api/verify/[...code]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockConsumeRateLimit.mockResolvedValue({
+      isLocked: false,
+      remainingSeconds: 0,
+      remainingMinutes: 0,
+    });
   });
 
   it("returns 404 when reference code is not found", async () => {
@@ -60,5 +73,20 @@ describe("GET /api/verify/[...code]", () => {
     const json = await res.json();
     expect(json.reference_number).toBe("AISAT/CSE/2026-27/001");
     expect(json.status).toBe("completed");
+  });
+
+  it("returns 429 with Retry-After when verification rate limit is exceeded", async () => {
+    mockConsumeRateLimit.mockResolvedValueOnce({
+      isLocked: true,
+      remainingSeconds: 45,
+      remainingMinutes: 1,
+    });
+
+    const res = await GET(new Request("http://localhost/api/verify/AISAT/CSE/2026-27/001"), {
+      params: Promise.resolve({ code: ["AISAT", "CSE", "2026-27", "001"] }),
+    });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("45");
+    expect(getPublicVerifyPayload).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ForgotPasswordSchema } from "@/lib/validations";
+import {
+  consumeRateLimit,
+  getClientIp,
+  RESET_EMAIL_POLICY,
+  RESET_IP_POLICY,
+} from "@/lib/rate-limit";
 
 function resolveResetRedirectTo(): string | null {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
@@ -30,11 +36,45 @@ export async function POST(request: Request) {
     }
 
     const { email } = parsed.data;
+    const normalizedEmail = email.toLowerCase();
+
+    // Check server configuration first so 500 misconfigurations never burn user quota
     const redirectTo = resolveResetRedirectTo();
     if (!redirectTo) {
       return NextResponse.json(
         { error: "Password reset service is temporarily unavailable." },
         { status: 500 }
+      );
+    }
+
+    // Consume IP bucket before email bucket so blocked IPs cannot lock out a victim's email
+    const clientIp = getClientIp(request);
+    const ipLimit = await consumeRateLimit(`reset:ip:${clientIp}`, RESET_IP_POLICY);
+    if (ipLimit.isLocked) {
+      return NextResponse.json(
+        { error: "Too many password reset requests. Please wait before trying again." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(ipLimit.remainingSeconds),
+          },
+        }
+      );
+    }
+
+    const emailLimit = await consumeRateLimit(
+      `reset:email:${normalizedEmail}`,
+      RESET_EMAIL_POLICY
+    );
+    if (emailLimit.isLocked) {
+      return NextResponse.json(
+        { error: "Too many password reset requests. Please wait before trying again." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(emailLimit.remainingSeconds),
+          },
+        }
       );
     }
 
