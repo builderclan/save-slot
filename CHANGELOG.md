@@ -16,9 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Public Verification Stage 2 Signers**: Updated `/verify` to match the current Stage 2 approval stage labels (`stage2_fic`, `stage2_hod`) so approved events display their full approval chain.
+- **Event Status Endpoint Validation**: Rejected unsupported status values (such as `"pending_executive"`) with `400` in `POST /api/admin/events/[id]/status` instead of silently treating them as rejections.
+- **Campus Timezone Lead-Time Check**: Computed the 7-day proposal notice rule in the configured campus timezone during submission, matching executive approval around midnight.
+- **UUID Parameter Validation**: Returned `400` instead of `500` on malformed `[id]` route parameters across admin, workspace, notification, and report endpoints.
 - **Back Navigation from Event Details**: Opening an event inline inside `/lead` now pushes a browser history entry so the Back button returns to the proposals list instead of leaving `/lead`.
 - **Filter URL Sync & Live Deadlines**: Rapid filter changes no longer overwrite each other in the URL, toast dismissal timers no longer cut newer notifications short, and unreported published events automatically transition to **Report due** when they end.
 - **Responsive Status & Loading Polish**: Kept event status visible across `sm`–`md` screen widths and aligned loading/error screens and empty-state icons with the redesigned layout.
+
+### Security
+
+- **Content-Security-Policy & Auth Hardening**: Added a baseline `Content-Security-Policy` header in `next.config.ts`, raised password minimum length to 10 characters (max 128) for newly created and reset passwords, neutralized leading whitespace/tab/CR-prefixed formula cells in CSV exports, blocked `/\` open redirects in `/auth/callback`, standardized auth/reset redirect origins on `NEXT_PUBLIC_APP_URL`, and added optional `DB_SSL_CA` support for strict PostgreSQL TLS verification.
 
 ## [1.3.0] - 2026-12-21
 
