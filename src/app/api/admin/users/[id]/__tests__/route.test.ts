@@ -31,9 +31,9 @@ const mockGetCurrentUser = vi.mocked(getCurrentUser);
 
 function makeSession(role: AuthSession["profile"]["role"]): AuthSession {
   return {
-    userId: "admin-1",
+    userId: "bbbbbbbb-1111-4111-8111-111111111111",
     email: `${role}@aisat.ac.in`,
-    profile: { id: "admin-1", email: `${role}@aisat.ac.in`, full_name: role, role },
+    profile: { id: "bbbbbbbb-1111-4111-8111-111111111111", email: `${role}@aisat.ac.in`, full_name: role, role },
     isAdmin: role === "admin",
     isPrincipal: role === "principal" || role === "vice_principal",
     isVicePrincipal: role === "vice_principal",
@@ -49,7 +49,9 @@ function makeSession(role: AuthSession["profile"]["role"]): AuthSession {
 }
 
 describe("Admin User Details API (/api/admin/users/[id])", () => {
-  const mockParams = Promise.resolve({ id: "user-target-id" });
+  const targetUserId = "aaaaaaaa-1111-4111-8111-111111111111";
+  const adminUserId = "bbbbbbbb-1111-4111-8111-111111111111";
+  const mockParams = Promise.resolve({ id: targetUserId });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -100,7 +102,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
       from: () => ({
         where: () => ({
           limit: vi.fn().mockResolvedValue([
-            { id: "user-target-id", role: "staff", email: "arun@aisat.ac.in" },
+            { id: targetUserId, role: "staff", email: "arun@aisat.ac.in" },
           ]),
         }),
       }),
@@ -141,7 +143,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
       from: () => ({
         where: () => ({
           limit: vi.fn().mockResolvedValue([
-            { id: "user-target-id", role: "staff", email: "arun@aisat.ac.in" },
+            { id: targetUserId, role: "staff", email: "arun@aisat.ac.in" },
           ]),
         }),
       }),
@@ -186,8 +188,8 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(mockTxDelete).toHaveBeenCalledTimes(1);
     expect(mockTxInsert).toHaveBeenCalledTimes(2);
     expect(insertedValues).toEqual([
-      { communityId: comm1, userId: "user-target-id", role: "fic", status: "active" },
-      { communityId: comm2, userId: "user-target-id", role: "member", status: "active" },
+      { communityId: comm1, userId: targetUserId, role: "fic", status: "active" },
+      { communityId: comm2, userId: targetUserId, role: "member", status: "active" },
     ]);
   });
 
@@ -197,7 +199,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
       from: () => ({
         where: () => ({
           limit: vi.fn().mockResolvedValue([
-            { id: "user-target-id", role: "lead", email: "alice@aisat.ac.in" },
+            { id: targetUserId, role: "lead", email: "alice@aisat.ac.in" },
           ]),
         }),
       }),
@@ -231,7 +233,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
   it("prevents deleting own active administrator account", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
-      params: Promise.resolve({ id: "admin-1" }),
+      params: Promise.resolve({ id: adminUserId }),
     });
     expect(res.status).toBe(400);
   });
@@ -241,7 +243,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     mockSelect.mockReturnValue({
       from: () => ({
         where: () => ({
-          limit: vi.fn().mockResolvedValue([{ id: "user-target-id", email: "old@aisat.ac.in" }]),
+          limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "old@aisat.ac.in" }]),
         }),
       }),
     });

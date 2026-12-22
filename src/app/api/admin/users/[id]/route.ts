@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
 import { formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
-import { UpdateUserSchema } from "@/lib/validations";
+import { isValidUuid, UpdateUserSchema } from "@/lib/validations";
 import { eq, or, sql } from "drizzle-orm";
 import { lockHodUsers } from "@/server/departments/hod-validation";
 
@@ -21,6 +21,9 @@ export async function GET(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
 
     const [userRow] = await withDbRetry((client) => {
       const memberSubquery = client
@@ -86,6 +89,9 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
     const body = await request.json().catch(() => null);
     const parsed = UpdateUserSchema.safeParse(body);
 
@@ -251,6 +257,9 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
 
     if (session.userId === id) {
       return NextResponse.json(

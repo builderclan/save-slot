@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
 import { getDossierPayload } from "@/server/reports";
+import { isValidUuid } from "@/lib/validations";
 
 export async function GET(
   _request: Request,
@@ -13,6 +14,9 @@ export async function GET(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
     const result = await getDossierPayload(id, session);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

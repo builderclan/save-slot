@@ -3,15 +3,12 @@ import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { departmentMembers, departments, events, users } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
-import { UpdateDepartmentSchema } from "@/lib/validations";
+import { isValidUuid, UpdateDepartmentSchema } from "@/lib/validations";
 import { aliasedTable, and, asc, desc, eq, inArray } from "drizzle-orm";
 import {
   mapDepartmentConstraintError,
   validateHodAssignments,
 } from "@/server/departments/hod-validation";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const hodUsers = aliasedTable(users, "hod_users");
 const actingHodUsers = aliasedTable(users, "acting_hod_users");
@@ -30,7 +27,7 @@ export async function GET(
     }
 
     const { id } = await params;
-    if (!UUID_REGEX.test(id)) {
+    if (!isValidUuid(id)) {
       return NextResponse.json({ error: "Invalid department ID" }, { status: 400 });
     }
 
@@ -181,6 +178,9 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid department ID" }, { status: 400 });
+    }
     const body = await request.json().catch(() => null);
     const parsed = UpdateDepartmentSchema.safeParse(body);
     if (!parsed.success) {
@@ -346,6 +346,9 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid department ID" }, { status: 400 });
+    }
 
     const activeEvents = await withDbRetry((client) =>
       client
