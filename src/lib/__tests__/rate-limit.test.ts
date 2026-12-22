@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
+  getClientIp,
   getClientRateLimitKey,
   checkAuthRateLimit,
   recordFailedAuthAttempt,
+  consumeRateLimit,
+  pruneExpiredRateLimitsIfDue,
   clearAuthRateLimit,
   clearRateLimitMemoryCacheForTesting,
+  LOGIN_IP_POLICY,
+  VERIFY_IP_POLICY,
 } from "../rate-limit";
 
 const {
@@ -192,6 +197,68 @@ describe("Persistent Auth Rate Limiter (src/lib/rate-limit.ts)", () => {
       // Verify L1 is locked
       const check = await checkAuthRateLimit(testKey);
       expect(check.isLocked).toBe(true);
+    });
+  });
+
+  describe("getClientIp()", () => {
+    it("prefers x-real-ip, then first x-forwarded-for, then 127.0.0.1", () => {
+      expect(
+        getClientIp(new Request("http://localhost", { headers: { "x-real-ip": "10.0.0.9" } }))
+      ).toBe("10.0.0.9");
+      expect(
+        getClientIp(
+          new Request("http://localhost", {
+            headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
+          })
+        )
+      ).toBe("203.0.113.10");
+      expect(getClientIp(new Request("http://localhost"))).toBe("127.0.0.1");
+    });
+  });
+
+  describe("consumeRateLimit() & pruneExpiredRateLimitsIfDue()", () => {
+    it("allows the final request within quota and locks on the next request beyond maxAttempts", async () => {
+      mockInsertReturning.mockResolvedValueOnce([
+        {
+          failedAttempts: VERIFY_IP_POLICY.maxAttempts,
+          firstFailedAt: new Date(),
+          lockedUntil: null,
+        },
+      ]);
+
+      const finalAllowed = await consumeRateLimit("verify:ip:10.0.0.2", VERIFY_IP_POLICY);
+      expect(finalAllowed.isLocked).toBe(false);
+      expect(mockSelect).not.toHaveBeenCalled();
+
+      const futureLock = new Date(Date.now() + 60 * 1000);
+      mockInsertReturning.mockResolvedValueOnce([
+        {
+          failedAttempts: VERIFY_IP_POLICY.maxAttempts + 1,
+          firstFailedAt: new Date(),
+          lockedUntil: futureLock,
+        },
+      ]);
+
+      const overQuota = await consumeRateLimit("verify:ip:10.0.0.2", VERIFY_IP_POLICY);
+      expect(overQuota.isLocked).toBe(true);
+      expect(overQuota.remainingSeconds).toBeGreaterThan(0);
+      expect(mockInsert).toHaveBeenCalledTimes(2);
+    });
+
+    it("prunes expired rows at most once per 10-minute interval", async () => {
+      mockDeleteWhere.mockResolvedValue([]);
+      const t0 = 1_700_000_000_000;
+
+      await pruneExpiredRateLimitsIfDue(t0);
+      await pruneExpiredRateLimitsIfDue(t0 + 60_000);
+      expect(mockDelete).toHaveBeenCalledTimes(1);
+
+      await pruneExpiredRateLimitsIfDue(t0 + 11 * 60_000);
+      expect(mockDelete).toHaveBeenCalledTimes(2);
+    });
+
+    it("exports IP-only login policy with relaxed threshold for campus NAT", () => {
+      expect(LOGIN_IP_POLICY.maxAttempts).toBe(25);
     });
   });
 

@@ -21,23 +21,41 @@ vi.mock("@/server/auth", async (importOriginal) => {
   };
 });
 
-let failedAttemptsCount = 0;
+const bucketCounts = new Map<string, number>();
 vi.mock("@/lib/rate-limit", () => ({
-  getClientRateLimitKey: vi.fn(() => "test-ip:test-email"),
-  checkAuthRateLimit: vi.fn(async () => {
-    if (failedAttemptsCount >= 3) {
+  LOGIN_IP_POLICY: { maxAttempts: 25, windowMs: 15 * 60 * 1000, cooldownMs: 5 * 60 * 1000 },
+  getClientIp: vi.fn((req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "test-ip"),
+  getClientRateLimitKey: vi.fn(
+    (req: Request, email: string) =>
+      `${req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "test-ip"}:${email}`
+  ),
+  checkAuthRateLimit: vi.fn(async (key: string) => {
+    const count = bucketCounts.get(key) || 0;
+    const limit = key.startsWith("login:ip:") ? 25 : 5;
+    if (count >= limit) {
       return { isLocked: true, remainingSeconds: 300, remainingMinutes: 5 };
     }
     return { isLocked: false, remainingSeconds: 0, remainingMinutes: 0 };
   }),
-  recordFailedAuthAttempt: vi.fn(async () => {
-    failedAttemptsCount += 1;
+  recordFailedAuthAttempt: vi.fn(async (key: string) => {
+    bucketCounts.set(key, (bucketCounts.get(key) || 0) + 1);
   }),
-  clearAuthRateLimit: vi.fn(async () => {
-    failedAttemptsCount = 0;
+  recordRateLimitAttempt: vi.fn(async (key: string) => {
+    const next = (bucketCounts.get(key) || 0) + 1;
+    bucketCounts.set(key, next);
+    return { isLocked: next >= 25, remainingSeconds: 0, remainingMinutes: 0 };
+  }),
+  clearAuthRateLimit: vi.fn(async (key: string) => {
+    bucketCounts.delete(key);
   }),
   clearRateLimitMemoryCacheForTesting: vi.fn(() => {
-    failedAttemptsCount = 0;
+    bucketCounts.clear();
+  }),
+  pickLongestRateLimit: vi.fn((a, b) => {
+    if (a.isLocked && b.isLocked) {
+      return a.remainingSeconds >= b.remainingSeconds ? a : b;
+    }
+    return a.isLocked ? a : b;
   }),
 }));
 
@@ -191,7 +209,7 @@ describe("POST /api/auth/login (v1.0.0)", () => {
     }
   });
 
-  it("enforces cooldown (429) after 3 consecutive failed login attempts", async () => {
+  it("enforces cooldown (429) after 5 consecutive failed login attempts for IP+email", async () => {
     mockSignInWithPassword.mockResolvedValue({
       data: { user: null },
       error: { message: "Invalid credentials" },
@@ -204,21 +222,22 @@ describe("POST /api/auth/login (v1.0.0)", () => {
         body: JSON.stringify({ email: "victim@aisat.ac.in", password: "badpassword" }),
       });
 
-    expect((await POST(createReq())).status).toBe(401);
-    expect((await POST(createReq())).status).toBe(401);
-    expect((await POST(createReq())).status).toBe(401);
+    for (let i = 0; i < 5; i++) {
+      expect((await POST(createReq())).status).toBe(401);
+    }
 
-    const res4 = await POST(createReq());
-    expect(res4.status).toBe(429);
-    const data4 = await res4.json();
-    expect(data4.error).toContain("Too many failed login attempts");
-    expect(res4.headers.get("Retry-After")).toBe("300");
+    const res6 = await POST(createReq());
+    expect(res6.status).toBe(429);
+    const data6 = await res6.json();
+    expect(data6.error).toContain("Too many failed login attempts");
+    expect(res6.headers.get("Retry-After")).toBe("300");
   });
 
-  it("clears failed attempt counter on successful login", async () => {
-    mockSignInWithPassword
-      .mockResolvedValueOnce({ data: { user: null }, error: { message: "Invalid credentials" } })
-      .mockResolvedValueOnce({ data: { user: null }, error: { message: "Invalid credentials" } });
+  it("clears only the IP+email bucket on successful login, preserving IP spray count", async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { message: "Invalid credentials" },
+    });
 
     const reqFail = () =>
       new Request("http://localhost/api/auth/login", {
@@ -227,8 +246,10 @@ describe("POST /api/auth/login (v1.0.0)", () => {
         body: JSON.stringify({ email: "victim@aisat.ac.in", password: "badpassword" }),
       });
 
-    await POST(reqFail());
-    await POST(reqFail());
+    for (let i = 0; i < 3; i++) {
+      await POST(reqFail());
+    }
+    expect(bucketCounts.get("login:ip:192.168.1.100")).toBe(3);
 
     mockSignInWithPassword.mockResolvedValueOnce({
       data: { user: { id: "staff-1", email: "victim@aisat.ac.in" } },
@@ -244,11 +265,32 @@ describe("POST /api/auth/login (v1.0.0)", () => {
       })
     );
     expect(resSuccess.status).toBe(200);
+    expect(bucketCounts.get("login:pair:192.168.1.100:victim@aisat.ac.in")).toBeUndefined();
+    expect(bucketCounts.get("login:ip:192.168.1.100")).toBe(3);
+  });
 
-    mockSignInWithPassword
-      .mockResolvedValueOnce({ data: { user: null }, error: { message: "Invalid credentials" } })
-      .mockResolvedValueOnce({ data: { user: null }, error: { message: "Invalid credentials" } });
-    expect((await POST(reqFail())).status).toBe(401);
-    expect((await POST(reqFail())).status).toBe(401);
+  it("enforces IP-only cooldown (429) after 25 failed attempts across different emails", async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { message: "Invalid credentials" },
+    });
+
+    for (let i = 0; i < 25; i++) {
+      const req = new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "x-forwarded-for": "10.0.0.77" },
+        body: JSON.stringify({ email: `user${i}@aisat.ac.in`, password: "badpassword" }),
+      });
+      expect((await POST(req)).status).toBe(401);
+    }
+
+    const blockedReq = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "x-forwarded-for": "10.0.0.77" },
+      body: JSON.stringify({ email: "fresh-user@aisat.ac.in", password: "badpassword" }),
+    });
+    const res = await POST(blockedReq);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("300");
   });
 });

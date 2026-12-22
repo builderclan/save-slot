@@ -3,11 +3,15 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveAuthSessionForUser, getDefaultRedirectPath } from "@/server/auth";
 import { LoginSchema } from "@/lib/validations";
 import {
+  getClientIp,
   getClientRateLimitKey,
   checkAuthRateLimit,
   recordFailedAuthAttempt,
+  recordRateLimitAttempt,
   clearAuthRateLimit,
   clearRateLimitMemoryCacheForTesting,
+  pickLongestRateLimit,
+  LOGIN_IP_POLICY,
 } from "@/lib/rate-limit";
 
 export { clearRateLimitMemoryCacheForTesting as clearLoginAttemptsForTesting };
@@ -24,20 +28,26 @@ export async function POST(request: Request) {
 
     const { email, password } = parsed.data;
     const normalizedEmail = email.toLowerCase();
-    const rateLimitKey = getClientRateLimitKey(request, normalizedEmail);
+    const pairKey = `login:pair:${getClientRateLimitKey(request, normalizedEmail)}`;
+    const ipKey = `login:ip:${getClientIp(request)}`;
 
-    const rateLimit = await checkAuthRateLimit(rateLimitKey);
-    if (rateLimit.isLocked) {
+    const [pairLimit, ipLimit] = await Promise.all([
+      checkAuthRateLimit(pairKey),
+      checkAuthRateLimit(ipKey),
+    ]);
+    const activeLimit = pickLongestRateLimit(pairLimit, ipLimit);
+
+    if (activeLimit.isLocked) {
       return NextResponse.json(
         {
-          error: `Too many failed login attempts. Please wait ${rateLimit.remainingMinutes} minute${
-            rateLimit.remainingMinutes === 1 ? "" : "s"
+          error: `Too many failed login attempts. Please wait ${activeLimit.remainingMinutes} minute${
+            activeLimit.remainingMinutes === 1 ? "" : "s"
           } before trying again.`,
         },
         {
           status: 429,
           headers: {
-            "Retry-After": String(rateLimit.remainingSeconds),
+            "Retry-After": String(activeLimit.remainingSeconds),
           },
         }
       );
@@ -50,11 +60,15 @@ export async function POST(request: Request) {
     });
 
     if (authError || !authData.user) {
-      await recordFailedAuthAttempt(rateLimitKey);
+      await Promise.all([
+        recordFailedAuthAttempt(pairKey),
+        recordRateLimitAttempt(ipKey, LOGIN_IP_POLICY),
+      ]);
       return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
     }
 
-    await clearAuthRateLimit(rateLimitKey);
+    // Clear only the IP+email bucket so valid logins do not reset IP-level spray tracking
+    await clearAuthRateLimit(pairKey);
 
     const session = await resolveAuthSessionForUser(authData.user.id, authData.user.email);
     if (!session) {
