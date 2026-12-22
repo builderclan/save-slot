@@ -131,6 +131,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     mockTransaction.mockImplementation(async (cb) =>
       cb({
         update: mockTxUpdate,
+        execute: vi.fn().mockResolvedValue([]),
         transaction: () => Promise.resolve([]),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
         insert: vi.fn(),
@@ -176,6 +177,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     mockTransaction.mockImplementation(async (cb) =>
       cb({
         update: mockTxUpdate,
+        execute: vi.fn().mockResolvedValue([]),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
         insert: vi.fn(),
       })
@@ -213,6 +215,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     mockTransaction.mockImplementation(async (cb) =>
       cb({
         update: mockTxUpdate,
+        execute: vi.fn().mockResolvedValue([]),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
         insert: vi.fn(),
       })

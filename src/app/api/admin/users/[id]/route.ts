@@ -161,8 +161,11 @@ export async function PATCH(
 
     const patchResult = await withDbRetry(async (client) => {
       return client.transaction(async (tx) => {
-        if (nextDepartmentId !== undefined) {
+        if (nextDepartmentId !== undefined || supabaseAdmin) {
           await lockHodUsers(tx, [existingUser.id]);
+        }
+
+        if (nextDepartmentId !== undefined) {
 
           const [leadingDept] = await tx
             .select({
@@ -230,6 +233,24 @@ export async function PATCH(
           }
         }
 
+        if (supabaseAdmin && Object.keys(authUpdates).length > 0) {
+          const { error: authUpdateError } = await supabaseAdmin.auth.admin.updateUserById(
+            id,
+            authUpdates
+          );
+          if (authUpdateError) {
+            console.error(
+              "[PATCH /api/admin/users/[id]] Auth updateUserById failed:",
+              authUpdateError.message
+            );
+            return {
+              ok: false as const,
+              status: 500 as const,
+              error: "Profile updated, but failed to sync authentication status.",
+            };
+          }
+        }
+
         return { ok: true as const };
       });
     });
@@ -239,23 +260,6 @@ export async function PATCH(
         { error: patchResult.error },
         { status: patchResult.status }
       );
-    }
-
-    if (supabaseAdmin && Object.keys(authUpdates).length > 0) {
-      const { error: authUpdateError } = await supabaseAdmin.auth.admin.updateUserById(
-        id,
-        authUpdates
-      );
-      if (authUpdateError) {
-        console.error(
-          "[PATCH /api/admin/users/[id]] Auth updateUserById failed:",
-          authUpdateError.message
-        );
-        return NextResponse.json(
-          { error: "Profile updated, but failed to sync authentication status." },
-          { status: 500 }
-        );
-      }
     }
 
     return NextResponse.json({ success: true, id });

@@ -272,6 +272,43 @@ describe("Admin Users API (/api/admin/users)", () => {
     errorSpy.mockRestore();
   });
 
+  it("preserves the Auth user if verifying the profile commit state fails on POST", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    let selectCall = 0;
+    mockSelect.mockImplementation(() => ({
+      from: () => ({
+        where: () => ({
+          limit: () => {
+            selectCall += 1;
+            if (selectCall === 1) return Promise.resolve([]);
+            return Promise.reject(new Error("Connection reset during verify"));
+          },
+        }),
+      }),
+    }));
+    mockCreateUser.mockResolvedValueOnce({
+      data: { user: { id: "u-unknown-1" } },
+      error: null,
+    });
+    mockTransaction.mockRejectedValueOnce(new Error("Connection lost"));
+
+    const res = await POST(
+      new Request("http://localhost/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: "Prof. Unknown",
+          email: "unknown@aisat.ac.in",
+          password: "strongpassword123",
+          role: "staff",
+        }),
+      })
+    );
+    expect(res.status).toBe(500);
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
   it("returns 400 when Supabase Auth reports duplicate email", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     mockSelect.mockReturnValue({

@@ -185,16 +185,28 @@ export async function POST(request: Request) {
         });
       });
     } catch (dbErr) {
-      // Only remove the Auth user if the profile row was NOT committed (guards against ambiguous-commit retries)
-      const [committedUser] = await withDbRetry((client) =>
-        client.select({ id: users.id }).from(users).where(eq(users.id, newUserId)).limit(1)
-      ).catch(() => []);
-      if (!committedUser) {
+      // Only remove the Auth user if a successful query confirms the profile row was NOT committed
+      let verificationSucceeded = false;
+      let committedUser: { id: string } | undefined;
+      try {
+        const rows = await withDbRetry((client) =>
+          client.select({ id: users.id }).from(users).where(eq(users.id, newUserId)).limit(1)
+        );
+        committedUser = rows[0];
+        verificationSucceeded = true;
+      } catch (verifyErr) {
+        console.error(
+          "[POST /api/admin/users] Failed to verify profile commit state; preserving Auth user for manual reconciliation:",
+          { userId: newUserId, email: normalizedEmail, error: verifyErr }
+        );
+      }
+
+      if (verificationSucceeded && !committedUser) {
         const { error: cleanupError } = await supabaseAdmin.auth.admin.deleteUser(newUserId);
         if (cleanupError) {
           console.error(
-            "[POST /api/admin/users] Failed to roll back auth user after DB error:",
-            cleanupError.message
+            "[POST /api/admin/users] Failed to roll back Auth user after DB error; manual reconciliation required:",
+            { userId: newUserId, email: normalizedEmail, error: cleanupError.message }
           );
         }
       }
