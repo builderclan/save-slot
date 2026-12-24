@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Admin User Concurrency Guards**: Prevented HOD assignments during Auth account deletion and made user status audit actions reflect the locked profile state.
 - **Database Pool Stability**: Stopped `withDbRetry` and idle pool error handlers from tearing down the shared PostgreSQL pool on single-query transient errors; the pool is now recreated only when closed/ended.
 - **Public Verification Stage 2 Signers**: Updated `/verify` to match the current Stage 2 approval stage labels (`stage2_fic`, `stage2_hod`) so approved events display their full approval chain.
 - **Event Status Endpoint Validation**: Rejected unsupported status values (such as `"pending_executive"`) with `400` in `POST /api/admin/events/[id]/status` instead of silently treating them as rejections.
