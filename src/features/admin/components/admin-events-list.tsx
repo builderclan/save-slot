@@ -136,15 +136,17 @@ export function AdminEventsList({
                     <Eye className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={actionInProgress === ev.id}
-                  onClick={() => onDeleteEvent(ev.id)}
-                  aria-label={`Delete ${ev.title}`}
-                  className="w-11 h-11 flex items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-[0.98] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
-                >
-                  <Trash2 className="w-4 h-4" aria-hidden="true" />
-                </button>
+                {(ev.status === "draft" || ev.status === "rejected") && (
+                  <button
+                    type="button"
+                    disabled={actionInProgress === ev.id}
+                    onClick={() => onDeleteEvent(ev.id)}
+                    aria-label={`Delete ${ev.title}`}
+                    className="w-11 h-11 flex items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-[0.98] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -300,16 +302,18 @@ export function AdminEventsList({
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                         </Link>
                       )}
-                      <button
-                        type="button"
-                        disabled={actionInProgress === ev.id}
-                        onClick={() => onDeleteEvent(ev.id)}
-                        className="p-1.5 rounded-lg border border-zinc-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
-                        title="Delete Event"
-                        aria-label={`Delete ${ev.title}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
+                      {(ev.status === "draft" || ev.status === "rejected") && (
+                        <button
+                          type="button"
+                          disabled={actionInProgress === ev.id}
+                          onClick={() => onDeleteEvent(ev.id)}
+                          className="p-1.5 rounded-lg border border-zinc-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                          title="Delete Event"
+                          aria-label={`Delete ${ev.title}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

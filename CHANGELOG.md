@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Admin Audit Log (`admin_audit_logs`)**: Added migration `020_add_admin_audit_logs.sql` (RLS-isolated append-only audit table with rollback SQL) and `recordAdminAudit()` helper recording actor snapshots and secret-stripped metadata for user lifecycle, department/Acting HOD toggles, college settings, and event deletions.
 - **Health Check Endpoint & Env Validation**: Added `GET /api/health` (`SELECT 1` readiness probe returning `200`/`503` with `Cache-Control: no-store`) and lazy Zod environment validation in `src/lib/config/env.ts`.
 
 ### Changed
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Admin User Concurrency Guards**: Prevented HOD assignments during Auth account deletion and made user status audit actions reflect the locked profile state.
 - **Database Pool Stability**: Stopped `withDbRetry` and idle pool error handlers from tearing down the shared PostgreSQL pool on single-query transient errors; the pool is now recreated only when closed/ended.
 - **Public Verification Stage 2 Signers**: Updated `/verify` to match the current Stage 2 approval stage labels (`stage2_fic`, `stage2_hod`) so approved events display their full approval chain.
 - **Event Status Endpoint Validation**: Rejected unsupported status values (such as `"pending_executive"`) with `400` in `POST /api/admin/events/[id]/status` instead of silently treating them as rejections.
@@ -31,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Admin Event Delete & User Safety Guards**: Restricted `DELETE /api/admin/events/[id]` to `draft` and `rejected` events (`409` for published/completed/pending events), blocked admin self-deactivation on `PATCH /api/admin/users/[id]` (`400`), and blocked deleting users assigned as HOD or Acting HOD (`409`).
 - **Supabase Admin API User Management**: Migrated `/api/admin/users` creation, metadata sync, deactivation/reactivation (via `ban_duration`), and deletion off raw `auth.users` / `auth.identities` SQL onto a server-only Supabase Admin client (`SUPABASE_SERVICE_ROLE_KEY`), with compensating rollback when DB provisioning fails.
 - **Dual-Bucket Rate Limiting & Endpoint Throttling**: Added separate IP-only (`25`/15m) and IP+email (`5`/15m) login rate-limit buckets so campus NAT users stop locking each other out while password spraying is blocked, added throttling on `POST /api/auth/reset-password/request` and `GET /api/verify/[...code]`, and added throttled pruning of expired `auth_rate_limits` rows.
 - **Content-Security-Policy & Auth Hardening**: Added a baseline `Content-Security-Policy` header in `next.config.ts`, raised password minimum length to 10 characters (max 128) for newly created and reset passwords, neutralized leading whitespace/tab/CR-prefixed formula cells in CSV exports, blocked `/\` open redirects in `/auth/callback`, standardized auth/reset redirect origins on `NEXT_PUBLIC_APP_URL`, and added optional `DB_SSL_CA` support for strict PostgreSQL TLS verification.

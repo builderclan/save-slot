@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, PATCH, DELETE } from "../route";
 import type { AuthSession } from "@/server/auth";
 
+const mockRecordAdminAudit = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/audit", () => ({
+  recordAdminAudit: (...args: unknown[]) => mockRecordAdminAudit(...args),
+}));
+
 vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
@@ -110,6 +115,14 @@ describe("Admin Department Details & Emergency Acting HOD API (/api/admin/depart
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.department.is_acting_hod_active).toBe(true);
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "department.acting_hod_toggled",
+        targetType: "department",
+        targetId: deptId,
+      })
+    );
   });
 
   it("blocks Principal from renaming department code (IT Admin only)", async () => {

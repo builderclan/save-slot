@@ -12,6 +12,9 @@ export const users = pgTable("users", {
   }),
   avatarUrl: text("avatar_url"),
   isActive: boolean("is_active").notNull().default(true),
+  isDeleting: boolean("is_deleting").notNull().default(false),
+  deletionClaimId: uuid("deletion_claim_id"),
+  deletionStartedAt: timestamp("deletion_started_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 

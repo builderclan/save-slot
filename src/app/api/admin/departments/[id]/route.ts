@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { recordAdminAudit } from "@/server/audit";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { departmentMembers, departments, events, users } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
@@ -212,17 +214,36 @@ export async function PATCH(
           { status: 400 }
         );
       }
-      const [toggled] = await withDbRetry((client) =>
-        client
-          .update(departments)
-          .set({
-            isActingHodActive: parsed.data.isActingHodActive,
-            actingHodToggledBy: session.userId,
-            actingHodToggledAt: new Date(),
-          })
-          .where(eq(departments.id, id))
-          .returning()
+      const toggled = await withDbRetry((client) =>
+        client.transaction(async (tx) => {
+          const [row] = await tx
+            .update(departments)
+            .set({
+              isActingHodActive: parsed.data.isActingHodActive,
+              actingHodToggledBy: session.userId,
+              actingHodToggledAt: new Date(),
+            })
+            .where(eq(departments.id, id))
+            .returning();
+          if (!row) {
+            return null;
+          }
+          await recordAdminAudit(tx, {
+            actorSession: session,
+            action: "department.acting_hod_toggled",
+            targetType: "department",
+            targetId: id,
+            metadata: {
+              code: row.code,
+              isActingHodActive: parsed.data.isActingHodActive,
+            },
+          });
+          return row;
+        })
       );
+      if (!toggled) {
+        return NextResponse.json({ error: "Department not found" }, { status: 404 });
+      }
       return NextResponse.json({ success: true, department: formatDepartment(toggled) });
     }
 
@@ -307,6 +328,31 @@ export async function PATCH(
           .where(eq(departments.id, id))
           .returning();
 
+        if (!updated) {
+          return {
+            ok: false as const,
+            status: 404 as const,
+            error: "Department not found",
+          };
+        }
+
+        await recordAdminAudit(tx, {
+          actorSession: session,
+          action:
+            parsed.data.isActingHodActive !== undefined
+              ? "department.acting_hod_toggled"
+              : "department.updated",
+          targetType: "department",
+          targetId: id,
+          metadata: {
+            code: updated.code,
+            changedFields: Object.keys(updateData),
+            ...(parsed.data.isActingHodActive !== undefined
+              ? { isActingHodActive: parsed.data.isActingHodActive }
+              : {}),
+          },
+        });
+
         return { ok: true as const, department: updated };
       })
     );
@@ -379,14 +425,35 @@ export async function DELETE(
     }
 
     const deleted = await withDbRetry((client) =>
-      client.delete(departments).where(eq(departments.id, id)).returning({ id: departments.id })
+      client.transaction(async (tx) => {
+        const rows = await tx
+          .delete(departments)
+          .where(eq(departments.id, id))
+          .returning({ id: departments.id, code: departments.code });
+        if (rows[0]) {
+          await recordAdminAudit(tx, {
+            actorSession: session,
+            action: "department.deleted",
+            targetType: "department",
+            targetId: id,
+            metadata: { code: rows[0].code },
+          });
+        }
+        return rows;
+      })
     );
 
     if (deleted.length === 0) {
-      return NextResponse.json({ error: "Department not found" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Department not found" },
+        { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
+      );
     }
 
-    return NextResponse.json({ success: true, deletedId: id });
+    return NextResponse.json(
+      { success: true, deletedId: id },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     console.error("[DELETE /api/admin/departments/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to delete department" }, { status: 500 });

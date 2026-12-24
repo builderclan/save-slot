@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { recordAdminAudit } from "@/server/audit";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
@@ -56,7 +58,10 @@ export async function GET() {
         .limit(500);
     });
 
-    return NextResponse.json({ users: rows.map(formatAdminUser) });
+    return NextResponse.json(
+      { users: rows.map(formatAdminUser) },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     console.error("[GET /api/admin/users] Error:", err);
     return NextResponse.json({ error: "Failed to load users" }, { status: 500 });
@@ -181,6 +186,18 @@ export async function POST(request: Request) {
             }
           }
 
+          await recordAdminAudit(tx, {
+            actorSession: session,
+            action: "user.created",
+            targetType: "user",
+            targetId: newUserId,
+            metadata: {
+              email: normalizedEmail,
+              role,
+              departmentId: departmentId?.trim() || null,
+            },
+          });
+
           return insertedUser;
         });
       });
@@ -213,7 +230,10 @@ export async function POST(request: Request) {
       throw dbErr;
     }
 
-    return NextResponse.json({ success: true, user: formatUser(createdUser) });
+    return NextResponse.json(
+      { success: true, user: formatUser(createdUser) },
+      { headers: PRIVATE_NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     if (
       typeof err === "object" &&
