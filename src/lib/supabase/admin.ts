@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
  * Creates a server-only Supabase client authenticated with the service role key.
  * Never import this module from Client Components or expose `SUPABASE_SERVICE_ROLE_KEY`.
  */
-export function createAdminClient() {
+export function createAdminClient(fetcher: typeof fetch = fetch) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
@@ -23,5 +23,6 @@ export function createAdminClient() {
       autoRefreshToken: false,
       persistSession: false,
     },
+    global: { fetch: fetcher },
   });
 }

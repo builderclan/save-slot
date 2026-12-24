@@ -72,6 +72,46 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
   const targetUserId = "aaaaaaaa-1111-4111-8111-111111111111";
   const adminUserId = "bbbbbbbb-1111-4111-8111-111111111111";
   const mockParams = Promise.resolve({ id: targetUserId });
+  const makeCurrentUser = (
+    overrides: Partial<{
+      role: string;
+      departmentId: string | null;
+      isActive: boolean;
+      isDeleting: boolean;
+    }> = {}
+  ) => ({
+    id: targetUserId,
+    role: "staff",
+    departmentId: null,
+    isActive: true,
+    isDeleting: false,
+    ...overrides,
+  });
+  const makeTxUserSelect = (user: ReturnType<typeof makeCurrentUser>) =>
+    vi.fn(() => ({
+      from: () => ({
+        where: () => ({
+          for: () => ({
+            limit: vi.fn().mockResolvedValue([user]),
+          }),
+        }),
+      }),
+    }));
+  const makeTxSelectSequence = (...results: unknown[][]) => {
+    let index = 0;
+    return vi.fn(() => {
+      const result = results[index++] ?? [];
+      const limit = vi.fn().mockResolvedValue(result);
+      return {
+        from: () => ({
+          where: () => ({
+            limit,
+            for: () => ({ limit }),
+          }),
+        }),
+      };
+    });
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -135,6 +175,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     });
     mockTransaction.mockImplementation(async (cb) =>
       cb({
+        select: makeTxUserSelect(makeCurrentUser()),
         update: mockTxUpdate,
         execute: vi.fn().mockResolvedValue([]),
         transaction: () => Promise.resolve([]),
@@ -181,6 +222,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     });
     mockTransaction.mockImplementation(async (cb) =>
       cb({
+        select: makeTxUserSelect(makeCurrentUser()),
         update: mockTxUpdate,
         execute: vi.fn().mockResolvedValue([]),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
@@ -201,6 +243,84 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     });
   });
 
+  it("uses the locked active state when classifying a concurrent reactivation", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([
+            {
+              id: targetUserId,
+              role: "staff",
+              email: "arun@aisat.ac.in",
+              isActive: true,
+            },
+          ]),
+        }),
+      }),
+    });
+
+    mockTransaction.mockImplementation(async (cb) =>
+      cb({
+        select: makeTxUserSelect(makeCurrentUser({ isActive: false })),
+        update: vi.fn().mockReturnValue({
+          set: () => ({ where: vi.fn().mockResolvedValue([]) }),
+        }),
+        execute: vi.fn().mockResolvedValue([]),
+        insert: vi.fn(),
+      })
+    );
+
+    const res = await PATCH(
+      new Request(`http://localhost/api/admin/users/${targetUserId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: true }),
+      }),
+      { params: mockParams }
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: "user.reactivated" })
+    );
+  });
+
+  it("rejects PATCH while a user deletion is in progress", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([
+            { id: targetUserId, role: "staff", email: "arun@aisat.ac.in" },
+          ]),
+        }),
+      }),
+    });
+
+    const txUpdate = vi.fn();
+    mockTransaction.mockImplementation(async (cb) =>
+      cb({
+        select: makeTxUserSelect(makeCurrentUser({ isDeleting: true })),
+        update: txUpdate,
+        execute: vi.fn().mockResolvedValue([]),
+      })
+    );
+
+    const res = await PATCH(
+      new Request(`http://localhost/api/admin/users/${targetUserId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ fullName: "Dr. Arun Kumar" }),
+      }),
+      { params: mockParams }
+    );
+
+    expect(res.status).toBe(409);
+    expect(txUpdate).not.toHaveBeenCalled();
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+    expect(mockRecordAdminAudit).not.toHaveBeenCalled();
+  });
+
   it("returns 500 if syncing ban status to Supabase Auth fails on PATCH", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
@@ -219,6 +339,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     });
     mockTransaction.mockImplementation(async (cb) =>
       cb({
+        select: makeTxUserSelect(makeCurrentUser()),
         update: mockTxUpdate,
         execute: vi.fn().mockResolvedValue([]),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
@@ -278,6 +399,8 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     });
     mockTransaction.mockImplementation(async (cb) =>
       cb({
+        select: makeTxUserSelect(makeCurrentUser()),
+        execute: vi.fn().mockResolvedValue([]),
         update: vi.fn(),
         transaction: () => Promise.resolve([]),
         delete: mockTxDelete,
@@ -326,6 +449,8 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     const mockTxInsert = vi.fn();
     mockTransaction.mockImplementation(async (cb) =>
       cb({
+        select: makeTxUserSelect(makeCurrentUser({ role: "lead" })),
+        execute: vi.fn().mockResolvedValue([]),
         update: vi.fn(),
         transaction: () => Promise.resolve([]),
         delete: mockTxDelete,
@@ -379,15 +504,9 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     mockTransaction.mockImplementationOnce(async (cb) =>
       cb({
         execute: vi.fn().mockResolvedValue([]),
-        select: () => ({
-          from: () => ({
-            where: () => ({
-              limit: vi.fn().mockResolvedValue([
-                { id: "dept-1", code: "CSE", hodUserId: targetUserId, actingHodUserId: null },
-              ]),
-            }),
-          }),
-        }),
+        select: makeTxSelectSequence([
+          { id: "dept-1", code: "CSE", hodUserId: targetUserId, actingHodUserId: null },
+        ]),
       })
     );
 
@@ -411,29 +530,40 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     const mockTxDelete = vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue([]),
     });
+    const txUpdateCalls: Array<Record<string, unknown>> = [];
+    const operations: string[] = [];
+    mockDeleteUser.mockImplementationOnce(async () => {
+      operations.push("auth-delete");
+      return { data: {}, error: null };
+    });
     mockTransaction
       .mockImplementationOnce(async (cb) =>
         cb({
           execute: vi.fn().mockResolvedValue([]),
-          select: () => ({
-            from: () => ({
-              where: () => ({
-                limit: vi.fn().mockResolvedValue([]),
-              }),
-            }),
-          }),
+          select: makeTxSelectSequence([], [
+            {
+              id: targetUserId,
+              isDeleting: true,
+              deletionStartedAt: new Date(Date.now() - 3 * 60_000),
+              deletionClaimId: "previous-deletion-claim",
+            },
+          ]),
+          update: vi.fn().mockImplementation(() => ({
+            set: (values: Record<string, unknown>) => {
+              txUpdateCalls.push(values);
+              operations.push("deletion-marker");
+              return { where: vi.fn().mockResolvedValue([]) };
+            },
+          })),
         })
       )
       .mockImplementationOnce(async (cb) =>
         cb({
           execute: vi.fn().mockResolvedValue([]),
-          select: () => ({
-            from: () => ({
-              where: () => ({
-                limit: vi.fn().mockResolvedValue([]),
-              }),
-            }),
-          }),
+          select: makeTxSelectSequence(
+            [{ deletionClaimId: txUpdateCalls[0]?.deletionClaimId }],
+            []
+          ),
           delete: mockTxDelete,
         })
       );
@@ -446,6 +576,43 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(data.success).toBe(true);
     expect(mockTxDelete).toHaveBeenCalledTimes(2);
     expect(mockDeleteUser).toHaveBeenCalledWith(targetUserId);
+    expect(txUpdateCalls).toContainEqual(
+      expect.objectContaining({ isDeleting: true })
+    );
+    expect(operations).toEqual(["deletion-marker", "auth-delete"]);
+    expect(txUpdateCalls[0].deletionClaimId).not.toBe("previous-deletion-claim");
+  });
+
+  it("rejects a second DELETE while the current deletion claim is active", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValueOnce({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([{ id: targetUserId, email: "old@aisat.ac.in" }]),
+        }),
+      }),
+    });
+    mockTransaction.mockImplementationOnce(async (cb) =>
+      cb({
+        execute: vi.fn().mockResolvedValue([]),
+        select: makeTxSelectSequence([], [
+          {
+            id: targetUserId,
+            isDeleting: true,
+            deletionStartedAt: new Date(),
+            deletionClaimId: "active-deletion-claim",
+          },
+        ]),
+        update: vi.fn(),
+      })
+    );
+
+    const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
+      params: mockParams,
+    });
+
+    expect(res.status).toBe(409);
+    expect(mockDeleteUser).not.toHaveBeenCalled();
   });
 
   it("still removes DB rows if Auth user is already missing on DELETE", async () => {
@@ -462,6 +629,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
       error: { message: "User not found", status: 404 },
     });
 
+    const txUpdateCalls: Array<Record<string, unknown>> = [];
     const mockTxDelete = vi.fn().mockReturnValue({
       where: vi.fn().mockResolvedValue([]),
     });
@@ -469,25 +637,22 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
       .mockImplementationOnce(async (cb) =>
         cb({
           execute: vi.fn().mockResolvedValue([]),
-          select: () => ({
-            from: () => ({
-              where: () => ({
-                limit: vi.fn().mockResolvedValue([]),
-              }),
-            }),
+          select: makeTxSelectSequence([], [{ id: targetUserId }]),
+          update: vi.fn().mockReturnValue({
+            set: (values: Record<string, unknown>) => {
+              txUpdateCalls.push(values);
+              return { where: vi.fn().mockResolvedValue([]) };
+            },
           }),
         })
       )
       .mockImplementationOnce(async (cb) =>
         cb({
           execute: vi.fn().mockResolvedValue([]),
-          select: () => ({
-            from: () => ({
-              where: () => ({
-                limit: vi.fn().mockResolvedValue([]),
-              }),
-            }),
-          }),
+          select: makeTxSelectSequence(
+            [{ deletionClaimId: txUpdateCalls[0]?.deletionClaimId }],
+            []
+          ),
           delete: mockTxDelete,
         })
       );
@@ -499,7 +664,7 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     expect(mockTxDelete).toHaveBeenCalledTimes(2);
   });
 
-  it("aborts DB deletion if Supabase Auth deleteUser fails with a server error", async () => {
+  it("keeps the deletion claim when Supabase Auth returns an ambiguous server error", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     mockSelect.mockReturnValueOnce({
@@ -514,16 +679,17 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
       error: { message: "Internal auth error", status: 500 },
     });
 
+    const txUpdateCalls: Array<Record<string, unknown>> = [];
     mockTransaction.mockImplementationOnce(async (cb) =>
       cb({
-        execute: vi.fn().mockResolvedValue([]),
-        select: () => ({
-          from: () => ({
-            where: () => ({
-              limit: vi.fn().mockResolvedValue([]),
-            }),
+          execute: vi.fn().mockResolvedValue([]),
+          select: makeTxSelectSequence([], [{ id: targetUserId }]),
+          update: vi.fn().mockReturnValue({
+            set: (values: Record<string, unknown>) => {
+              txUpdateCalls.push(values);
+              return { where: vi.fn().mockResolvedValue([]) };
+            },
           }),
-        }),
       })
     );
 
@@ -532,6 +698,8 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
     });
     expect(res.status).toBe(500);
     expect(mockTransaction).toHaveBeenCalledTimes(1);
+    expect(txUpdateCalls).toHaveLength(1);
+    expect(txUpdateCalls[0]).toMatchObject({ isDeleting: true });
     errorSpy.mockRestore();
   });
 });

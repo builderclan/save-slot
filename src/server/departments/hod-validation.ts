@@ -69,6 +69,7 @@ export async function validateHodAssignments(params: {
         id: users.id,
         fullName: users.fullName,
         departmentId: users.departmentId,
+        isDeleting: users.isDeleting,
       })
       .from(users)
       .where(inArray(users.id, candidateIds)),
@@ -105,6 +106,14 @@ export async function validateHodAssignments(params: {
         ok: false,
         status: 400,
         error: `Selected ${label} user was not found.`,
+      };
+    }
+
+    if (user.isDeleting) {
+      return {
+        ok: false,
+        status: 409,
+        error: `Cannot assign ${user.fullName} as ${label} while their account is being deleted.`,
       };
     }
 
