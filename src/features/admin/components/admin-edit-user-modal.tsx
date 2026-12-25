@@ -62,7 +62,7 @@ export function AdminEditUserModal({
   const departmentOptions = useMemo(
     () => [
       { value: "", label: "No Department Linked" },
-      ...departments.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` })),
+      ...departments.map((d) => ({ value: d.id, label: `${d.code} - ${d.name}` })),
     ],
     [departments]
   );

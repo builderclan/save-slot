@@ -39,7 +39,7 @@ export function SidebarOriginFilter({
     { value: "all", label: "All Depts" },
     ...departments.map((dept) => ({
       value: dept.id,
-      label: `${dept.code} — ${dept.name}`,
+      label: `${dept.code} - ${dept.name}`,
     })),
   ];
 
