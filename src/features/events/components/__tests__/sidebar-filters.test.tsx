@@ -104,8 +104,8 @@ describe("Sidebar Filters Components", () => {
       expect(text).toContain("Department");
       expect(text).toContain("Community · Internal");
       expect(text).toContain("Community · External");
-      expect(text).toContain("CSE — Computer Science");
-      expect(text).toContain("ECE — Electronics");
+      expect(text).toContain("CSE - Computer Science");
+      expect(text).toContain("ECE - Electronics");
     });
   });
 
