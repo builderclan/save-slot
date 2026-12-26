@@ -91,12 +91,20 @@ describe("Stage 2 HOD & FIC API Routes", () => {
     void mockDeptUpdateSetWhere;
   });
 
+  it("rejects unauthenticated users on GET /api/hod/queue with 401 and private no-store", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+    const res = await hodQueueGet();
+    expect(res.status).toBe(401);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
   it("rejects non-HOD users on GET /api/hod/queue with 403", async () => {
     mockGetCurrentUser.mockResolvedValue(
       makeHodSession({ isHod: false, isActingHod: false, hodDepartments: [] })
     );
     const res = await hodQueueGet();
     expect(res.status).toBe(403);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("forbids an Acting HOD from toggling leave cover off via PATCH /api/hod/acting-hod", async () => {

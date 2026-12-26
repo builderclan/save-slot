@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Clean Sign-Out Redirect & Notification Polling Guard**: Signing out now performs a full navigation to `/` instead of refreshing the current protected route, preventing `/lead` from redirecting to `/login?error=lead_required` and `/reports/summary` from staying visible after logout. Paused `NotificationBell` requests while signed out or signing out to eliminate stray `GET /api/notifications` `401` errors.
 - **Admin User Concurrency Guards**: Prevented HOD assignments during Auth account deletion and made user status audit actions reflect the locked profile state.
 - **Database Pool Stability**: Stopped `withDbRetry` and idle pool error handlers from tearing down the shared PostgreSQL pool on single-query transient errors; the pool is now recreated only when closed/ended.
 - **Public Verification Stage 2 Signers**: Updated `/verify` to match the current Stage 2 approval stage labels (`stage2_fic`, `stage2_hod`) so approved events display their full approval chain.
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **API Validation, Stage 2 `401`s & Private Cache Headers**: Validated `UpdateCollegeSettingsSchema.timezone` against IANA timezones (`400` on invalid values), changed unauthenticated Stage 2 `/api/hod/*` and `/api/fic/*` responses from `403` to `401`, added `Cache-Control: private, no-store` to `/api/auth/me`, `/api/hod/queue`, `/api/fic/queue`, `/api/principal/queue`, and `/api/workspace/events`, and wrapped `decodeURIComponent` in `/api/verify/[...code]` to return `400` on malformed percent-encoding.
 - **Supabase RLS & Helper RPC Lockdown**: Added migration `022_harden_rls_policies.sql` revoking direct `PUBLIC`, `anon`, and `authenticated` table privileges across all 14 application tables and `EXECUTE` on the `is_admin`, `is_executive`, `is_community_lead`, and `is_community_member` `SECURITY DEFINER` RPCs, keeping all database access server-side via Drizzle ORM.
 - **Inactive Account & Community Assignment Guards**: Signed out inactive/unprovisioned users on `403` login without clearing the login rate-limit bucket, blocked inactive accounts and added per-IP rate limiting on `POST /api/auth/reset-password/confirm`, validated community route UUIDs (`400`), blocked deleting communities referenced by any event or co-host approval record, and restricted community lead/FIC assignments to active accounts (with FICs limited to `fic`, `staff`, or `hod`).
 - **Admin Event Delete & User Safety Guards**: Restricted `DELETE /api/admin/events/[id]` to `draft` and `rejected` events (`409` for published/completed/pending events), blocked admin self-deactivation on `PATCH /api/admin/users/[id]` (`400`), and blocked deleting users assigned as HOD or Acting HOD (`409`).

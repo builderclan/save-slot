@@ -501,6 +501,18 @@ describe("Zod Validation Schemas", () => {
       });
       expect(bothCleared.success).toBe(true);
     });
+
+    it("validates IANA timezones in college settings", () => {
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({ timezone: "Asia/Kolkata" }).success
+      ).toBe(true);
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({ timezone: "UTC" }).success
+      ).toBe(true);
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({ timezone: "Not/A_Timezone" }).success
+      ).toBe(false);
+    });
   });
 });
 

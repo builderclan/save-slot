@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { eventMentors, eventStage2Approvals, events } from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
@@ -49,7 +50,7 @@ export async function GET() {
     return NextResponse.json({
       events: rows.map(formatCampusEvent),
       overdueReports,
-    });
+    }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/workspace/events] Error:", err);
     return NextResponse.json(
