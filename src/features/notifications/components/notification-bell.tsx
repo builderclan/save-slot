@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import type { NotificationItem } from "@/types/database";
+import { useAuth } from "@/context/auth-context";
 import { notificationsApi } from "../api";
 
 function getNotificationMeta(type: string): {
@@ -61,6 +62,7 @@ function getNotificationMeta(type: string): {
 
 export function NotificationBell() {
   const router = useRouter();
+  const { user, isLoggingOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -74,6 +76,7 @@ export function NotificationBell() {
   const markActionSeqRef = useRef(0);
 
   const loadNotifications = useCallback(async () => {
+    if (!user || isLoggingOut) return;
     try {
       setLoading(true);
       const res = await notificationsApi.list();
@@ -84,13 +87,14 @@ export function NotificationBell() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user, isLoggingOut]);
 
   useEffect(() => {
+    if (!user || isLoggingOut) return;
     loadNotifications();
     const timer = setInterval(loadNotifications, 60000);
     return () => clearInterval(timer);
-  }, [loadNotifications]);
+  }, [user, isLoggingOut, loadNotifications]);
 
   useEffect(() => {
     if (!open) return;
