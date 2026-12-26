@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Community FIC Desk (`/fic`) Redesign**: Rebuilt `/fic` as a dedicated full-height collapsible sidebar workspace (`src/features/fic/`) matching `/hod`, `/lead`, and `/principal`, with grouped **Approvals** (`Review Inbox`, `Closure Reports`), **Records** (`Reviewed History`), and read-only **Scope** (`Communities`) views. Added inline event details (`?event=<id>` with Back-button support), `pendingParamsRef` URL sync, `Pending` / `Completed` closure report filtering, history search/status filtering, route-level `loading.tsx` / `error.tsx` boundaries, and removed the unused legacy `Stage2Desk` component (keeping `stage2Api` shared with `/hod`).
 - **Lead / Organizer Workspace (`/lead`) Redesign**: Rebuilt `/lead` as a full-height sidebar workspace matching `/hod` and `/principal`, with grouped **Proposals** and **Events** sections, a top-of-sidebar club switcher showing per-club action counts, and a top-right **Propose event** button.
 - **Action-First Event Triage**: Replaced the summary stat cards with an edge-to-edge date-rail list that groups action-required items first, highlights overdue published events as **Report due**, names pending Stage 2 approvers (`Waiting on:`), and supports clicking any row to open full event details inline (`?event=<id>`) with contextual organizer actions.
 - **Actionable Closure Reminders**: Replaced the text-only overdue banner with direct per-event **File report** actions and moved the overdue submission warning to Step 1 of the proposal wizard so organizers see it before filling out the form.
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Approval & Audit Trail Formatting**: Replaced em dashes in stage labels (`Stage 2 (HOD)` / `(FIC)`, `Report (FIC)` / `(HOD)` / `(Principal)`), missing approver fallbacks (`Unknown`), and empty remarks cells (blank) in `ApprovalLogTable`.
 - **UI & Accessibility Polish (`/fic`, `/hod`, `/lead`, `/admin`)**: Replaced raw `status.replace(/_/g, " ")` badges in Stage 2 desks with the shared `StatusBadge` component (fixing `"pending stage2"`), removed the nested `<main>` landmark inside `/lead`, and prevented awkward mid-badge wrapping on community membership pills in the Admin User Accounts table.
 - **Active Community Membership Filtering**: Added `status = 'active'` filters to `community_members` lookups in `GET /api/events`, `GET /api/principal/queue`, Stage 2 `hod`/`fic` queues, and `GET /api/admin/users` (list and detail) so inactive memberships are excluded.
 - **Clean Sign-Out Redirect & Notification Polling Guard**: Signing out now performs a full navigation to `/` instead of refreshing the current protected route, preventing `/lead` from redirecting to `/login?error=lead_required` and `/reports/summary` from staying visible after logout. Paused `NotificationBell` requests while signed out or signing out to eliminate stray `GET /api/notifications` `401` errors.

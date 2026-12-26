@@ -1,5 +1,5 @@
-import { Stage2Desk } from "@/features/stage2";
+import { FicDesk } from "@/features/fic";
 
 export default function FicDeskPage() {
-  return <Stage2Desk scope="fic" />;
+  return <FicDesk />;
 }

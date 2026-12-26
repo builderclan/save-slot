@@ -112,12 +112,12 @@ interface ApprovalLogTableProps {
 
 const STAGE_LABEL: Record<string, string> = {
   submission: "Event Proposal",
-  stage2_hod: "Stage 2 — HOD",
-  stage2_fic: "Stage 2 — FIC",
+  stage2_hod: "Stage 2 (HOD)",
+  stage2_fic: "Stage 2 (FIC)",
   executive: "Executive (Principal / VP)",
-  report_fic: "Report — FIC",
-  report_hod: "Report — HOD",
-  report_executive: "Report — Principal",
+  report_fic: "Report (FIC)",
+  report_hod: "Report (HOD)",
+  report_executive: "Report (Principal)",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -168,7 +168,7 @@ export function ApprovalLogTable({ rows }: ApprovalLogTableProps) {
               </span>
             </td>
             <td className="py-1.5 px-2 text-zinc-600">
-              <span className="block">{row.actorName ?? "—"}</span>
+              <span className="block">{row.actorName ?? "Unknown"}</span>
               {row.actorRole && (
                 <span
                   className={`text-[10px] text-zinc-400 ${
@@ -190,7 +190,7 @@ export function ApprovalLogTable({ rows }: ApprovalLogTableProps) {
               {format(parseISO(row.timestamp), "dd MMM yyyy, h:mm a")}
             </td>
             <td className="py-1.5 px-2 text-zinc-500 max-w-[160px] leading-snug">
-              {row.remarks ?? "—"}
+              {row.remarks ?? ""}
             </td>
           </tr>
         ))}
