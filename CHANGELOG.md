@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
 ### Added
 
 - **Admin Audit Log (`admin_audit_logs`)**: Added migration `020_add_admin_audit_logs.sql` (RLS-isolated append-only audit table with rollback SQL) and `recordAdminAudit()` helper recording actor snapshots and secret-stripped metadata for user lifecycle, department/Acting HOD toggles, college settings, and event deletions.
