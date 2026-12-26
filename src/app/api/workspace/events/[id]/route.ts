@@ -176,34 +176,39 @@ export async function PUT(
           return { ok: false as const, status: 404, error: missingErr };
         }
 
-        const slotCheck = await assertVenueSlotAvailableForTx(tx, {
-          venueId: data.venueId,
-          startTime: startDate,
-          endTime: endDate,
-          excludeEventId: id,
-        });
-        if (!slotCheck.ok) {
-          if (slotCheck.reason === "venue_not_found") {
+        let locationName = "Online";
+        const effectiveVenueId = data.isVirtual ? null : data.venueId || null;
+        if (effectiveVenueId) {
+          const slotCheck = await assertVenueSlotAvailableForTx(tx, {
+            venueId: effectiveVenueId,
+            startTime: startDate,
+            endTime: endDate,
+            excludeEventId: id,
+          });
+          if (!slotCheck.ok) {
+            if (slotCheck.reason === "venue_not_found") {
+              return {
+                ok: false as const,
+                status: 404,
+                error: "Selected venue not found.",
+              };
+            }
+            if (slotCheck.reason === "venue_inactive") {
+              return {
+                ok: false as const,
+                status: 400,
+                error: "Selected venue is inactive.",
+              };
+            }
             return {
               ok: false as const,
-              status: 404,
-              error: "Selected venue not found.",
+              status: 409,
+              error: slotCheck.collidingEvent
+                ? `Venue conflict: "${slotCheck.collidingEvent.title}" overlaps this slot.`
+                : "This venue is already booked for the selected slot.",
             };
           }
-          if (slotCheck.reason === "venue_inactive") {
-            return {
-              ok: false as const,
-              status: 400,
-              error: "Selected venue is inactive.",
-            };
-          }
-          return {
-            ok: false as const,
-            status: 409,
-            error: slotCheck.collidingEvent
-              ? `Venue conflict: "${slotCheck.collidingEvent.title}" overlaps this slot.`
-              : "This venue is already booked for the selected slot.",
-          };
+          locationName = slotCheck.venueName;
         }
 
         await tx
@@ -212,7 +217,7 @@ export async function PUT(
             originType: data.originType,
             communityId: primaryCommunityId,
             departmentId: primaryDepartmentId,
-            venueId: data.venueId,
+            venueId: effectiveVenueId,
             title: data.title.trim(),
             description: data.description.trim(),
             category: data.category,
@@ -220,7 +225,9 @@ export async function PUT(
             targetAudience: formatAudienceLabels(audience),
             startTime: startDate,
             endTime: endDate,
-            locationName: slotCheck.venueName,
+            locationName,
+            isVirtual: Boolean(data.isVirtual),
+            virtualLink: data.isVirtual ? data.virtualLink || null : null,
             coverImageUrl: data.coverImageUrl || null,
             externalRegistrationUrl: data.externalRegistrationUrl || null,
             estimatedBudget: String(data.estimatedBudget ?? 0),

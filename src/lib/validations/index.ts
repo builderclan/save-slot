@@ -561,7 +561,9 @@ export const WorkspaceEventSchema = z
     category: EventCategoryEnum,
     audience: EventAudienceSchema.optional(),
     targetAudience: z.array(TargetAudienceItemSchema).optional(),
-    venueId: z.string().uuid("Invalid venue selection"),
+    isVirtual: z.boolean().optional().default(false),
+    virtualLink: SafeUrlSchema.optional().nullable().or(z.literal("")),
+    venueId: z.string().uuid("Invalid venue selection").optional().nullable(),
     startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
       message: "Invalid start time timestamp",
     }),
@@ -600,7 +602,11 @@ export const WorkspaceEventSchema = z
       message: "Select the primary Community or Department hosting this event",
       path: ["communityId"],
     },
-  );
+  )
+  .refine((data) => Boolean(data.isVirtual) || Boolean(data.venueId), {
+    message: "Select a venue or mark this event as Online / Virtual",
+    path: ["venueId"],
+  });
 
 export const Stage2ApproveSchema = z.object({
   remarks: z.string().trim().max(1000).optional().nullable(),
