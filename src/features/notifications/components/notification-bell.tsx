@@ -60,6 +60,57 @@ function getNotificationMeta(type: string): {
   };
 }
 
+export function resolveNotificationHref(
+  item: Pick<NotificationItem, "type" | "event_id">,
+  user: {
+    isPrincipal?: boolean;
+    isVicePrincipal?: boolean;
+    isHod?: boolean;
+    isActingHod?: boolean;
+    isFic?: boolean;
+    isLead?: boolean;
+    isStaff?: boolean;
+  } | null
+): string | null {
+  if (!item.event_id) return null;
+  const eventId = item.event_id;
+  const hasHod = Boolean(user?.isHod || user?.isActingHod);
+  const hasFic = Boolean(user?.isFic);
+  const hasExecutive = Boolean(user?.isPrincipal || user?.isVicePrincipal);
+  const hasWorkspace = Boolean(user?.isLead || user?.isStaff);
+
+  if (
+    item.type === "stage2_pending" ||
+    item.type === "stage2_approval_reset" ||
+    item.type === "report_verify_pending"
+  ) {
+    if (hasHod && !hasFic) return `/hod?event=${eventId}`;
+    if (hasFic && !hasHod) return `/fic?event=${eventId}`;
+    if (hasExecutive && !hasHod && !hasFic) return `/principal?event=${eventId}`;
+    return `/events/${eventId}`;
+  }
+
+  if (item.type === "executive_pending" && hasExecutive) {
+    return `/principal?event=${eventId}`;
+  }
+
+  if (
+    (item.type === "event_rejected" ||
+      item.type === "event_bumped" ||
+      item.type === "report_revision_requested" ||
+      item.type === "college_coordinator_assigned" ||
+      item.type === "event_published" ||
+      item.type === "stage2_approved" ||
+      item.type === "stage2_partial_approved" ||
+      item.type === "report_completed") &&
+    hasWorkspace
+  ) {
+    return `/lead?event=${eventId}`;
+  }
+
+  return `/events/${eventId}`;
+}
+
 export function NotificationBell() {
   const router = useRouter();
   const { user, isLoggingOut } = useAuth();
@@ -92,8 +143,21 @@ export function NotificationBell() {
   useEffect(() => {
     if (!user || isLoggingOut) return;
     loadNotifications();
-    const timer = setInterval(loadNotifications, 60000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadNotifications();
+      }
+    }, 60000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void loadNotifications();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [user, isLoggingOut, loadNotifications]);
 
   useEffect(() => {
@@ -160,9 +224,10 @@ export function NotificationBell() {
 
   const handleNotificationClick = async (item: NotificationItem) => {
     void handleMarkRead(item);
-    if (item.event_id) {
+    const href = resolveNotificationHref(item, user);
+    if (href) {
       setOpen(false);
-      router.push(`/events/${item.event_id}`);
+      router.push(href);
     }
   };
 
@@ -210,7 +275,7 @@ export function NotificationBell() {
         aria-label="Notifications inbox"
         aria-hidden={!open}
         inert={!open}
-        className={`absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 rounded-2xl border border-zinc-200/90 bg-white shadow-xl z-50 overflow-hidden origin-top-right transition-all duration-150 ease-out ${
+        className={`fixed left-3 right-3 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl border border-zinc-200/90 bg-white shadow-xl z-50 overflow-hidden origin-top sm:origin-top-right transition-all duration-150 ease-out ${
           open
             ? "opacity-100 scale-100 pointer-events-auto visible"
             : "opacity-0 scale-95 pointer-events-none invisible"
