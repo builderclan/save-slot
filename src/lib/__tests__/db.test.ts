@@ -152,6 +152,31 @@ describe("Database Configuration & Hybrid Resolution", () => {
         })
       );
     });
+
+    it("enables TLS rejectUnauthorized by default in production unless explicitly disabled", () => {
+      process.env.DATABASE_URL = "postgresql://unified:url@remote:6543/prod";
+      vi.stubEnv("NODE_ENV", "production");
+      delete process.env.DB_SSL_CA;
+      delete process.env.DB_SSL_REJECT_UNAUTHORIZED;
+
+      getDbPool();
+      expect(Pool).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          ssl: { rejectUnauthorized: true },
+        })
+      );
+
+      resetDbPool();
+      process.env.DB_SSL_REJECT_UNAUTHORIZED = "false";
+      getDbPool();
+      expect(Pool).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          ssl: { rejectUnauthorized: false },
+        })
+      );
+
+      vi.unstubAllEnvs();
+    });
   });
 
   describe("isTransientConnectionError()", () => {
