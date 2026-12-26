@@ -77,12 +77,12 @@ Creates a `draft` or submits straight to `pending_stage2` (or `published` if P/V
 
 ### 4.3 `PUT /api/workspace/events/[id]` & `POST /api/workspace/events/[id]/submit`
 
-- `PUT`: Edits a `draft`, `rejected`, or `needs_reschedule` proposal.
+- `PUT`: Edits a `draft`, `rejected`, `needs_reschedule`, or `pending_stage2` proposal. Saving a `pending_stage2` event back to `draft` logs `withdrawn_to_draft` and notifies assigned Stage 2 approvers; editing and resubmitting with prior approvals logs `stage2_approvals_reset` and notifies previously approved co-hosts.
 - `POST .../submit`: Submits a saved `draft` or resubmits a `rejected`/`needs_reschedule` event—resetting all `event_stage2_approvals` rows to `pending` and logging `submitted` in `event_approvals`. (Subject to the Overdue Gate and Safe-Slot check.)
 
 ### 4.4 `POST /api/workspace/events/[id]/cancel` & `DELETE /api/workspace/events/[id]`
 
-- `DELETE`: Removes unapproved (`draft` / `rejected`) proposals.
+- `DELETE`: Removes unapproved (`draft`, `rejected`, `needs_reschedule`, `pending_stage2`) proposals inside a row-locked transaction. When deleting a `pending_stage2` event, notifies assigned Stage 2 approvers (with `eventId: null`).
 - `POST .../cancel`: Cancels an upcoming `published` event with a mandatory `cancellationReason` (logs audit entry, notifies Stage 2 approvers and Principal/VP executives, and releases the venue lock).
 
 ### 4.5 `POST /api/workspace/events/[id]/report`
