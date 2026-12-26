@@ -11,6 +11,7 @@ import {
   Calendar,
   ChevronRight,
   Download,
+  Files,
   Printer,
   Search,
   X,
@@ -318,6 +319,20 @@ export function SummaryRegister() {
     resetFilters();
   };
 
+  const packetHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (filters.academicYear) params.set("academicYear", filters.academicYear);
+    if (filters.originType) params.set("originType", filters.originType);
+    if (filters.communityScope) params.set("communityScope", filters.communityScope);
+    if (filters.departmentId) params.set("departmentId", filters.departmentId);
+    if (filters.status) params.set("status", filters.status);
+    if (filters.startDate) params.set("startDate", filters.startDate);
+    if (filters.endDate) params.set("endDate", filters.endDate);
+    if (filters.search) params.set("search", filters.search);
+    const qs = params.toString();
+    return qs ? `/reports/summary/print?${qs}` : "/reports/summary/print";
+  }, [filters]);
+
   return (
     <div className="space-y-5 print:space-y-3">
       {/* A4 Landscape Print Stylesheet */}
@@ -347,7 +362,7 @@ export function SummaryRegister() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => downloadCsv(filters)}
@@ -357,6 +372,20 @@ export function SummaryRegister() {
             <Download className="w-3.5 h-3.5 text-zinc-500" />
             Export CSV
           </button>
+          <Link
+            href={packetHref}
+            aria-disabled={loading || rows.length === 0}
+            tabIndex={loading || rows.length === 0 ? -1 : undefined}
+            onClick={(e) => {
+              if (loading || rows.length === 0) e.preventDefault();
+            }}
+            className={`px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 active:scale-[0.98] text-xs font-medium text-zinc-700 transition-all flex items-center gap-1.5 whitespace-nowrap ${
+              loading || rows.length === 0 ? "pointer-events-none opacity-50" : ""
+            }`}
+          >
+            <Files className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+            Dossier Packet
+          </Link>
           <button
             type="button"
             onClick={() => window.print()}
