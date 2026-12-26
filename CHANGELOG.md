@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Modularized Server Reports Layer**: Split the 1,404-line `src/server/reports/index.ts` into focused modules (`shared.ts`, `closure.ts`, `dossier.ts`, `summary.ts`, `verify.ts`) with `index.ts` as a backward-compatible barrel re-export.
+- **Standardized Auth Imports**: Updated remaining `@/lib/auth` imports in `src/app/` and `src/features/auth/api.ts` (and matching tests) to the canonical `@/server/auth` module.
+
 ### Fixed
 
+- **Transactional Submission Preconditions**: Moved `validateSubmissionPreconditions()` inside `client.transaction(...)` in `POST /api/workspace/events` and `PUT /api/workspace/events/[id]` (matching `submit/route.ts`) so concurrent proposals cannot slip past the overdue closure-report gate.
+- **Collision-Resistant Event Slugs**: Replaced the 4-digit `Date.now()` suffix in `slugifyTitle()` with a 6-character random hex suffix (`crypto.randomBytes(3)`).
 - **Actionable Notification Deep Links & Visibility Polling**: Clicking notifications in `NotificationBell` now opens the relevant desk drawer (`/hod?event=`, `/fic?event=`, `/principal?event=`, or `/lead?event=`) based on notification type and role (falling back to `/events/[id]` for dual-role or general notices), background tabs pause the 60s poll until visible again, and the mobile inbox popover now uses a fixed viewport-inset layout (`fixed left-3 right-3 top-14`) so it no longer clips off the left edge at `360px`.
 - **Pending Stage 2 Edit & Withdrawal Guards**: Saving a `pending_stage2` proposal back to `draft` now logs a `withdrawn_to_draft` audit entry and notifies assigned Stage 2 approvers; editing & resubmitting a `pending_stage2` proposal notifies previously approved co-hosts that re-approval is needed; deleting a `pending_stage2` proposal runs inside a row-locked transaction and alerts assigned Stage 2 approvers (with `eventId: null` so the notice survives deletion).
 - **Public Notice Board Windowing & Active Lead Filter**: Added a default rolling date window (start of the previous month onward) and optional `startDate`/`endDate` query filters (`400` on invalid dates) to `GET /api/events` and `/` so past events cannot crowd upcoming events off the notice board, and filtered the `/` `leadName` lookup to active community leads (`status = 'active'`).
