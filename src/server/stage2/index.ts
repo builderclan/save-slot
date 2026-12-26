@@ -72,7 +72,10 @@ export async function fetchStage2QueueForSession(
                 },
                 with: {
                   members: {
-                    where: eq(communityMembers.role, "lead"),
+                    where: and(
+                      eq(communityMembers.role, "lead"),
+                      eq(communityMembers.status, "active")
+                    ),
                     with: {
                       user: { columns: { id: true, fullName: true, email: true } },
                     },
