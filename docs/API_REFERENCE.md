@@ -31,7 +31,7 @@ All routes sit under `/api/*`, validate inputs with Zod, and serve a dedicated s
 
 Returns public campus events (`published`, `pending_report_verification`, and `completed`; `admin` and `principal` callers may also pass `?status=...`).
 
-- **Query Params:** `originType` (`community | department | college`), `communityScope` (`internal | external`), `departmentId` *(UUID)*, `community` *(slug)*, `status`, `category`, `search`, `limit` (default `150`, max `300`), `offset`.
+- **Query Params:** `originType` (`community | department | college`), `communityScope` (`internal | external`), `departmentId` *(UUID)*, `community` *(slug)*, `status`, `category`, `search`, `startDate` *(ISO date; filters `end_time >= startDate`)*, `endDate` *(ISO date; filters `start_time <= endDate`)*, `limit` (default `150`, max `300`), `offset`. Invalid `startDate` or `endDate` returns `400`. When neither date param is passed on a public request, defaults to a rolling window starting on the first day of the previous month (UTC).
 - **Privacy:** Never returns `draft`, `pending_stage2`, `pending_executive`, `rejected`, `needs_reschedule`, or budget/fund fields to unauthenticated or non-executive callers.
 
 ### 2.2 `GET /api/departments`, `GET /api/communities`, `GET /api/venues`
@@ -83,7 +83,7 @@ Creates a `draft` or submits straight to `pending_stage2` (or `published` if P/V
 ### 4.4 `POST /api/workspace/events/[id]/cancel` & `DELETE /api/workspace/events/[id]`
 
 - `DELETE`: Removes unapproved (`draft` / `rejected`) proposals.
-- `POST .../cancel`: Cancels an upcoming `published` event with a mandatory `cancellationReason` (logs audit entry and releases the venue lock).
+- `POST .../cancel`: Cancels an upcoming `published` event with a mandatory `cancellationReason` (logs audit entry, notifies Stage 2 approvers and Principal/VP executives, and releases the venue lock).
 
 ### 4.5 `POST /api/workspace/events/[id]/report`
 
