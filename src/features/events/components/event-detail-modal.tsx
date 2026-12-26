@@ -22,7 +22,7 @@ import { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "./category-badge";
 import { EventOriginBadge, getEventHostLabel } from "./event-origin-badge";
 import { getGoogleCalendarUrl, downloadIcsFile } from "@/lib/calendar-export";
-import { formatDisplayName } from "@/lib/utils";
+import { formatDisplayName, toSafeExternalUrl } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
 
 interface EventDetailModalProps {
@@ -233,12 +233,16 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
 
         {/* Scrollable Content Body */}
         <div className="flex-1 overflow-y-auto">
+          {(() => {
+            const safeCoverImageUrl = toSafeExternalUrl(event.cover_image_url);
+            return (
+              <>
           {/* Framed Cover Media */}
-          {event.cover_image_url && !imageError && (
+          {safeCoverImageUrl && !imageError && (
             <div className="p-0 sm:p-5 sm:pb-0">
               <div className="relative h-52 sm:h-56 w-full rounded-none sm:rounded-xl overflow-hidden border-b sm:border border-zinc-200/80 bg-zinc-100 shadow-inner">
                 <Image
-                  src={event.cover_image_url}
+                  src={safeCoverImageUrl}
                   alt={event.title}
                   fill
                   sizes="(max-width: 768px) 100vw, 640px"
@@ -261,7 +265,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
           <div className="p-5 sm:p-7 space-y-6">
             {/* Title & Safe Slot badge if no cover */}
             <div>
-              {(!event.cover_image_url || imageError) && (
+              {(!safeCoverImageUrl || imageError) && (
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-800 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/70 mb-3">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Safe-Slot Conflict-Free</span>
@@ -455,6 +459,9 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
               </div>
             )}
           </div>
+              </>
+            );
+          })()}
         </div>
 
         {/* Action Footer */}
@@ -494,25 +501,28 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
               </Link>
             )}
 
-            {event.external_registration_url ? (
-              <a
-                href={event.external_registration_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-[0.98]"
-              >
-                <span>Register &amp; RSVP</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition-all shadow-2xs cursor-pointer text-center active:scale-[0.98]"
-              >
-                Close
-              </button>
-            )}
+            {(() => {
+              const safeRegistrationUrl = toSafeExternalUrl(event.external_registration_url);
+              return safeRegistrationUrl ? (
+                <a
+                  href={safeRegistrationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-[0.98]"
+                >
+                  <span>Register &amp; RSVP</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition-all shadow-2xs cursor-pointer text-center active:scale-[0.98]"
+                >
+                  Close
+                </button>
+              );
+            })()}
           </div>
         </div>
       </div>

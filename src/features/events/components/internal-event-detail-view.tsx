@@ -17,21 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
-import { formatDisplayName } from "@/lib/utils";
-
-function toSafeExternalUrl(raw: string | null | undefined): string | null {
-  const trimmed = raw?.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
+import { formatDisplayName, toSafeExternalUrl } from "@/lib/utils";
 import {
   ApprovalLogTable,
   buildApprovalLogRows,
