@@ -38,6 +38,7 @@ describe("AuthContext & AuthProvider", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     _clearAuthCache();
   });
 
@@ -181,12 +182,14 @@ describe("AuthContext & AuthProvider", () => {
     expect(user).toBeNull();
   });
 
-  it("executes logout, clears cached session, and redirects to home", async () => {
+  it("executes logout, clears cached session, and performs a clean redirect to home", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ success: true }),
     });
+    const mockAssign = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("window", { location: { assign: mockAssign } });
 
     let authContextVal: ReturnType<typeof useAuth> | null = null;
     function Consumer() {
@@ -206,8 +209,7 @@ describe("AuthContext & AuthProvider", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", {
       method: "POST",
     });
-    expect(mockPush).toHaveBeenCalledWith("/");
-    expect(mockRefresh).toHaveBeenCalled();
-    expect(authContextVal!.isLoggingOut).toBe(false);
+    expect(mockAssign).toHaveBeenCalledWith("/");
+    expect(mockRefresh).not.toHaveBeenCalled();
   });
 });
