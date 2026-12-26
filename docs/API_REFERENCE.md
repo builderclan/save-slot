@@ -34,6 +34,13 @@ Returns public campus events (`published`, `pending_report_verification`, and `c
 - **Query Params:** `originType` (`community | department | college`), `communityScope` (`internal | external`), `departmentId` *(UUID)*, `community` *(slug)*, `status`, `category`, `search`, `startDate` *(ISO date; filters `end_time >= startDate`)*, `endDate` *(ISO date; filters `start_time <= endDate`)*, `limit` (default `150`, max `300`), `offset`. Invalid `startDate` or `endDate` returns `400`. When neither date param is passed on a public request, defaults to a rolling window starting on the first day of the previous month (UTC).
 - **Privacy:** Never returns `draft`, `pending_stage2`, `pending_executive`, `rejected`, `needs_reschedule`, or budget/fund fields to unauthenticated or non-executive callers.
 
+### 2.1b `GET /api/events/feed.ics`
+
+Returns an RFC 5545 `text/calendar` subscription feed of public campus events (`published`, `pending_report_verification`, `completed`) from the start of the previous month onward (`LIMIT 300`, cached `s-maxage=300`).
+
+- **Query Params:** `originType` (`community | department | college`), `communityScope` (`internal | external`), `departmentId` *(UUID; `400` if invalid)*, `community` *(slug)*, `category`.
+- **Privacy:** Public events only; omits drafts, pending requests, budgets, and rejection details.
+
 ### 2.2 `GET /api/departments`, `GET /api/communities`, `GET /api/venues`
 
 - `GET /api/departments`: Active departments (`id`, `name`, `code`).

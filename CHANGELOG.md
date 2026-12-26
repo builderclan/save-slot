@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Public iCal Subscription Feed (`GET /api/events/feed.ics`)**: Added a public, filterable RFC 5545 `.ics` subscription endpoint (supporting `originType`, `communityScope`, `departmentId`, `community`, and `category`) and a **Subscribe** popover on the desktop notice board filter bar so students can copy the feed URL, open it via `webcal://`, or download `.ics`.
+
 ### Changed
 
 - **Modularized Server Reports Layer**: Split the 1,404-line `src/server/reports/index.ts` into focused modules (`shared.ts`, `closure.ts`, `dossier.ts`, `summary.ts`, `verify.ts`) with `index.ts` as a backward-compatible barrel re-export.
