@@ -70,7 +70,7 @@ export function FicReportsView({
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="sm:hidden px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50 active:scale-[0.98]"
+            className="sm:hidden px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50 active:scale-[0.98]"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -110,7 +110,7 @@ export function FicReportsView({
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50 active:scale-[0.98]"
+            className="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50 active:scale-[0.98]"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -211,14 +211,14 @@ export function FicReportsView({
                   <button
                     type="button"
                     onClick={() => onSelectEvent(ev)}
-                    className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98]"
+                    className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-[0.98]"
                   >
                     <Eye className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                     <span>Details</span>
                   </button>
                   <Link
                     href={`/reports/events/${ev.id}`}
-                    className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]"
+                    className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.98]"
                   >
                     <Printer className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                     <span>Dossier</span>
@@ -226,7 +226,7 @@ export function FicReportsView({
 
                   {isPending &&
                     (staleVerifiedReportIds.has(ev.id) ? (
-                      <span className="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 whitespace-nowrap">
+                      <span className="px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 whitespace-nowrap">
                         Saved (Refresh Queue)
                       </span>
                     ) : (
@@ -235,7 +235,7 @@ export function FicReportsView({
                           type="button"
                           disabled={isBusy}
                           onClick={() => onOpenRevision(ev)}
-                          className="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
+                          className="px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
                         >
                           <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Request Revision</span>
@@ -244,7 +244,7 @@ export function FicReportsView({
                           type="button"
                           disabled={isBusy}
                           onClick={() => onVerifyReport(ev)}
-                          className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
+                          className="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
                         >
                           <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{isBusy ? "Saving..." : "Verify Report"}</span>
