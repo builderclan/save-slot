@@ -98,22 +98,6 @@ export async function POST(request: Request) {
     const startDate = new Date(data.startTime);
     const endDate = new Date(data.endTime);
 
-    if (isSubmitting) {
-      const precheck = await withDbRetry((client) =>
-        validateSubmissionPreconditions(client, session, startDate)
-      );
-      if (!precheck.ok) {
-        return NextResponse.json(
-          {
-            error: precheck.error,
-            code: precheck.code,
-            ...(precheck.overdueReports ? { overdueReports: precheck.overdueReports } : {}),
-          },
-          { status: precheck.status }
-        );
-      }
-    }
-
     const primaryHost =
       data.originType === "community"
         ? { entityType: "community" as const, id: primaryCommunityId! }
@@ -131,6 +115,23 @@ export async function POST(request: Request) {
 
     const result = await withDbRetry((client) =>
       client.transaction(async (tx) => {
+        if (isSubmitting) {
+          const precheck = await validateSubmissionPreconditions(
+            tx,
+            session,
+            startDate
+          );
+          if (!precheck.ok) {
+            return {
+              ok: false as const,
+              status: precheck.status,
+              error: precheck.error,
+              code: precheck.code,
+              overdueReports: precheck.overdueReports,
+            };
+          }
+        }
+
         const missingErr = await verifyHostEntitiesExist(tx, [primaryHost, ...data.coHosts]);
         if (missingErr) {
           return { ok: false as const, status: 404, error: missingErr };
@@ -229,7 +230,16 @@ export async function POST(request: Request) {
     );
 
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: result.status });
+      return NextResponse.json(
+        {
+          error: result.error,
+          ...("code" in result && result.code ? { code: result.code } : {}),
+          ...("overdueReports" in result && result.overdueReports
+            ? { overdueReports: result.overdueReports }
+            : {}),
+        },
+        { status: result.status }
+      );
     }
 
     safeRevalidatePath("/lead");
