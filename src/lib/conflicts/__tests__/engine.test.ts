@@ -204,14 +204,19 @@ describe("Conflict Detection Engine v2 (checkEventConflicts)", () => {
 
   it("uses calendar-day notice so 7 calendar days in advance is compliant", async () => {
     const calendarDate = addDays(new Date(), 7);
-    calendarDate.setHours(8, 0, 0, 0);
+    calendarDate.setUTCHours(8, 0, 0, 0);
     const startTime = calendarDate.toISOString();
-    calendarDate.setHours(10, 0, 0, 0);
+    calendarDate.setUTCHours(10, 0, 0, 0);
     const endTime = calendarDate.toISOString();
 
     queueQueryResults([mockVenue], []);
 
-    const result = await checkEventConflicts({ venueId, startTime, endTime });
+    const result = await checkEventConflicts({
+      venueId,
+      startTime,
+      endTime,
+      schedulingPolicy: { timezone: "UTC" },
+    });
 
     expect(result.hasLeadTimeViolation).toBe(false);
     expect(result.leadTimeDays).toBe(7);
