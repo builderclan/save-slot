@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { getGoogleCalendarUrl, downloadIcsFile, escapeIcsText } from "../calendar-export";
+import {
+  getGoogleCalendarUrl,
+  downloadIcsFile,
+  escapeIcsText,
+  buildIcsFeed,
+} from "../calendar-export";
 import { CampusEvent } from "@/types/database";
 
 describe("Calendar Export Utility (src/lib/calendar-export.ts)", () => {
@@ -127,6 +132,30 @@ describe("Calendar Export Utility (src/lib/calendar-export.ts)", () => {
 
     it("returns plain text unchanged when no special characters exist", () => {
       expect(escapeIcsText("Annual Tech Fest 2026")).toBe("Annual Tech Fest 2026");
+    });
+  });
+
+  describe("buildIcsFeed", () => {
+    it("builds a multi-event RFC 5545 calendar feed with CRLF endings and safe URLs", () => {
+      const unsafeEvent: CampusEvent = {
+        ...sampleEvent,
+        id: "event-uuid-5678",
+        external_registration_url: "javascript:alert(1)",
+      };
+      const feed = buildIcsFeed([sampleEvent, unsafeEvent], {
+        calendarName: "AISAT CSE Events",
+        timezone: "Asia/Kolkata",
+        now: new Date("2026-10-01T00:00:00.000Z"),
+      });
+
+      expect(feed).toContain("BEGIN:VCALENDAR\r\n");
+      expect(feed).toContain("X-WR-CALNAME:AISAT CSE Events\r\n");
+      expect(feed).toContain("X-WR-TIMEZONE:Asia/Kolkata\r\n");
+      expect(feed).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT6H\r\n");
+      expect(feed).toContain("URL:https://campus.edu/register/summit\r\n");
+      expect(feed).not.toContain("javascript:");
+      expect(feed.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+      expect(feed.endsWith("END:VCALENDAR\r\n")).toBe(true);
     });
   });
 });
