@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, POST, PATCH } from "../route";
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
 
@@ -71,7 +71,7 @@ vi.mock("@/lib/db", () => {
   };
 });
 
-import { getCurrentUser, type AuthSession } from "@/lib/auth";
+import { getCurrentUser, type AuthSession } from "@/server/auth";
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
 

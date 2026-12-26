@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser } from "@/server/auth";
 import { checkEventConflicts, type SchedulingPolicy } from "@/lib/conflicts/engine";
 import { DEFAULT_SCHEDULING_POLICY } from "@/lib/conflicts/timezone";
 import { ConflictCheckSchema } from "@/lib/validations";

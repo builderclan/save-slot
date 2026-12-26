@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { asc, desc, eq, inArray, or } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@/db/schema";
@@ -168,7 +169,7 @@ export function slugifyTitle(text: string): string {
     .replace(/[^\w\s-]/g, "")
     .replace(/[\s_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `${base || "campus-event"}-${Date.now().toString().slice(-4)}`;
+  return `${base || "campus-event"}-${randomBytes(3).toString("hex")}`;
 }
 
 export async function fetchWorkspaceEvents(client: DbClientOrTx, session: AuthSession) {

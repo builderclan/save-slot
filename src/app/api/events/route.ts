@@ -9,7 +9,7 @@ import {
   users,
   communityMembers,
 } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser } from "@/server/auth";
 import { formatCampusEvent, formatPublicCampusEvent } from "@/db/adapters";
 import { escapeLikePattern } from "@/lib/utils";
 import {

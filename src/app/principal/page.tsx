@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser } from "@/server/auth";
 import { redirect } from "next/navigation";
 import { withDbRetry } from "@/lib/db";
 import {
