@@ -119,7 +119,7 @@ export async function GET(request: Request) {
             logoUrl: communities.logoUrl,
             leadName: sql<
               string | null
-            >`(SELECT u.full_name FROM ${communityMembers} cm JOIN ${users} u ON u.id = cm.user_id WHERE cm.community_id = ${communities.id} AND cm.role = 'lead' LIMIT 1)`,
+            >`(SELECT u.full_name FROM ${communityMembers} cm JOIN ${users} u ON u.id = cm.user_id WHERE cm.community_id = ${communities.id} AND cm.role = 'lead' AND cm.status = 'active' LIMIT 1)`,
           },
           department: {
             id: departments.id,

@@ -105,7 +105,10 @@ function resolveSslConfig(): { rejectUnauthorized: boolean; ca?: string } {
       : Buffer.from(rawCa, "base64").toString("utf8");
     return { ca, rejectUnauthorized: true };
   }
-  const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
+  const rejectUnauthorized =
+    process.env.DB_SSL_REJECT_UNAUTHORIZED === "true" ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false");
   return { rejectUnauthorized };
 }
 

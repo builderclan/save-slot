@@ -89,8 +89,10 @@ describe("Admin Users API (/api/admin/users)", () => {
         return {
           from: () => ({
             innerJoin: () => ({
-              groupBy: () => ({
-                as: () => ({}),
+              where: () => ({
+                groupBy: () => ({
+                  as: () => ({}),
+                }),
               }),
             }),
           }),

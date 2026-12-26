@@ -134,8 +134,10 @@ describe("Admin User Details API (/api/admin/users/[id])", () => {
         return {
           from: () => ({
             innerJoin: () => ({
-              groupBy: () => ({
-                as: () => ({}),
+              where: () => ({
+                groupBy: () => ({
+                  as: () => ({}),
+                }),
               }),
             }),
           }),
