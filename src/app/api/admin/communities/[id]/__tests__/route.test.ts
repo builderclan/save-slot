@@ -58,10 +58,32 @@ function makeSession(role: AuthSession["profile"]["role"]): AuthSession {
 }
 
 describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
-  const mockParams = Promise.resolve({ id: "comm-uuid-1" });
+  const communityId = "33333333-3333-4333-a333-333333333333";
+  const mockParams = Promise.resolve({ id: communityId });
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("returns 400 on GET, PATCH, and DELETE for an invalid UUID", async () => {
+    mockGetCurrentUser
+      .mockResolvedValueOnce(makeSession("admin"))
+      .mockResolvedValueOnce(makeSession("admin"))
+      .mockResolvedValueOnce(makeSession("admin"));
+    const invalidParams = Promise.resolve({ id: "not-a-uuid" });
+
+    expect((await GET(new Request("http://localhost"), { params: invalidParams })).status).toBe(400);
+    expect(
+      (
+        await PATCH(new Request("http://localhost", { method: "PATCH", body: JSON.stringify({}) }), {
+          params: invalidParams,
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (await DELETE(new Request("http://localhost", { method: "DELETE" }), { params: invalidParams }))
+        .status
+    ).toBe(400);
   });
 
   it("blocks unauthorized users on GET", async () => {
@@ -223,14 +245,25 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
 
   it("updates community scope, code, and FIC assignments on PATCH", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
-    mockSelect.mockReturnValue({
-      from: () => ({
-        where: () => ({
-          limit: vi.fn().mockResolvedValue([
-            { id: "comm-uuid-1", name: "Coding Club", slug: "coding-club", code: "CC" },
-          ]),
+    let outerSelectCall = 0;
+    mockSelect.mockImplementation(() => {
+      outerSelectCall++;
+      if (outerSelectCall === 1) {
+        return {
+          from: () => ({
+            where: () => ({
+              limit: vi.fn().mockResolvedValue([
+                { id: communityId, name: "Coding Club", slug: "coding-club", code: "CC" },
+              ]),
+            }),
+          }),
+        };
+      }
+      return {
+        from: () => ({
+          where: vi.fn().mockResolvedValue([{ id: "11111111-1111-4111-a111-111111111111" }]),
         }),
-      }),
+      };
     });
 
     const mockTxUpdate = vi.fn().mockReturnValue({
@@ -290,14 +323,25 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
     const leadId = "11111111-1111-4111-a111-111111111111";
     const ficId = "22222222-2222-4222-a222-222222222222";
 
-    mockSelect.mockReturnValue({
-      from: () => ({
-        where: () => ({
-          limit: vi.fn().mockResolvedValue([
-            { id: "comm-uuid-1", name: "Coding Club", slug: "coding-club", code: "CC" },
-          ]),
+    let outerSelectCall = 0;
+    mockSelect.mockImplementation(() => {
+      outerSelectCall++;
+      if (outerSelectCall === 1) {
+        return {
+          from: () => ({
+            where: () => ({
+              limit: vi.fn().mockResolvedValue([
+                { id: communityId, name: "Coding Club", slug: "coding-club", code: "CC" },
+              ]),
+            }),
+          }),
+        };
+      }
+      return {
+        from: () => ({
+          where: vi.fn().mockResolvedValue([{ id: leadId }, { id: ficId }]),
         }),
-      }),
+      };
     });
 
     let txSelectCall = 0;
@@ -349,7 +393,7 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
     ]);
   });
 
-  it("prevents deletion when active events belong to the community", async () => {
+  it("prevents deletion when any event references the community", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
 
     let selectCount = 0;
@@ -359,14 +403,14 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
         return {
           from: () => ({
             where: () => ({
-              for: vi.fn().mockResolvedValue([{ id: "comm-uuid-1" }]),
+              for: vi.fn().mockResolvedValue([{ id: communityId }]),
             }),
           }),
         };
       }
       return {
         from: () => ({
-          where: vi.fn().mockResolvedValue([{ id: "ev-1" }]),
+          where: vi.fn().mockResolvedValue([{ count: 1 }]),
         }),
       };
     });
@@ -378,10 +422,10 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
     });
     expect(res.status).toBe(400);
     const data = await res.json();
-    expect(data.error).toContain("active or pending event(s)");
+    expect(data.error).toContain("event(s) reference this community");
   });
 
-  it("deletes community cleanly when no active events exist", async () => {
+  it("prevents deletion when co-host approval records reference the community", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
 
     let selectCount = 0;
@@ -391,14 +435,53 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
         return {
           from: () => ({
             where: () => ({
-              for: vi.fn().mockResolvedValue([{ id: "comm-uuid-1" }]),
+              for: vi.fn().mockResolvedValue([{ id: communityId }]),
+            }),
+          }),
+        };
+      }
+      if (selectCount === 2) {
+        return {
+          from: () => ({
+            where: vi.fn().mockResolvedValue([{ count: 0 }]),
+          }),
+        };
+      }
+      return {
+        from: () => ({
+          where: vi.fn().mockResolvedValue([{ count: 2 }]),
+        }),
+      };
+    });
+
+    mockTransaction.mockImplementation(async (cb) => cb({ select: mockTxSelect }));
+
+    const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
+      params: mockParams,
+    });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain("co-host approval record(s)");
+  });
+
+  it("deletes community cleanly when no events or co-host approvals reference it", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+
+    let selectCount = 0;
+    const mockTxSelect = vi.fn().mockImplementation(() => {
+      selectCount++;
+      if (selectCount === 1) {
+        return {
+          from: () => ({
+            where: () => ({
+              for: vi.fn().mockResolvedValue([{ id: communityId }]),
             }),
           }),
         };
       }
       return {
         from: () => ({
-          where: vi.fn().mockResolvedValue([]),
+          where: vi.fn().mockResolvedValue([{ count: 0 }]),
         }),
       };
     });
@@ -416,6 +499,6 @@ describe("Admin Community [id] API (/api/admin/communities/[id])", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.success).toBe(true);
-    expect(mockTxDelete).toHaveBeenCalledTimes(3);
+    expect(mockTxDelete).toHaveBeenCalledTimes(2);
   });
 });

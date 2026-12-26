@@ -3,12 +3,14 @@ import { POST, clearLoginAttemptsForTesting } from "../route";
 import type { AuthSession } from "@/server/auth";
 
 const mockSignInWithPassword = vi.fn();
+const mockSignOut = vi.fn();
 const mockResolveAuthSessionForUser = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(() => ({
     auth: {
       signInWithPassword: mockSignInWithPassword,
+      signOut: mockSignOut,
     },
   })),
 }));
@@ -123,20 +125,27 @@ describe("POST /api/auth/login (v1.0.0)", () => {
     expect(data.error).toBe("Invalid email or password");
   });
 
-  it("returns 403 when user profile is inactive or not provisioned", async () => {
+  it("signs out, preserves rate limit bucket, and returns 403 when user profile is inactive or not provisioned", async () => {
+    const pairKey = "login:pair:192.168.1.50:old@aisat.ac.in";
+    bucketCounts.set(pairKey, 2);
+
     mockSignInWithPassword.mockResolvedValueOnce({
       data: { user: { id: "u-inactive", email: "old@aisat.ac.in" } },
       error: null,
     });
     mockResolveAuthSessionForUser.mockResolvedValueOnce(null);
+    mockSignOut.mockRejectedValueOnce(new Error("transient signOut error"));
 
     const req = new Request("http://localhost/api/auth/login", {
       method: "POST",
+      headers: { "x-forwarded-for": "192.168.1.50" },
       body: JSON.stringify({ email: "old@aisat.ac.in", password: "Password123!" }),
     });
 
     const res = await POST(req);
     expect(res.status).toBe(403);
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(bucketCounts.get(pairKey)).toBe(2);
     const data = await res.json();
     expect(data.error).toContain("Account is inactive or not provisioned");
   });

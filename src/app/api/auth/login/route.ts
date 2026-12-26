@@ -67,16 +67,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
     }
 
-    // Clear only the IP+email bucket so valid logins do not reset IP-level spray tracking
-    await clearAuthRateLimit(pairKey);
-
     const session = await resolveAuthSessionForUser(authData.user.id, authData.user.email);
     if (!session) {
+      try {
+        await supabase.auth.signOut();
+      } catch (signOutErr) {
+        console.warn("[POST /api/auth/login] signOut after inactive rejection failed:", signOutErr);
+      }
       return NextResponse.json(
         { error: "Account is inactive or not provisioned. Please contact Campus Admin." },
         { status: 403 }
       );
     }
+
+    // Clear only the IP+email bucket so valid logins do not reset IP-level spray tracking
+    await clearAuthRateLimit(pairKey);
 
     const redirectUrl = getDefaultRedirectPath(session);
 

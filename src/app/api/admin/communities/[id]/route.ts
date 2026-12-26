@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
-import { communities, communityMembers, users, events } from "@/db/schema";
+import { communities, communityMembers, users, events, eventStage2Approvals } from "@/db/schema";
 import { formatCommunity, formatAdminCommunity } from "@/db/adapters";
-import { UpdateCommunityFullSchema } from "@/lib/validations";
+import { isValidUuid, UpdateCommunityFullSchema } from "@/lib/validations";
 import { and, eq, ne, inArray, asc, desc, sql } from "drizzle-orm";
 
 export async function GET(
@@ -20,6 +20,9 @@ export async function GET(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid community ID" }, { status: 400 });
+    }
 
     const [[community], ficRows, memberRows, eventRows] = await withDbRetry(async (client) => {
       const leadSubquery = client
@@ -152,6 +155,9 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid community ID" }, { status: 400 });
+    }
     const body = await request.json().catch(() => null);
     const parsed = UpdateCommunityFullSchema.safeParse(body);
 
@@ -208,14 +214,38 @@ export async function PATCH(
         client
           .select({ id: users.id })
           .from(users)
-          .where(and(eq(users.id, leadUserId), eq(users.role, "lead")))
+          .where(and(eq(users.id, leadUserId), eq(users.role, "lead"), eq(users.isActive, true)))
           .limit(1)
       );
       if (!leadUserCheck) {
         return NextResponse.json(
-          { error: "Assigned lead user must exist and hold a Student Lead account." },
+          { error: "Assigned lead user must exist, be active, and hold a Student Lead account." },
           { status: 400 }
         );
+      }
+    }
+
+    if (ficUserIds && ficUserIds.length > 0) {
+      const candidateFics = [...new Set(ficUserIds.filter(Boolean))];
+      if (candidateFics.length > 0) {
+        const validFics = await withDbRetry((client) =>
+          client
+            .select({ id: users.id })
+            .from(users)
+            .where(
+              and(
+                inArray(users.id, candidateFics),
+                eq(users.isActive, true),
+                inArray(users.role, ["fic", "staff", "hod"])
+              )
+            )
+        );
+        if (validFics.length !== candidateFics.length) {
+          return NextResponse.json(
+            { error: "One or more assigned FIC users must exist, be active, and hold a faculty role (FIC, Staff, or HOD)." },
+            { status: 400 }
+          );
+        }
       }
     }
 
@@ -357,6 +387,9 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid community ID" }, { status: 400 });
+    }
 
     const result = await withDbRetry(async (client) => {
       return await client.transaction(async (tx) => {
@@ -370,29 +403,32 @@ export async function DELETE(
           return { status: 404, error: "Community not found" } as const;
         }
 
-        const activeEvents = await tx
-          .select({ id: events.id })
+        const [eventCountRow] = await tx
+          .select({ count: sql<number>`COUNT(*)::int`.mapWith(Number) })
           .from(events)
-          .where(
-            and(
-              eq(events.communityId, id),
-              inArray(events.status, [
-                "pending_stage2",
-                "pending_executive",
-                "published",
-                "pending_report_verification",
-              ])
-            )
-          );
+          .where(eq(events.communityId, id));
+        const eventCount = Number(eventCountRow?.count ?? 0);
 
-        if (activeEvents.length > 0) {
+        if (eventCount > 0) {
           return {
             status: 400,
-            error: `Cannot delete community: ${activeEvents.length} active or pending event(s) belong to it.`,
+            error: `Cannot delete community: ${eventCount} event(s) reference this community.`,
           } as const;
         }
 
-        await tx.delete(events).where(eq(events.communityId, id));
+        const [stage2CountRow] = await tx
+          .select({ count: sql<number>`COUNT(*)::int`.mapWith(Number) })
+          .from(eventStage2Approvals)
+          .where(eq(eventStage2Approvals.communityId, id));
+        const stage2Count = Number(stage2CountRow?.count ?? 0);
+
+        if (stage2Count > 0) {
+          return {
+            status: 400,
+            error: `Cannot delete community: ${stage2Count} co-host approval record(s) reference this community.`,
+          } as const;
+        }
+
         await tx.delete(communityMembers).where(eq(communityMembers.communityId, id));
         await tx.delete(communities).where(eq(communities.id, id));
 

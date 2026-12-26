@@ -151,8 +151,37 @@ describe("Admin Communities API (/api/admin/communities)", () => {
     expect(data.error).toContain("Student Lead");
   });
 
+  it("rejects nonexistent or inactive ficUserIds on POST", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: vi.fn().mockResolvedValue([]),
+      }),
+    });
+
+    const res = await POST(
+      new Request("http://localhost/api/admin/communities", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Robotics Club",
+          category: "Tech",
+          scope: "internal",
+          ficUserIds: ["22222222-2222-4222-a222-222222222222"],
+        }),
+      })
+    );
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain("FIC");
+  });
+
   it("creates community with scope, code, lead, and multi-FIC links on POST", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: vi.fn().mockResolvedValue([{ id: "22222222-2222-4222-a222-222222222222" }]),
+      }),
+    });
 
     const mockTxInsert = vi.fn().mockImplementation(() => ({
       values: () => ({
