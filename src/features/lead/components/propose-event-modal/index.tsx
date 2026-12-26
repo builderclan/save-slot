@@ -57,7 +57,9 @@ export function ProposeEventModal({
   onClose,
   onSuccess,
 }: ProposeEventModalProps) {
-  const isEditMode = mode === "edit" || !!initialEvent;
+  const isEditMode =
+    mode === "edit" || (mode !== "duplicate" && Boolean(initialEvent));
+  const isDuplicateMode = mode === "duplicate" && Boolean(initialEvent);
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [isDirty, setIsDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -91,9 +93,10 @@ export function ProposeEventModal({
       .filter((ch) => Boolean(ch.id))
   );
 
-  const initDate = initialEvent
-    ? format(parseISO(initialEvent.start_time), "yyyy-MM-dd")
-    : format(addDays(new Date(), 8), "yyyy-MM-dd");
+  const initDate =
+    isEditMode && initialEvent
+      ? format(parseISO(initialEvent.start_time), "yyyy-MM-dd")
+      : format(addDays(new Date(), 8), "yyyy-MM-dd");
   const initStartTime = initialEvent
     ? format(parseISO(initialEvent.start_time), "HH:mm")
     : "14:00";
@@ -105,7 +108,11 @@ export function ProposeEventModal({
       format(parseISO(initialEvent.start_time), "yyyy-MM-dd")
     : false;
 
-  const [title, setTitle] = useState(initialEvent?.title || "");
+  const [title, setTitle] = useState(
+    isDuplicateMode && initialEvent
+      ? `${initialEvent.title.slice(0, 248)} (Copy)`
+      : initialEvent?.title || ""
+  );
   const [category, setCategory] = useState<EventCategory>(initialEvent?.category || "Tech");
   const [audience, setAudience] = useState<EventAudience>(() =>
     initialEvent?.audience ??
@@ -216,7 +223,7 @@ export function ProposeEventModal({
           endTime: endIso,
           category,
           audience,
-          excludeEventId: initialEvent?.id,
+          excludeEventId: isEditMode ? initialEvent?.id : undefined,
         });
 
         if (isCurrent) {
@@ -242,7 +249,7 @@ export function ProposeEventModal({
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [venueId, dateStr, startTimeStr, endTimeStr, endsNextDay, hasInvalidDuration, category, audience, initialEvent?.id, getIsoTimestamps, conflictRetryKey]);
+  }, [venueId, dateStr, startTimeStr, endTimeStr, endsNextDay, hasInvalidDuration, category, audience, isEditMode, initialEvent?.id, getIsoTimestamps, conflictRetryKey]);
 
   const applySafeSlot = (slot: SafeSlotSuggestion) => {
     const start = new Date(slot.start_time);
@@ -377,7 +384,7 @@ export function ProposeEventModal({
         action,
       };
 
-      if (initialEvent) {
+      if (isEditMode && initialEvent) {
         await workspaceApi.update(initialEvent.id, payload);
       } else {
         await workspaceApi.propose(payload);

@@ -39,6 +39,7 @@ export interface LeadEventsListProps {
   onClearSearch?: () => void;
   onSelectEvent?: (event: CampusEvent) => void;
   onEdit: (event: CampusEvent) => void;
+  onDuplicate?: (event: CampusEvent) => void;
   onWithdraw: (event: CampusEvent) => void;
   onShowRejectionNotice?: (event: CampusEvent) => void;
   onSubmitDraft?: (event: CampusEvent) => void;
@@ -163,6 +164,7 @@ export function LeadEventsList({
   onClearSearch,
   onSelectEvent,
   onEdit,
+  onDuplicate,
   onWithdraw,
   onShowRejectionNotice,
   onSubmitDraft,
@@ -505,6 +507,7 @@ export function LeadEventsList({
                 event={ev}
                 canManage={canManage}
                 onEdit={onEdit}
+                onDuplicate={onDuplicate}
                 onWithdraw={onWithdraw}
                 onCancelPublished={onCancelPublished}
                 onShowRejectionNotice={onShowRejectionNotice}
