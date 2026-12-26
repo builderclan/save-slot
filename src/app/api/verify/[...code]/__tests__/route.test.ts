@@ -89,4 +89,12 @@ describe("GET /api/verify/[...code]", () => {
     expect(res.headers.get("Retry-After")).toBe("45");
     expect(getPublicVerifyPayload).not.toHaveBeenCalled();
   });
+
+  it("returns 400 when reference code contains malformed percent-encoding", async () => {
+    const res = await GET(new Request("http://localhost/api/verify/BAD"), {
+      params: Promise.resolve({ code: ["%E0%A4%A"] }),
+    });
+    expect(res.status).toBe(400);
+    expect(getPublicVerifyPayload).not.toHaveBeenCalled();
+  });
 });

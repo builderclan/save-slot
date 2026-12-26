@@ -28,7 +28,15 @@ export async function GET(
     }
 
     const { code } = await params;
-    const refCode = code.map((s) => decodeURIComponent(s)).join("/");
+    let refCode: string;
+    try {
+      refCode = code.map((s) => decodeURIComponent(s)).join("/");
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid reference code encoding" },
+        { status: 400 }
+      );
+    }
     const result = await getPublicVerifyPayload(refCode);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

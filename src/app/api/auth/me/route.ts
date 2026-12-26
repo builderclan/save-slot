@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 
 export async function GET() {
   const session = await getCurrentUser();
   if (!session) {
     return NextResponse.json(
       { authenticated: false, user: null },
-      { status: 200 },
+      { status: 200, headers: PRIVATE_NO_STORE_HEADERS },
     );
   }
 
@@ -33,5 +34,5 @@ export async function GET() {
       hodDepartments: session.hodDepartments,
       teamDepartments: session.teamDepartments ?? [],
     },
-  });
+  }, { headers: PRIVATE_NO_STORE_HEADERS });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getCurrentUser, AuthSession } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { formatCampusEvent, formatDepartment } from "@/db/adapters";
 import {
@@ -134,12 +135,21 @@ function hasStage2ScopeAccess(session: AuthSession, scope: "hod" | "fic"): boole
 
 export async function handleStage2QueueGet(scope: "hod" | "fic") {
   const session = await getCurrentUser();
-  if (!session || !hasStage2ScopeAccess(session, scope)) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+  if (!hasStage2ScopeAccess(session, scope)) {
+    return NextResponse.json(
+      { error: "Unauthorized access" },
+      { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+    );
   }
 
   const data = await fetchStage2QueueForSession(session, scope);
-  return NextResponse.json(data);
+  return NextResponse.json(data, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function handleStage2DecisionPost(
@@ -149,8 +159,17 @@ export async function handleStage2DecisionPost(
   decision: "approve" | "reject"
 ) {
   const session = await getCurrentUser();
-  if (!session || !hasStage2ScopeAccess(session, scope)) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+  if (!hasStage2ScopeAccess(session, scope)) {
+    return NextResponse.json(
+      { error: "Unauthorized access" },
+      { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+    );
   }
   if (!isValidUuid(eventId)) {
     return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });

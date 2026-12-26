@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import {
   communityMembers,
@@ -137,7 +138,7 @@ export async function GET() {
       communities: commRows.map(formatCommunity),
       venues: venueRows.map(formatVenue),
       staffUsers: staffRows.map(formatUser),
-    });
+    }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/principal/queue] Error:", err);
     return NextResponse.json(
