@@ -33,7 +33,7 @@ export default async function InternalEventDetailPage({ params }: PageProps) {
   const { id } = await params;
   const session = await getCurrentUser();
   if (!session) {
-    redirect(`/login?next=/events/${id}`);
+    redirect(`/login?returnTo=/events/${id}`);
   }
 
   const result = await getDossierPayload(id, session);
