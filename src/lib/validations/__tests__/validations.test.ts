@@ -227,10 +227,11 @@ describe("Zod Validation Schemas", () => {
     it("accepts valid statuses", () => {
       expect(UpdateEventStatusSchema.safeParse({ status: "published" }).success).toBe(true);
       expect(UpdateEventStatusSchema.safeParse({ status: "rejected", rejectionReason: "Venue booked" }).success).toBe(true);
-      expect(UpdateEventStatusSchema.safeParse({ status: "pending_executive" }).success).toBe(true);
     });
 
-    it("rejects invalid status values", () => {
+    it("rejects invalid and unsupported status values", () => {
+      expect(UpdateEventStatusSchema.safeParse({ status: "pending_executive" }).success).toBe(false);
+      expect(UpdateEventStatusSchema.safeParse({ status: "pending" }).success).toBe(false);
       expect(UpdateEventStatusSchema.safeParse({ status: "approved" }).success).toBe(false);
       expect(UpdateEventStatusSchema.safeParse({ status: "draft" }).success).toBe(false);
       expect(UpdateEventStatusSchema.safeParse({ status: "unknown" }).success).toBe(false);
@@ -321,17 +322,25 @@ describe("Zod Validation Schemas", () => {
       expect(result.success).toBe(true);
     });
 
-    it("rejects passwords shorter than 6 characters", () => {
-      const result = CreateUserSchema.safeParse({
+    it("rejects passwords shorter than 10 characters or longer than 128", () => {
+      const tooShort = CreateUserSchema.safeParse({
         fullName: "Student Lead",
         email: "lead@campus.edu",
-        password: "12345",
+        password: "short1234",
         role: "lead",
       });
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues[0]?.message).toContain("at least 6 characters");
+      expect(tooShort.success).toBe(false);
+      if (!tooShort.success) {
+        expect(tooShort.error.issues[0]?.message).toContain("at least 10 characters");
       }
+
+      const tooLong = CreateUserSchema.safeParse({
+        fullName: "Student Lead",
+        email: "lead@campus.edu",
+        password: "a".repeat(129),
+        role: "lead",
+      });
+      expect(tooLong.success).toBe(false);
     });
 
     it("accepts all v1.0.0 faculty and student roles (hod, fic, staff, lead)", () => {
@@ -388,7 +397,7 @@ describe("Zod Validation Schemas", () => {
   });
 
   describe("ResetPasswordSchema", () => {
-    it("accepts valid matching passwords of 6+ characters", () => {
+    it("accepts valid matching passwords of 10+ characters", () => {
       const result = ResetPasswordSchema.safeParse({
         password: "newSecurePassword123",
         confirmPassword: "newSecurePassword123",
@@ -396,14 +405,14 @@ describe("Zod Validation Schemas", () => {
       expect(result.success).toBe(true);
     });
 
-    it("rejects passwords shorter than 6 characters", () => {
+    it("rejects passwords shorter than 10 characters", () => {
       const result = ResetPasswordSchema.safeParse({
-        password: "12345",
-        confirmPassword: "12345",
+        password: "short1234",
+        confirmPassword: "short1234",
       });
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.issues[0]?.message).toContain("at least 6 characters");
+        expect(result.error.issues[0]?.message).toContain("at least 10 characters");
       }
     });
 
@@ -491,6 +500,18 @@ describe("Zod Validation Schemas", () => {
         campusCloseTime: null,
       });
       expect(bothCleared.success).toBe(true);
+    });
+
+    it("validates IANA timezones in college settings", () => {
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({ timezone: "Asia/Kolkata" }).success
+      ).toBe(true);
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({ timezone: "UTC" }).success
+      ).toBe(true);
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({ timezone: "Not/A_Timezone" }).success
+      ).toBe(false);
     });
   });
 });

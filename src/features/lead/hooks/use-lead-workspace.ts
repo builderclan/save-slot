@@ -1,22 +1,159 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { parseISO } from "date-fns";
 import type {
   CampusEvent,
   Community,
   Department,
   Venue,
 } from "@/types/database";
-import type { StatusFilter, SortOption } from "../components";
 import { workspaceApi, type OverdueReportNotice } from "@/features/events/api";
 import { venuesApi } from "@/features/venues/api";
 import { useAuth, type AuthUser } from "@/context/auth-context";
 
-const isValidStatus = (s: string | null): s is StatusFilter =>
-  s === "published" || s === "pending" || s === "rejected" || s === "all";
+export type LeadStatusFilter =
+  | "all"
+  | "action"
+  | "pending"
+  | "published"
+  | "draft"
+  | "completed"
+  | "cancelled";
 
-const isValidSort = (s: string | null): s is SortOption =>
+export type LeadSortOption =
+  | "priority"
+  | "date-desc"
+  | "date-asc"
+  | "created-desc"
+  | "title-asc";
+
+export type LeadEventGroup = "action" | "active" | "past";
+
+export function isReportDue(
+  event: Pick<CampusEvent, "status" | "report" | "end_time">,
+  now: number = Date.now(),
+): boolean {
+  if (event.status !== "published" || event.report) return false;
+  return parseISO(event.end_time).getTime() <= now;
+}
+
+export function isActionRequired(
+  event: Pick<CampusEvent, "status" | "report" | "end_time">,
+  now: number = Date.now(),
+): boolean {
+  return (
+    event.status === "rejected" ||
+    event.status === "needs_reschedule" ||
+    isReportDue(event, now)
+  );
+}
+
+export function getEventGroup(
+  event: Pick<CampusEvent, "status" | "report" | "end_time">,
+  now: number = Date.now(),
+): LeadEventGroup {
+  if (isActionRequired(event, now)) return "action";
+  if (
+    event.status === "completed" ||
+    event.status === "cancelled" ||
+    (event.status === "published" && parseISO(event.end_time).getTime() <= now)
+  ) {
+    return "past";
+  }
+  return "active";
+}
+
+export function matchesStatusFilter(
+  event: Pick<CampusEvent, "status" | "report" | "end_time">,
+  filter: LeadStatusFilter,
+  now: number = Date.now(),
+): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "action":
+      return isActionRequired(event, now);
+    case "pending":
+      return (
+        event.status === "pending_stage2" ||
+        event.status === "pending_executive" ||
+        event.status === "pending_report_verification"
+      );
+    case "published":
+      return event.status === "published";
+    case "draft":
+      return event.status === "draft";
+    case "completed":
+      return event.status === "completed";
+    case "cancelled":
+      return event.status === "cancelled";
+    default:
+      return true;
+  }
+}
+
+export function compareEventsBySort(
+  a: CampusEvent,
+  b: CampusEvent,
+  sortBy: LeadSortOption,
+  now: number = Date.now(),
+): number {
+  const startA = new Date(a.start_time).getTime();
+  const startB = new Date(b.start_time).getTime();
+  const createdA = new Date(a.created_at || a.start_time).getTime();
+  const createdB = new Date(b.created_at || b.start_time).getTime();
+
+  switch (sortBy) {
+    case "priority": {
+      const groupRank: Record<LeadEventGroup, number> = {
+        action: 0,
+        active: 1,
+        past: 2,
+      };
+      const ga = getEventGroup(a, now);
+      const gb = getEventGroup(b, now);
+      if (groupRank[ga] !== groupRank[gb]) {
+        return groupRank[ga] - groupRank[gb];
+      }
+      if (ga === "active") {
+        // Upcoming & in-review: soonest first so imminent events sit at top
+        return startA - startB || createdB - createdA;
+      }
+      return startB - startA || createdB - createdA;
+    }
+    case "date-desc":
+      return startB - startA || createdB - createdA;
+    case "date-asc":
+      return startA - startB || createdA - createdB;
+    case "created-desc":
+      return createdB - createdA || startB - startA;
+    case "title-asc":
+      return a.title.localeCompare(b.title);
+    default:
+      return startB - startA || createdB - createdA;
+  }
+}
+
+const parseStatusParam = (s: string | null): LeadStatusFilter => {
+  if (s === "rejected") return "action"; // Backwards-compatible bookmark support
+  if (
+    s === "all" ||
+    s === "action" ||
+    s === "pending" ||
+    s === "published" ||
+    s === "draft" ||
+    s === "completed" ||
+    s === "cancelled"
+  ) {
+    return s;
+  }
+  return "all";
+};
+
+const isValidSort = (s: string | null): s is LeadSortOption =>
+  s === "priority" ||
   s === "date-desc" ||
   s === "date-asc" ||
   s === "created-desc" ||
@@ -70,25 +207,30 @@ export function useLeadWorkspace() {
   const [allCommunities, setAllCommunities] = useState<Community[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedCommunityId, setSelectedCommunityId] = useState<string | null>(
-    null,
-  );
-
+  const initialClubParam = searchParams.get("club");
   const initialStatusParam = searchParams.get("status");
+  const initialCategoryParam = searchParams.get("category");
+  const initialSearchParam = searchParams.get("q");
   const initialSortParam = searchParams.get("sort");
+  const detailEventId = searchParams.get("event");
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
-    isValidStatus(initialStatusParam) ? initialStatusParam : "all",
+  const [selectedCommunityId, setSelectedCommunityIdState] = useState<
+    string | null
+  >(initialClubParam);
+
+  const [statusFilter, setStatusFilter] = useState<LeadStatusFilter>(
+    parseStatusParam(initialStatusParam),
   );
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<SortOption>(
-    isValidSort(initialSortParam) ? initialSortParam : "date-desc",
+  const [categoryFilter, setCategoryFilterState] = useState<string>(
+    initialCategoryParam || "all",
+  );
+  const [searchQuery, setSearchQueryState] = useState(initialSearchParam || "");
+  const [sortBy, setSortByState] = useState<LeadSortOption>(
+    isValidSort(initialSortParam) ? initialSortParam : "priority",
   );
 
   const [isProposeOpen, setIsProposeOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CampusEvent | null>(null);
-  const [previewEvent, setPreviewEvent] = useState<CampusEvent | null>(null);
   const [selectedRejectedEvent, setSelectedRejectedEvent] =
     useState<CampusEvent | null>(null);
   const [withdrawingEvent, setWithdrawingEvent] = useState<CampusEvent | null>(
@@ -101,6 +243,9 @@ export function useLeadWorkspace() {
   const [isCancelling, setIsCancelling] = useState(false);
 
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingParamsRef = useRef<URLSearchParams | null>(null);
+  const [now, setNow] = useState<number>(() => Date.now());
 
   const canAccessWorkspace = Boolean(
     user &&
@@ -116,12 +261,72 @@ export function useLeadWorkspace() {
 
   const showNotice = useCallback(
     (message: string, type: "success" | "error" = "success") => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
       setActionNotice({ message, type });
-      setTimeout(() => {
+      noticeTimerRef.current = setTimeout(() => {
         setActionNotice(null);
+        noticeTimerRef.current = null;
       }, 4500);
     },
     [],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    pendingParamsRef.current = new URLSearchParams(searchParams.toString());
+  }, [searchParams]);
+
+  // Advance `now` when the next unreported published event finishes so Report due updates live
+  useEffect(() => {
+    const currentTime = Date.now();
+    const nextEnd = events
+      .filter((e) => e.status === "published" && !e.report)
+      .map((e) => parseISO(e.end_time).getTime())
+      .filter((ts) => ts > currentTime)
+      .sort((a, b) => a - b)[0];
+
+    if (nextEnd === undefined) return;
+    const MAX_TIMEOUT = 2_147_483_647;
+    const delay = Math.min(Math.max(1000, nextEnd - currentTime + 250), MAX_TIMEOUT);
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [events, now]);
+
+  const updateUrlParams = useCallback(
+    (
+      updates: Record<string, string | null>,
+      mode: "push" | "replace" = "replace",
+    ) => {
+      const base =
+        pendingParamsRef.current ??
+        new URLSearchParams(searchParams.toString());
+      const params = new URLSearchParams(base.toString());
+      for (const [key, value] of Object.entries(updates)) {
+        if (!value) {
+          params.delete(key);
+        } else {
+          params.set(key, value);
+        }
+      }
+      pendingParamsRef.current = params;
+      const qs = params.toString();
+      const target = qs ? `/lead?${qs}` : "/lead";
+      if (mode === "push") {
+        router.push(target, { scroll: false });
+      } else {
+        router.replace(target, { scroll: false });
+      }
+    },
+    [router, searchParams],
   );
 
   useEffect(() => {
@@ -132,23 +337,67 @@ export function useLeadWorkspace() {
 
   useEffect(() => {
     if (user?.leadCommunities && user.leadCommunities.length > 0) {
-      setSelectedCommunityId((prev) => prev || user.leadCommunities[0].id);
+      setSelectedCommunityIdState((prev) => {
+        if (prev && user.leadCommunities.some((c) => c.id === prev)) {
+          return prev;
+        }
+        return user.leadCommunities[0].id;
+      });
     }
   }, [user?.leadCommunities]);
 
-  const handleStatusFilterChange = useCallback(
-    (newStatus: StatusFilter) => {
-      setStatusFilter(newStatus);
-      const params = new URLSearchParams(searchParams.toString());
-      if (newStatus === "all") {
-        params.delete("status");
-      } else {
-        params.set("status", newStatus);
-      }
-      const qs = params.toString();
-      router.replace(qs ? `/lead?${qs}` : "/lead", { scroll: false });
+  const setSelectedCommunityId = useCallback(
+    (clubId: string | null) => {
+      setSelectedCommunityIdState(clubId);
+      updateUrlParams({ club: clubId, event: null });
     },
-    [router, searchParams, setStatusFilter],
+    [setSelectedCommunityIdState, updateUrlParams],
+  );
+
+  const handleStatusFilterChange = useCallback(
+    (newStatus: LeadStatusFilter) => {
+      setStatusFilter(newStatus);
+      updateUrlParams({
+        status: newStatus === "all" ? null : newStatus,
+        event: null,
+      });
+    },
+    [setStatusFilter, updateUrlParams],
+  );
+
+  const handleOpenEventDetail = useCallback(
+    (ev: CampusEvent) => {
+      updateUrlParams({ event: ev.id }, "push");
+    },
+    [updateUrlParams],
+  );
+
+  const handleCloseEventDetail = useCallback(() => {
+    updateUrlParams({ event: null });
+  }, [updateUrlParams]);
+
+  const setCategoryFilter = useCallback(
+    (category: string) => {
+      setCategoryFilterState(category);
+      updateUrlParams({ category: category === "all" ? null : category });
+    },
+    [setCategoryFilterState, updateUrlParams],
+  );
+
+  const setSearchQuery = useCallback(
+    (query: string) => {
+      setSearchQueryState(query);
+      updateUrlParams({ q: query.trim() ? query : null });
+    },
+    [setSearchQueryState, updateUrlParams],
+  );
+
+  const setSortBy = useCallback(
+    (sort: LeadSortOption) => {
+      setSortByState(sort);
+      updateUrlParams({ sort: sort === "priority" ? null : sort });
+    },
+    [setSortByState, updateUrlParams],
   );
 
   const loadEvents = useCallback(async (): Promise<boolean> => {
@@ -156,6 +405,7 @@ export function useLeadWorkspace() {
       const data = await workspaceApi.getEvents();
       setEvents(data.events || []);
       setOverdueReports(data.overdueReports || []);
+      setNow(Date.now());
       return true;
     } catch (err: unknown) {
       console.error("[Workspace] Failed to load events:", err);
@@ -296,17 +546,9 @@ export function useLeadWorkspace() {
   );
 
   const filteredEvents = useMemo(() => {
-    let result = [...communityEvents];
-
-    if (statusFilter === "pending") {
-      result = result.filter((e) => e.status === "pending_stage2" || 
-      e.status === "pending_executive" || 
-      e.status === "needs_reschedule",
+    let result = communityEvents.filter((e) =>
+      matchesStatusFilter(e, statusFilter, now),
     );
-    
-    } else if (statusFilter !== "all") {
-      result = result.filter((e) => e.status === statusFilter);
-    }
 
     if (categoryFilter !== "all") {
       result = result.filter((e) => e.category === categoryFilter);
@@ -325,28 +567,10 @@ export function useLeadWorkspace() {
       );
     }
 
-    result.sort((a, b) => {
-      const startA = new Date(a.start_time).getTime();
-      const startB = new Date(b.start_time).getTime();
-      const createdA = new Date(a.created_at || a.start_time).getTime();
-      const createdB = new Date(b.created_at || b.start_time).getTime();
-
-      switch (sortBy) {
-        case "date-desc":
-          return startB - startA || createdB - createdA;
-        case "date-asc":
-          return startA - startB || createdA - createdB;
-        case "created-desc":
-          return createdB - createdA || startB - startA;
-        case "title-asc":
-          return a.title.localeCompare(b.title);
-        default:
-          return startB - startA || createdB - createdA;
-      }
-    });
+    result.sort((a, b) => compareEventsBySort(a, b, sortBy, now));
 
     return result;
-  }, [communityEvents, statusFilter, categoryFilter, searchQuery, sortBy]);
+  }, [communityEvents, statusFilter, categoryFilter, searchQuery, sortBy, now]);
 
   const hasActiveFilters =
     statusFilter !== "all" ||
@@ -354,20 +578,34 @@ export function useLeadWorkspace() {
     searchQuery.trim() !== "";
 
   const resetFilters = useCallback(() => {
-    handleStatusFilterChange("all");
-    setCategoryFilter("all");
-    setSearchQuery("");
-    setSortBy("date-desc");
-  }, [handleStatusFilterChange, setCategoryFilter, setSearchQuery, setSortBy]);
+    setStatusFilter("all");
+    setCategoryFilterState("all");
+    setSearchQueryState("");
+    setSortByState("priority");
+    updateUrlParams({
+      status: null,
+      category: null,
+      q: null,
+      sort: null,
+    });
+  }, [
+    setStatusFilter,
+    setCategoryFilterState,
+    setSearchQueryState,
+    setSortByState,
+    updateUrlParams,
+  ]);
 
   return {
     user,
+    now,
     events,
     overdueReports,
     venues,
     departments,
     allCommunities,
     loading,
+    detailEventId,
     selectedCommunityId,
     setSelectedCommunityId,
     statusFilter,
@@ -381,8 +619,6 @@ export function useLeadWorkspace() {
     setIsProposeOpen,
     editingEvent,
     setEditingEvent,
-    previewEvent,
-    setPreviewEvent,
     selectedRejectedEvent,
     setSelectedRejectedEvent,
     withdrawingEvent,
@@ -395,6 +631,8 @@ export function useLeadWorkspace() {
     setActionNotice,
     showNotice,
     handleStatusFilterChange,
+    handleOpenEventDetail,
+    handleCloseEventDetail,
     handleConfirmWithdraw,
     handleConfirmCancel,
     handleSubmitDraft,

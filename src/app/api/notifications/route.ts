@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { notifications } from "@/db/schema";
 import { formatNotification } from "@/db/adapters";
@@ -35,7 +36,7 @@ export async function GET() {
     return NextResponse.json({
       notifications: rows.map(formatNotification),
       unreadCount: Number(unreadRes[0]?.count || 0),
-    });
+    }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/notifications] Error:", err);
     return NextResponse.json(

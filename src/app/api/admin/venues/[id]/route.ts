@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { withDbRetry } from "@/lib/db";
 import { venues, events } from "@/db/schema";
 import { formatVenue } from "@/db/adapters";
-import { UpdateVenueFullSchema } from "@/lib/validations";
+import { isValidUuid, UpdateVenueFullSchema } from "@/lib/validations";
 import { eq, and, inArray } from "drizzle-orm";
 
 export async function PATCH(
@@ -20,6 +20,9 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid venue ID" }, { status: 400 });
+    }
     const body = await request.json().catch(() => null);
     const parsed = UpdateVenueFullSchema.safeParse(body);
 
@@ -90,6 +93,9 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid venue ID" }, { status: 400 });
+    }
 
     // Safety guard: Check for active or pending events scheduled in this venue
     const activeEvents = await withDbRetry((client) =>

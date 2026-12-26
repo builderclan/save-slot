@@ -1,9 +1,25 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { resolveAuthSessionForUser } from "@/server/auth";
 import { ResetPasswordSchema } from "@/lib/validations";
+import { consumeRateLimit, getClientIp, RESET_IP_POLICY } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    const ipLimit = await consumeRateLimit(
+      `reset-confirm:ip:${getClientIp(request)}`,
+      RESET_IP_POLICY
+    );
+    if (ipLimit.isLocked) {
+      return NextResponse.json(
+        { error: "Too many password reset attempts. Please wait before trying again." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.remainingSeconds) },
+        }
+      );
+    }
+
     const rawBody = await request.json().catch(() => null);
     const parsed = ResetPasswordSchema.safeParse(rawBody);
 
@@ -25,6 +41,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Password reset session has expired or is invalid. Please request a new link." },
         { status: 401 }
+      );
+    }
+
+    const session = await resolveAuthSessionForUser(user.id, user.email);
+    if (!session) {
+      try {
+        await supabase.auth.signOut();
+      } catch (signOutErr) {
+        console.warn("[POST /api/auth/reset-password/confirm] signOut after inactive rejection failed:", signOutErr);
+      }
+      return NextResponse.json(
+        { error: "Account is inactive or not provisioned. Please contact Campus Admin." },
+        { status: 403 }
       );
     }
 

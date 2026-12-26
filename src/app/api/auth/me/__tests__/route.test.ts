@@ -19,6 +19,7 @@ describe("GET /api/auth/me", () => {
 
     const res = await GET();
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const data = await res.json();
     expect(data.authenticated).toBe(false);
     expect(data.user).toBeNull();
@@ -49,6 +50,7 @@ describe("GET /api/auth/me", () => {
 
     const res = await GET();
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const data = await res.json();
     expect(data.authenticated).toBe(true);
     expect(data.user.id).toBe("user-123");

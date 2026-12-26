@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- **Admin Audit Log (`admin_audit_logs`)**: Added migration `020_add_admin_audit_logs.sql` (RLS-isolated append-only audit table with rollback SQL) and `recordAdminAudit()` helper recording actor snapshots and secret-stripped metadata for user lifecycle, department/Acting HOD toggles, college settings, and event deletions.
+- **Health Check Endpoint & Env Validation**: Added `GET /api/health` (`SELECT 1` readiness probe returning `200`/`503` with `Cache-Control: no-store`) and lazy Zod environment validation in `src/lib/config/env.ts`.
+
+### Changed
+
+- **Community FIC Desk (`/fic`) Redesign**: Rebuilt `/fic` as a dedicated full-height collapsible sidebar workspace (`src/features/fic/`) matching `/hod`, `/lead`, and `/principal`, with grouped **Approvals** (`Review Inbox`, `Closure Reports`), **Records** (`Reviewed History`), and read-only **Scope** (`Communities`) views. Added inline event details (`?event=<id>` with Back-button support), `pendingParamsRef` URL sync, `Pending` / `Completed` closure report filtering, history search/status filtering, route-level `loading.tsx` / `error.tsx` boundaries, and removed the unused legacy `Stage2Desk` component (keeping `stage2Api` shared with `/hod`).
+- **Lead / Organizer Workspace (`/lead`) Redesign**: Rebuilt `/lead` as a full-height sidebar workspace matching `/hod` and `/principal`, with grouped **Proposals** and **Events** sections, a top-of-sidebar club switcher showing per-club action counts, and a top-right **Propose event** button.
+- **Action-First Event Triage**: Replaced the summary stat cards with an edge-to-edge date-rail list that groups action-required items first, highlights overdue published events as **Report due**, names pending Stage 2 approvers (`Waiting on:`), and supports clicking any row to open full event details inline (`?event=<id>`) with contextual organizer actions.
+- **Actionable Closure Reminders**: Replaced the text-only overdue banner with direct per-event **File report** actions and moved the overdue submission warning to Step 1 of the proposal wizard so organizers see it before filling out the form.
+- **Design-System Alignment**: Extended `StatusBadge` to cover every event workflow state (`pending_stage2`, `pending_executive`, `needs_reschedule`, `report_due`, `pending_report_verification`, `completed`) and reused shared UI primitives across `/lead` filters, actions, empty states, and the closure report modal.
+
+### Fixed
+
+- **Approval & Audit Trail Formatting**: Replaced em dashes in stage labels (`Stage 2 (HOD)` / `(FIC)`, `Report (FIC)` / `(HOD)` / `(Principal)`), missing approver fallbacks (`Unknown`), and empty remarks cells (blank) in `ApprovalLogTable`.
+- **UI & Accessibility Polish (`/fic`, `/hod`, `/lead`, `/admin`)**: Replaced raw `status.replace(/_/g, " ")` badges in Stage 2 desks with the shared `StatusBadge` component (fixing `"pending stage2"`), removed the nested `<main>` landmark inside `/lead`, and prevented awkward mid-badge wrapping on community membership pills in the Admin User Accounts table.
+- **Active Community Membership Filtering**: Added `status = 'active'` filters to `community_members` lookups in `GET /api/events`, `GET /api/principal/queue`, Stage 2 `hod`/`fic` queues, and `GET /api/admin/users` (list and detail) so inactive memberships are excluded.
+- **Clean Sign-Out Redirect & Notification Polling Guard**: Signing out now performs a full navigation to `/` instead of refreshing the current protected route, preventing `/lead` from redirecting to `/login?error=lead_required` and `/reports/summary` from staying visible after logout. Paused `NotificationBell` requests while signed out or signing out to eliminate stray `GET /api/notifications` `401` errors.
+- **Admin User Concurrency Guards**: Prevented HOD assignments during Auth account deletion and made user status audit actions reflect the locked profile state.
+- **Database Pool Stability**: Stopped `withDbRetry` and idle pool error handlers from tearing down the shared PostgreSQL pool on single-query transient errors; the pool is now recreated only when closed/ended.
+- **Public Verification Stage 2 Signers**: Updated `/verify` to match the current Stage 2 approval stage labels (`stage2_fic`, `stage2_hod`) so approved events display their full approval chain.
+- **Event Status Endpoint Validation**: Rejected unsupported status values (such as `"pending_executive"`) with `400` in `POST /api/admin/events/[id]/status` instead of silently treating them as rejections.
+- **Campus Timezone Lead-Time Check**: Computed the 7-day proposal notice rule in the configured campus timezone during submission, matching executive approval around midnight.
+- **UUID Parameter Validation**: Returned `400` instead of `500` on malformed `[id]` route parameters across admin, workspace, notification, and report endpoints.
+- **Back Navigation from Event Details**: Opening an event inline inside `/lead` now pushes a browser history entry so the Back button returns to the proposals list instead of leaving `/lead`.
+- **Filter URL Sync & Live Deadlines**: Rapid filter changes no longer overwrite each other in the URL, toast dismissal timers no longer cut newer notifications short, and unreported published events automatically transition to **Report due** when they end.
+- **Responsive Status & Loading Polish**: Kept event status visible across `sm`–`md` screen widths and aligned loading/error screens and empty-state icons with the redesigned layout.
+
+### Security
+
+- **PostgreSQL TLS Verification Default in Production**: Changed `resolveSslConfig()` in `src/lib/db.ts` to default `rejectUnauthorized` to `true` when `NODE_ENV=production` (matching `docs/SELF_HOSTING.md`) unless explicitly opted out with `DB_SSL_REJECT_UNAUTHORIZED=false`.
+- **API Validation, Stage 2 `401`s & Private Cache Headers**: Validated `UpdateCollegeSettingsSchema.timezone` against IANA timezones (`400` on invalid values), changed unauthenticated Stage 2 `/api/hod/*` and `/api/fic/*` responses from `403` to `401`, added `Cache-Control: private, no-store` to `/api/auth/me`, `/api/hod/queue`, `/api/fic/queue`, `/api/principal/queue`, and `/api/workspace/events`, and wrapped `decodeURIComponent` in `/api/verify/[...code]` to return `400` on malformed percent-encoding.
+- **Supabase RLS & Helper RPC Lockdown**: Added migration `022_harden_rls_policies.sql` revoking direct `PUBLIC`, `anon`, and `authenticated` table privileges across all 14 application tables and `EXECUTE` on the `is_admin`, `is_executive`, `is_community_lead`, and `is_community_member` `SECURITY DEFINER` RPCs, keeping all database access server-side via Drizzle ORM.
+- **Inactive Account & Community Assignment Guards**: Signed out inactive/unprovisioned users on `403` login without clearing the login rate-limit bucket, blocked inactive accounts and added per-IP rate limiting on `POST /api/auth/reset-password/confirm`, validated community route UUIDs (`400`), blocked deleting communities referenced by any event or co-host approval record, and restricted community lead/FIC assignments to active accounts (with FICs limited to `fic`, `staff`, or `hod`).
+- **Admin Event Delete & User Safety Guards**: Restricted `DELETE /api/admin/events/[id]` to `draft` and `rejected` events (`409` for published/completed/pending events), blocked admin self-deactivation on `PATCH /api/admin/users/[id]` (`400`), and blocked deleting users assigned as HOD or Acting HOD (`409`).
+- **Supabase Admin API User Management**: Migrated `/api/admin/users` creation, metadata sync, deactivation/reactivation (via `ban_duration`), and deletion off raw `auth.users` / `auth.identities` SQL onto a server-only Supabase Admin client (`SUPABASE_SERVICE_ROLE_KEY`), with compensating rollback when DB provisioning fails.
+- **Dual-Bucket Rate Limiting & Endpoint Throttling**: Added separate IP-only (`25`/15m) and IP+email (`5`/15m) login rate-limit buckets so campus NAT users stop locking each other out while password spraying is blocked, added throttling on `POST /api/auth/reset-password/request` and `GET /api/verify/[...code]`, and added throttled pruning of expired `auth_rate_limits` rows.
+- **Content-Security-Policy & Auth Hardening**: Added a baseline `Content-Security-Policy` header in `next.config.ts`, raised password minimum length to 10 characters (max 128) for newly created and reset passwords, neutralized leading whitespace/tab/CR-prefixed formula cells in CSV exports, blocked `/\` open redirects in `/auth/callback`, standardized auth/reset redirect origins on `NEXT_PUBLIC_APP_URL`, and added optional `DB_SSL_CA` support for strict PostgreSQL TLS verification.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

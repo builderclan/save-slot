@@ -1,39 +1,50 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { format, parseISO, differenceInCalendarDays } from "date-fns";
 import {
   Calendar,
-  Clock,
   MapPin,
-  CheckCircle2,
-  Clock3,
-  XCircle,
-  Eye,
   Pencil,
-  Trash2,
-  Sparkles,
-  ExternalLink,
-  ShieldAlert,
-  Users,
   Send,
-  Ban,
   FileCheck2,
-  Printer,
+  X,
+  ArrowRight,
+  ShieldAlert,
 } from "lucide-react";
-import { CampusEvent } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
+import type { CampusEvent } from "@/types/database";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge, type StatusType } from "@/components/ui/status-badge";
+import {
+  getEventGroup,
+  isReportDue,
+  type LeadEventGroup,
+  type LeadSortOption,
+  type LeadStatusFilter,
+} from "../hooks/use-lead-workspace";
+import { LeadRowActionsMenu } from "./lead-row-actions-menu";
 
 export interface LeadEventsListProps {
   events: CampusEvent[];
   hasActiveFilters: boolean;
-  onPreview: (event: CampusEvent) => void;
+  statusFilter?: LeadStatusFilter;
+  categoryFilter?: string;
+  searchQuery?: string;
+  sortBy?: LeadSortOption;
+  now?: number;
+  onClearStatusFilter?: () => void;
+  onClearCategoryFilter?: () => void;
+  onClearSearch?: () => void;
+  onSelectEvent?: (event: CampusEvent) => void;
   onEdit: (event: CampusEvent) => void;
   onWithdraw: (event: CampusEvent) => void;
   onShowRejectionNotice?: (event: CampusEvent) => void;
   onSubmitDraft?: (event: CampusEvent) => void;
   onCancelPublished?: (event: CampusEvent) => void;
   onFileReport?: (event: CampusEvent) => void;
+  onCopyLink?: (event: CampusEvent) => void;
   onProposeNew: () => void;
   onResetFilters: () => void;
   canPropose?: boolean;
@@ -52,393 +63,550 @@ export function getRelativeDateBadge(startTime: string) {
 
   if (daysUntil < 0) {
     return {
-      label: "Concluded",
-      className: "bg-zinc-100 text-zinc-600 border-zinc-200/80",
+      label: "Past",
+      className: "text-zinc-500",
     };
   }
   if (daysUntil === 0) {
     return {
       label: "Today",
-      className: "bg-indigo-50 text-indigo-700 border-indigo-200/80 font-semibold",
+      className: "text-zinc-900 font-semibold",
     };
   }
   if (daysUntil === 1) {
     return {
       label: "Tomorrow",
-      className: "bg-blue-50 text-blue-700 border-blue-200/80 font-medium",
+      className: "text-zinc-700 font-medium",
     };
   }
   return {
-    label: `In ${daysUntil} days`,
-    className: "bg-zinc-50 text-zinc-700 border-zinc-200/80",
+    label: `In ${daysUntil}d`,
+    className: "text-zinc-500",
   };
 }
+
+function getStatusKeyAndLabel(
+  ev: CampusEvent,
+  now: number,
+): { status: StatusType; label: string } {
+  if (isReportDue(ev, now)) {
+    return { status: "report_due", label: "Report due" };
+  }
+  switch (ev.status) {
+    case "published":
+      return { status: "published", label: "Live" };
+    case "pending_stage2":
+      return { status: "pending_stage2", label: "Stage 2 review" };
+    case "pending_executive":
+      return { status: "pending_executive", label: "Executive review" };
+    case "needs_reschedule":
+      return { status: "needs_reschedule", label: "Reschedule needed" };
+    case "rejected":
+      return { status: "rejected", label: "Needs revision" };
+    case "pending_report_verification":
+      return { status: "pending_report_verification", label: "Report verifying" };
+    case "completed":
+      return { status: "completed", label: "Completed" };
+    case "cancelled":
+      return { status: "cancelled", label: "Cancelled" };
+    case "draft":
+    default:
+      return { status: "draft", label: "Draft" };
+  }
+}
+
+function getBlockerText(ev: CampusEvent): string | null {
+  if (ev.status === "pending_stage2") {
+    const pendingApprovers = (ev.stage2_approvals || [])
+      .filter((s) => s.approval_status === "pending")
+      .map((s) => s.entity_code || s.entity_name || s.entity_type);
+    if (pendingApprovers.length > 0) {
+      return `Waiting on: ${pendingApprovers.join(", ")}`;
+    }
+    return "Waiting on host review";
+  }
+  if (ev.status === "pending_executive") {
+    return "Waiting on: Principal / VP";
+  }
+  if (ev.status === "pending_report_verification") {
+    return "Waiting on report verification";
+  }
+  return null;
+}
+
+const STATUS_LABELS: Record<LeadStatusFilter, string> = {
+  all: "All",
+  action: "Needs action",
+  pending: "In review",
+  published: "Live",
+  draft: "Drafts",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+const GROUP_META: Array<{ key: LeadEventGroup; label: string }> = [
+  { key: "action", label: "Needs your action" },
+  { key: "active", label: "Upcoming & in review" },
+  { key: "past", label: "Past & archived" },
+];
 
 export function LeadEventsList({
   events,
   hasActiveFilters,
-  onPreview,
+  statusFilter = "all",
+  categoryFilter = "all",
+  searchQuery = "",
+  sortBy = "priority",
+  now: nowProp,
+  onClearStatusFilter,
+  onClearCategoryFilter,
+  onClearSearch,
+  onSelectEvent,
   onEdit,
   onWithdraw,
   onShowRejectionNotice,
   onSubmitDraft,
   onCancelPublished,
   onFileReport,
+  onCopyLink,
   onProposeNew,
   onResetFilters,
   canPropose = true,
   canManageEvent,
   canFileReport,
 }: LeadEventsListProps) {
+  const [fallbackNow] = useState<number>(() => Date.now());
+  const now = nowProp ?? fallbackNow;
+
   if (events.length === 0) {
+    if (hasActiveFilters) {
+      const filterChips: Array<{
+        key: string;
+        label: string;
+        onClear?: () => void;
+      }> = [];
+      if (statusFilter !== "all") {
+        filterChips.push({
+          key: "status",
+          label: `Status: ${STATUS_LABELS[statusFilter]}`,
+          onClear: onClearStatusFilter,
+        });
+      }
+      if (categoryFilter !== "all") {
+        filterChips.push({
+          key: "category",
+          label: `Category: ${categoryFilter}`,
+          onClear: onClearCategoryFilter,
+        });
+      }
+      if (searchQuery.trim()) {
+        filterChips.push({
+          key: "search",
+          label: `Search: “${searchQuery.trim()}”`,
+          onClear: onClearSearch,
+        });
+      }
+
+      return (
+        <EmptyState
+          variant="plain"
+          icon={<Calendar className="w-9 h-9 text-zinc-300 mx-auto" aria-hidden="true" />}
+          title="No matching proposals"
+          description="Nothing matched your current filters. Remove a filter below to see more events."
+          action={
+            <div className="flex flex-col items-center gap-3">
+              {filterChips.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {filterChips.map((chip) =>
+                    chip.onClear ? (
+                      <button
+                        key={chip.key}
+                        type="button"
+                        onClick={chip.onClear}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs text-zinc-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+                      >
+                        <span>{chip.label}</span>
+                        <X className="w-3 h-3 text-zinc-400" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span
+                        key={chip.key}
+                        className="inline-flex items-center px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-600"
+                      >
+                        {chip.label}
+                      </span>
+                    ),
+                  )}
+                </div>
+              )}
+              <Button variant="secondary" size="sm" onClick={onResetFilters}>
+                Reset all filters
+              </Button>
+            </div>
+          }
+          className="py-14"
+        />
+      );
+    }
+
     return (
-      <div className="text-center py-16 px-4">
-        <div className="w-12 h-12 rounded-2xl bg-zinc-100 flex items-center justify-center mx-auto mb-3 text-zinc-400">
-          <Calendar className="w-6 h-6" />
-        </div>
-        <h3 className="text-sm font-semibold text-zinc-900 mb-1">
-          {hasActiveFilters ? "No matching proposals found" : "No event proposals submitted yet"}
-        </h3>
-        <p className="text-xs text-zinc-500 max-w-sm mx-auto mb-5 leading-relaxed">
-          {hasActiveFilters
-            ? "Try adjusting your search terms or clearing status and category filters to find what you need."
-            : "Your club has not submitted any event proposals yet. Submit your first proposal with automated Safe-Slot collision checks."}
-        </p>
-        {hasActiveFilters ? (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="px-4 py-2 rounded-xl border border-zinc-200 hover:bg-zinc-100 text-xs font-semibold text-zinc-700 transition-all cursor-pointer shadow-2xs"
-          >
-            Reset All Filters
-          </button>
-        ) : canPropose ? (
-          <button
-            type="button"
+      <div className="py-14 px-5 text-center">
+        <EmptyState
+          variant="plain"
+          icon={<Calendar className="w-9 h-9 text-zinc-300 mx-auto" aria-hidden="true" />}
+          title="No event proposals yet"
+          description="Propose your first event here. SaveSlot checks venue conflicts automatically and tracks approvals from submission through post-event reporting."
+          className="p-0 sm:p-0"
+        />
+
+        <ol className="mt-6 mb-6 max-w-xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+          <li className="p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70">
+            <div className="text-[11px] font-semibold text-zinc-900">
+              1. Draft &amp; check venue
+            </div>
+            <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+              Pick a room and time slot with live conflict checks.
+            </p>
+          </li>
+          <li className="p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70">
+            <div className="text-[11px] font-semibold text-zinc-900">
+              2. Review &amp; approve
+            </div>
+            <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+              Stage 2 host review followed by executive sign-off.
+            </p>
+          </li>
+          <li className="p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70">
+            <div className="text-[11px] font-semibold text-zinc-900">
+              3. Go live &amp; close out
+            </div>
+            <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+              Publish to campus and file the closure report after.
+            </p>
+          </li>
+        </ol>
+
+        {canPropose && (
+          <Button
+            variant="primary"
+            size="md"
             onClick={onProposeNew}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white transition-all cursor-pointer shadow-xs active:scale-[0.98]"
+            rightIcon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            Submit Your First Event
-          </button>
-        ) : null}
+            Propose your first event
+          </Button>
+        )}
       </div>
     );
   }
 
-  return (
-    <div className="divide-y divide-zinc-100">
-      {events.map((ev) => {
-        const startDate = parseISO(ev.start_time);
-        const endDate = parseISO(ev.end_time);
-        const relativeBadge = getRelativeDateBadge(ev.start_time);
-        const venueName = ev.venue?.name || ev.location_name;
-        const canManage = canManageEvent ? canManageEvent(ev) : true;
-        const canReport = canFileReport ? canFileReport(ev) : canManage;
+  const shouldGroup = statusFilter === "all" && sortBy === "priority";
 
-        return (
-          <div
-            key={ev.id}
-            className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-zinc-50/70 transition-colors"
-          >
-            <div className="space-y-2 flex-1 min-w-0">
-              {/* Status & Category Badges */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <CategoryBadge category={ev.category} size="sm" />
+  const renderRow = (ev: CampusEvent) => {
+    const startDate = parseISO(ev.start_time);
+    const endDate = parseISO(ev.end_time);
+    const venueName = ev.venue?.name || ev.location_name;
+    const canManage = canManageEvent ? canManageEvent(ev) : true;
+    const canReport = canFileReport ? canFileReport(ev) : canManage;
+    const reportDue = isReportDue(ev, now);
+    const statusBadge = getStatusKeyAndLabel(ev, now);
+    const blockerText = getBlockerText(ev);
+    const rel = getRelativeDateBadge(ev.start_time);
+    const showInlineEdit =
+      canManage &&
+      (ev.status === "draft" || ev.status === "pending_stage2");
 
-                {/* Origin Badge */}
-                {ev.origin_type === "department" && ev.department && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200/80 text-[10px] font-semibold">
-                    Dept · {ev.department.code}
+    return (
+      <div
+        key={ev.id}
+        onClick={(e) => {
+          if (!onSelectEvent) return;
+          const target = e.target as HTMLElement;
+          if (target.closest('button, a, [role="menu"], [role="menuitem"]')) {
+            return;
+          }
+          onSelectEvent(ev);
+        }}
+        className={`px-4 py-3.5 sm:px-5 sm:py-4 flex items-start sm:items-center gap-3.5 sm:gap-4 hover:bg-zinc-50/70 transition-colors ${
+          onSelectEvent ? "cursor-pointer" : ""
+        }`}
+      >
+        {/* Left Date Rail */}
+        <div
+          className={`w-11 shrink-0 text-center rounded-lg py-1.5 border tabular-nums ${
+            reportDue || ev.status === "rejected" || ev.status === "needs_reschedule"
+              ? "bg-rose-50/60 border-rose-200/70 text-rose-800"
+              : rel.label === "Today"
+                ? "bg-zinc-900 border-zinc-900 text-white"
+                : "bg-zinc-50 border-zinc-200/70 text-zinc-700"
+          }`}
+          aria-label={format(startDate, "MMMM d, yyyy")}
+        >
+          <div className="text-[10px] font-medium uppercase leading-none opacity-75">
+            {format(startDate, "MMM")}
+          </div>
+          <div className="text-[15px] font-semibold leading-tight mt-0.5">
+            {format(startDate, "d")}
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <Link
+                href={onSelectEvent ? `/lead?event=${ev.id}` : `/events/${ev.id}`}
+                onClick={(e) => {
+                  if (
+                    onSelectEvent &&
+                    !e.metaKey &&
+                    !e.ctrlKey &&
+                    !e.shiftKey &&
+                    !e.altKey &&
+                    e.button === 0
+                  ) {
+                    e.preventDefault();
+                    onSelectEvent(ev);
+                  }
+                }}
+                className="text-sm font-semibold text-zinc-900 hover:text-zinc-600 transition-colors leading-snug line-clamp-2 sm:line-clamp-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 rounded-xs"
+              >
+                {ev.title}
+              </Link>
+
+              {/* Compact Metadata Line (reference ID lives quietly here) */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 mt-1 tabular-nums">
+                <span>
+                  {format(startDate, "h:mm a")} – {format(endDate, "h:mm a")}
+                </span>
+                <span className="inline-flex items-center gap-1 min-w-0">
+                  <MapPin className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-[180px] sm:max-w-[240px]">
+                    {venueName}
                   </span>
-                )}
-                {ev.origin_type === "community" && ev.community && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-semibold">
-                    {ev.community.code} ({ev.community.scope})
-                  </span>
-                )}
+                  {ev.venue?.capacity ? (
+                    <span className="hidden sm:inline text-zinc-400">
+                      ({ev.venue.capacity})
+                    </span>
+                  ) : null}
+                </span>
+                <span className="hidden sm:inline text-zinc-400">{ev.category}</span>
                 {ev.reference_number && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200 font-mono text-[10px] font-semibold">
+                  <span className="hidden md:inline font-mono text-[11px] text-zinc-400">
                     {ev.reference_number}
                   </span>
                 )}
+                {rel.label === "Today" || rel.label === "Tomorrow" ? (
+                  <span className={rel.className}>{rel.label}</span>
+                ) : null}
+              </div>
 
-                {/* Status Chip */}
-                {ev.status === "published" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-medium">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>Approved & Live</span>
-                  </span>
+              {/* Blocker-Aware Status Hint */}
+              {blockerText && (
+                <p className="text-xs text-amber-800 mt-1 leading-snug">
+                  {blockerText}
+                </p>
+              )}
+
+              {/* Reviewer Feedback Snippet */}
+              {(ev.status === "rejected" || ev.status === "needs_reschedule") &&
+                ev.rejection_reason && (
+                  <button
+                    type="button"
+                    onClick={() => onShowRejectionNotice?.(ev)}
+                    className="mt-2 w-full sm:w-auto max-w-2xl text-left pl-3 pr-3 py-1.5 border-l-2 border-rose-400 bg-rose-50/50 hover:bg-rose-50 rounded-r-lg text-xs text-rose-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30"
+                  >
+                    <span className="inline-flex items-center gap-1 font-medium text-rose-950 mr-1.5">
+                      <ShieldAlert className="w-3 h-3 text-rose-600 shrink-0" aria-hidden="true" />
+                      {ev.status === "needs_reschedule"
+                        ? "Reschedule note:"
+                        : "Reviewer:"}
+                    </span>
+                    <span className="line-clamp-2 text-rose-900/90">
+                      {ev.rejection_reason}
+                    </span>
+                  </button>
+                )}
+            </div>
+
+            {/* Right-aligned Fixed Columns (Desktop) — left-aligned status aligns dots vertically */}
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden sm:flex items-center justify-start w-36 shrink-0">
+                <StatusBadge
+                  status={statusBadge.status}
+                  label={statusBadge.label}
+                  variant="dot"
+                  size="sm"
+                />
+              </div>
+
+              <div className="hidden sm:flex items-center justify-end gap-1.5 min-w-[84px] shrink-0">
+                {(reportDue || ev.status === "pending_report_verification") &&
+                  canReport &&
+                  onFileReport && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => onFileReport(ev)}
+                      leftIcon={<FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                    >
+                      {ev.status === "pending_report_verification"
+                        ? "Update report"
+                        : "File report"}
+                    </Button>
+                  )}
+
+                {ev.status === "draft" && canManage && onSubmitDraft && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => onSubmitDraft(ev)}
+                    leftIcon={<Send className="w-3.5 h-3.5" aria-hidden="true" />}
+                  >
+                    Submit
+                  </Button>
                 )}
 
-                {ev.status === "pending_report_verification" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-800 text-[10px] font-medium">
-                    <FileCheck2 className="w-3 h-3 text-indigo-600" />
-                    <span>Report Verifying</span>
-                  </span>
+                {(ev.status === "rejected" || ev.status === "needs_reschedule") &&
+                  canManage && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => onEdit(ev)}
+                    >
+                      {ev.status === "needs_reschedule"
+                        ? "Reschedule"
+                        : "Revise"}
+                    </Button>
+                  )}
+
+                {showInlineEdit && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onEdit(ev)}
+                    leftIcon={<Pencil className="w-3 h-3 text-zinc-400" aria-hidden="true" />}
+                  >
+                    Edit
+                  </Button>
                 )}
 
                 {ev.status === "completed" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-teal-200 bg-teal-50 text-teal-800 text-[10px] font-medium">
-                    <CheckCircle2 className="w-3 h-3 text-teal-600" />
-                    <span>Completed & Filed</span>
-                  </span>
-                )}
-
-                {ev.status === "draft" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-zinc-200 bg-zinc-100 text-zinc-700 text-[10px] font-medium">
-                    <span>Draft</span>
-                  </span>
-                )}
-
-                {(ev.status === "pending_stage2" || ev.status === "pending_executive") && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 text-[10px] font-medium">
-                    <Clock3 className="w-3 h-3 text-amber-600" />
-                    <span>
-                      {ev.status === "pending_stage2" ? "Pending Stage 2 Review" : "Pending Executive"}
-                    </span>
-                  </span>
-                )}
-
-                {ev.status === "needs_reschedule" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-orange-200 bg-orange-50 text-orange-800 text-[10px] font-medium">
-                    <ShieldAlert className="w-3 h-3 text-orange-600" />
-                    <span>Reschedule Required</span>
-                  </span>
-                )}
-
-                {ev.status === "cancelled" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-zinc-300 bg-zinc-100 text-zinc-600 text-[10px] font-medium">
-                    <span>Cancelled</span>
-                  </span>
-                )}
-
-                {ev.status === "rejected" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-rose-200 bg-rose-50 text-rose-800 text-[10px] font-medium">
-                    <XCircle className="w-3 h-3 text-rose-600" />
-                    <span>Needs Revision</span>
-                  </span>
-                )}
-
-                {/* Relative Timing Pill */}
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] ${relativeBadge.className}`}
-                >
-                  {relativeBadge.label}
-                </span>
-              </div>
-
-              {/* Title */}
-              <div className="flex items-baseline gap-2">
-                <h3
-                  onClick={() => onPreview(ev)}
-                  className="text-sm font-semibold text-zinc-900 hover:text-indigo-600 cursor-pointer transition-colors leading-snug truncate"
-                  title={ev.title}
-                >
-                  {ev.title}
-                </h3>
-              </div>
-
-              {/* Timestamps & Venue Info */}
-              <div className="flex items-center gap-4 text-xs text-zinc-500 flex-wrap">
-                <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                  <span>{format(startDate, "EEE, MMM d, yyyy")}</span>
-                </span>
-
-                <span className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                  <span>
-                    {format(startDate, "h:mm a")} – {format(endDate, "h:mm a")}
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-1.5 truncate">
-                  <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                  <span className="truncate">{venueName}</span>
-                  {ev.venue?.capacity && (
-                    <span className="text-zinc-400 font-mono text-[11px]">
-                      ({ev.venue.capacity} cap)
-                    </span>
-                  )}
-                </span>
-
-                {ev.target_audience && ev.target_audience.length > 0 && (
-                  <span className="flex items-center gap-1.5 text-zinc-500">
-                    <Users className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                    <span>{ev.target_audience.join(", ")}</span>
-                  </span>
+                  <Link
+                    href={`/reports/events/${ev.id}`}
+                    className="inline-flex items-center justify-center h-8 px-2.5 text-xs font-medium rounded-lg border border-zinc-200/90 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 shadow-2xs transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/30"
+                  >
+                    Dossier
+                  </Link>
                 )}
               </div>
 
-              {/* Stage 2 Co-Host Progress Pills */}
-              {ev.stage2_approvals && ev.stage2_approvals.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  {ev.stage2_approvals.map((s2) => (
-                    <span
-                      key={s2.id}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-medium ${
-                        s2.approval_status === "approved"
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                          : s2.approval_status === "rejected"
-                          ? "bg-rose-50 border-rose-200 text-rose-700"
-                          : "bg-zinc-50 border-zinc-200 text-zinc-600"
-                      }`}
-                    >
-                      <span>{s2.entity_code || s2.entity_name || s2.entity_type}:</span>
-                      <span className="capitalize">{s2.approval_status}</span>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Inline Feedback Snippet for Rejected / Needs Reschedule Events */}
-              {(ev.status === "rejected" || ev.status === "needs_reschedule") && ev.rejection_reason && (
-                <div
-                  onClick={() => onShowRejectionNotice?.(ev)}
-                  className="mt-2 p-3 rounded-xl bg-rose-50/80 border border-rose-200/90 text-xs text-rose-900 flex items-start gap-2.5 cursor-pointer hover:bg-rose-100/70 transition-colors"
-                >
-                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <div className="space-y-0.5 flex-1 min-w-0">
-                    <strong className="font-semibold block text-rose-950">
-                      {ev.status === "needs_reschedule"
-                        ? "Executive Reschedule Notice (click to view):"
-                        : "Reviewer Feedback (click to view full notice):"}
-                    </strong>
-                    <p className="text-rose-900/90 leading-relaxed line-clamp-2">
-                      {ev.rejection_reason}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Actions Suite */}
-            <div className="flex items-center gap-2 pt-2 lg:pt-0 self-end lg:self-center shrink-0 flex-wrap">
-              {/* Preview Button */}
-              <button
-                type="button"
-                onClick={() => onPreview(ev)}
-                title="Preview public event card"
-                className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-[0.98]"
-              >
-                <Eye className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Preview</span>
-              </button>
-
-              {/* Actions for Published / Report / Completed Events */}
-              {(ev.status === "published" || ev.status === "pending_report_verification" || ev.status === "completed") && (
-                <>
-                  {(ev.status === "completed" || ev.status === "pending_report_verification") && (
-                    <Link
-                      href={`/reports/events/${ev.id}`}
-                      title="View Event Dossier"
-                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors flex items-center gap-1.5 shadow-2xs active:scale-[0.98] ${
-                        ev.status === "completed"
-                          ? "border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-700"
-                          : "border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700"
-                      }`}
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Dossier</span>
-                    </Link>
-                  )}
-                  {((ev.status === "published" && !ev.report && hasEventEnded(ev.end_time)) ||
-                    ev.status === "pending_report_verification") &&
-                    canReport &&
-                    onFileReport && (
-                    <button
-                      type="button"
-                      onClick={() => onFileReport(ev)}
-                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.98]"
-                    >
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>
-                        {ev.status === "pending_report_verification"
-                          ? "Update Report"
-                          : "File Report"}
-                      </span>
-                    </button>
-                  )}
-                  {ev.status === "published" && (
-                    <Link
-                      href="/"
-                      title="View on Campus Notice Board"
-                      className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors flex items-center gap-1.5 shadow-2xs active:scale-[0.98]"
-                    >
-                      <span>View Live</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
-                    </Link>
-                  )}
-                  {ev.status === "published" && canManage && onCancelPublished && !ev.report && (
-                    <button
-                      type="button"
-                      onClick={() => onCancelPublished(ev)}
-                      className="px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-xs font-medium text-rose-700 transition-colors flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
-                    >
-                      <Ban className="w-3.5 h-3.5" />
-                      <span>Cancel Event</span>
-                    </button>
-                  )}
-                </>
-              )}
-
-              {/* Submit Draft Quick Action */}
-              {ev.status === "draft" && canManage && onSubmitDraft && (
-                <button
-                  type="button"
-                  onClick={() => onSubmitDraft(ev)}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.98]"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Submit</span>
-                </button>
-              )}
-
-              {/* Revise & Resubmit for Rejected / Needs Reschedule Events */}
-              {(ev.status === "rejected" || ev.status === "needs_reschedule") && canManage && (
-                <button
-                  type="button"
-                  onClick={() => onEdit(ev)}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.98]"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{ev.status === "needs_reschedule" ? "Reschedule & Resubmit" : "Revise & Resubmit"}</span>
-                </button>
-              )}
-
-              {/* Edit Proposal for Draft / Pending Stage 2 */}
-              {(ev.status === "pending_stage2" || ev.status === "draft") && canManage && (
-                <button
-                  type="button"
-                  onClick={() => onEdit(ev)}
-                  title="Edit proposal details before review"
-                  className="px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-[0.98]"
-                >
-                  <Pencil className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Edit</span>
-                </button>
-              )}
-
-              {/* Withdraw / Delete Button */}
-              {(ev.status === "draft" ||
-                ev.status === "rejected" ||
-                ev.status === "needs_reschedule" ||
-                ev.status === "pending_stage2") &&
-                canManage && (
-                <button
-                  type="button"
-                  onClick={() => onWithdraw(ev)}
-                  title="Withdraw this event proposal"
-                  className="p-1.5 rounded-xl border border-zinc-200 hover:border-rose-200 hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer active:scale-[0.98]"
-                  aria-label="Withdraw proposal"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <LeadRowActionsMenu
+                event={ev}
+                canManage={canManage}
+                onEdit={onEdit}
+                onWithdraw={onWithdraw}
+                onCancelPublished={onCancelPublished}
+                onShowRejectionNotice={onShowRejectionNotice}
+                onCopyLink={onCopyLink}
+              />
             </div>
           </div>
-        );
-      })}
+
+          {/* Mobile Status + Single Primary Action Row */}
+          <div className="flex sm:hidden items-center justify-between gap-2 mt-2.5">
+            <StatusBadge
+              status={statusBadge.status}
+              label={statusBadge.label}
+              variant="dot"
+              size="sm"
+            />
+
+            {(reportDue || ev.status === "pending_report_verification") &&
+            canReport &&
+            onFileReport ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => onFileReport(ev)}
+                className="min-h-0 h-8 py-1"
+              >
+                {ev.status === "pending_report_verification"
+                  ? "Update report"
+                  : "File report"}
+              </Button>
+            ) : ev.status === "draft" && canManage && onSubmitDraft ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => onSubmitDraft(ev)}
+                className="min-h-0 h-8 py-1"
+              >
+                Submit
+              </Button>
+            ) : (ev.status === "rejected" || ev.status === "needs_reschedule") &&
+              canManage ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => onEdit(ev)}
+                className="min-h-0 h-8 py-1"
+              >
+                {ev.status === "needs_reschedule" ? "Reschedule" : "Revise"}
+              </Button>
+            ) : ev.status === "completed" ? (
+              <Link
+                href={`/reports/events/${ev.id}`}
+                className="px-2.5 py-1 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 whitespace-nowrap"
+              >
+                Dossier
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  if (!shouldGroup) {
+    return (
+      <div className="divide-y divide-zinc-100">
+        {events.map(renderRow)}
+      </div>
+    );
+  }
+
+  const sections = GROUP_META.map(({ key, label }) => ({
+    key,
+    label,
+    items: events.filter((ev) => getEventGroup(ev, now) === key),
+  })).filter((s) => s.items.length > 0);
+
+  return (
+    <div>
+      {sections.map((section, idx) => (
+        <section
+          key={section.key}
+          aria-label={section.label}
+          className={idx > 0 ? "border-t border-zinc-200/80" : ""}
+        >
+          <div className="px-4 py-2 sm:px-5 bg-zinc-50/80 border-b border-zinc-100 flex items-center justify-between">
+            <h3
+              className={`text-xs font-medium ${
+                section.key === "action" ? "text-rose-800" : "text-zinc-600"
+              }`}
+            >
+              {section.label}
+            </h3>
+            <span className="text-[11px] text-zinc-400 tabular-nums">
+              {section.items.length}
+            </span>
+          </div>
+          <div className="divide-y divide-zinc-100">
+            {section.items.map(renderRow)}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

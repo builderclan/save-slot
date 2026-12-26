@@ -1,8 +1,17 @@
 import { asc, desc, eq, inArray, or } from "drizzle-orm";
-import { differenceInCalendarDays } from "date-fns";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@/db/schema";
-import { communities, communityMembers, departments, events } from "@/db/schema";
+import {
+  collegeSettings,
+  communities,
+  communityMembers,
+  departments,
+  events,
+} from "@/db/schema";
+import {
+  DEFAULT_CAMPUS_TIMEZONE,
+  differenceInCampusCalendarDays,
+} from "@/lib/conflicts/timezone";
 import { AuthSession } from "@/server/auth";
 import { getOverdueClosureEvents, OverdueReportSummary } from "@/server/reports/overdue";
 
@@ -301,7 +310,15 @@ export async function validateSubmissionPreconditions(
     return { ok: true };
   }
 
-  const diffDays = differenceInCalendarDays(startDate, new Date());
+  const [settingsRow] = await client
+    .select({ timezone: collegeSettings.timezone })
+    .from(collegeSettings)
+    .limit(1);
+  const diffDays = differenceInCampusCalendarDays(
+    startDate,
+    new Date(),
+    settingsRow?.timezone || DEFAULT_CAMPUS_TIMEZONE
+  );
   if (diffDays < 7) {
     return {
       ok: false,

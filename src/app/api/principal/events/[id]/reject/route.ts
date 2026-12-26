@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
-import { ExecutiveRejectSchema } from "@/lib/validations";
+import { ExecutiveRejectSchema, isValidUuid } from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { decideExecutiveEvent } from "@/server/workflows";
 
@@ -24,6 +24,9 @@ export async function POST(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
     const rawBody = await request.json().catch(() => null);
     const parsed = ExecutiveRejectSchema.safeParse(rawBody);
     if (!parsed.success) {

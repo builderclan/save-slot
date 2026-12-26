@@ -43,16 +43,38 @@ const mockSession: AuthSession = {
 };
 
 describe("/api/workspace/events/[id]/report", () => {
+  const eventId = "55555555-5555-4555-a555-555555555555";
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("GET returns 401 when unauthenticated", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(null);
-    const res = await GET(new Request("http://localhost/api/workspace/events/ev-1/report"), {
-      params: Promise.resolve({ id: "ev-1" }),
+    const res = await GET(new Request(`http://localhost/api/workspace/events/${eventId}/report`), {
+      params: Promise.resolve({ id: eventId }),
     });
     expect(res.status).toBe(401);
+  });
+
+  it("GET and POST return 400 for an invalid event UUID without parsing body", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(mockSession);
+    const getRes = await GET(new Request("http://localhost/api/workspace/events/bad/report"), {
+      params: Promise.resolve({ id: "bad" }),
+    });
+    expect(getRes.status).toBe(400);
+
+    const postRes = await POST(
+      new Request("http://localhost/api/workspace/events/bad/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{not-json",
+      }),
+      { params: Promise.resolve({ id: "bad" }) }
+    );
+    expect(postRes.status).toBe(400);
+    const json = await postRes.json();
+    expect(json.error).toBe("Invalid event ID");
   });
 
   it("GET returns event, report, and mentors for authorized user", async () => {
@@ -70,11 +92,11 @@ describe("/api/workspace/events/[id]/report", () => {
           timezone: "Asia/Kolkata",
         },
         event: {
-          id: "ev-1",
+          id: eventId,
           title: "Tech Fest",
           report: {
             id: "rep-1",
-            event_id: "ev-1",
+            event_id: eventId,
             actual_fund_used: 5000,
             funding_source: "College Grant",
             student_count: 100,
@@ -90,23 +112,24 @@ describe("/api/workspace/events/[id]/report", () => {
       },
     });
 
-    const res = await GET(new Request("http://localhost/api/workspace/events/ev-1/report"), {
-      params: Promise.resolve({ id: "ev-1" }),
+    const res = await GET(new Request(`http://localhost/api/workspace/events/${eventId}/report`), {
+      params: Promise.resolve({ id: eventId }),
     });
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     const json = await res.json();
-    expect(json.event.id).toBe("ev-1");
+    expect(json.event.id).toBe(eventId);
     expect(json.report.id).toBe("rep-1");
   });
 
   it("POST returns 400 when closure payload is invalid", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(mockSession);
-    const req = new Request("http://localhost/api/workspace/events/ev-1/report", {
+    const req = new Request(`http://localhost/api/workspace/events/${eventId}/report`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ summary: "too short" }),
     });
-    const res = await POST(req, { params: Promise.resolve({ id: "ev-1" }) });
+    const res = await POST(req, { params: Promise.resolve({ id: eventId }) });
     expect(res.status).toBe(400);
   });
 
@@ -117,7 +140,7 @@ describe("/api/workspace/events/[id]/report", () => {
       data: { status: "pending_report_verification" },
     });
 
-    const req = new Request("http://localhost/api/workspace/events/ev-1/report", {
+    const req = new Request(`http://localhost/api/workspace/events/${eventId}/report`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -132,7 +155,7 @@ describe("/api/workspace/events/[id]/report", () => {
       }),
     });
 
-    const res = await POST(req, { params: Promise.resolve({ id: "ev-1" }) });
+    const res = await POST(req, { params: Promise.resolve({ id: eventId }) });
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.success).toBe(true);

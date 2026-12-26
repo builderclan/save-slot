@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { LeadStatsRow } from "../lead-stats-row";
 import { LeadFilterBar } from "../lead-filter-bar";
 import { LeadEventsList, getRelativeDateBadge } from "../lead-events-list";
+import { LeadRowActionsMenu } from "../lead-row-actions-menu";
 import { LeadWithdrawModal } from "../lead-withdraw-modal";
 import { LeadRejectionNoticeModal } from "../lead-rejection-notice-modal";
 import { CampusEvent } from "@/types/database";
@@ -17,7 +18,7 @@ const mockEvents: CampusEvent[] = [
     slug: "intro-to-rust-workshop",
     description: "Hands-on systems programming session",
     category: "Tech",
-    start_time: new Date(Date.now() + 86400000 * 2).toISOString(), // 2 days in future
+    start_time: new Date(Date.now() + 86400000 * 2).toISOString(),
     end_time: new Date(Date.now() + 86400000 * 2 + 7200000).toISOString(),
     location_name: "Auditorium A",
     venue_id: "v-1",
@@ -50,6 +51,19 @@ const mockEvents: CampusEvent[] = [
     created_by: "user-1",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
+    stage2_approvals: [
+      {
+        id: "s2-1",
+        event_id: "ev-2",
+        entity_type: "department",
+        department_id: "d-1",
+        is_primary: false,
+        approval_status: "pending",
+        report_verify_status: "pending",
+        entity_code: "CSE",
+        entity_name: "Computer Science",
+      },
+    ],
   },
   {
     id: "ev-3",
@@ -71,27 +85,26 @@ const mockEvents: CampusEvent[] = [
 ];
 
 describe("LeadStatsRow Component", () => {
-  it("renders 4 metric cards with correct counts", () => {
-    const onStatusFilterChange = vi.fn();
+  it("renders underlined status tabs with accurate counts", () => {
     const html = renderToString(
       <LeadStatsRow
         communityEvents={mockEvents}
         statusFilter="all"
-        onStatusFilterChange={onStatusFilterChange}
+        onStatusFilterChange={vi.fn()}
       />
     );
 
-    expect(html).toContain("Total Submissions");
-    expect(html).toContain("Approved &amp; Live");
-    expect(html).toContain("Pending Review");
-    expect(html).toContain("Needs Revision");
-
-    // Verify calculated metric values
-    expect(html).toContain("3"); // Total
-    expect(html).toContain("1"); // Approved
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain("All");
+    expect(html).toContain("Needs action");
+    expect(html).toContain("In review");
+    expect(html).toContain("Live");
+    expect(html).toContain("Drafts");
+    expect(html).toContain("Completed");
+    expect(html).toContain("3");
   });
 
-  it("applies active selection classes when a filter is chosen", () => {
+  it("marks the active tab with aria-selected=true and active indicator", () => {
     const html = renderToString(
       <LeadStatsRow
         communityEvents={mockEvents}
@@ -100,13 +113,13 @@ describe("LeadStatsRow Component", () => {
       />
     );
 
-    expect(html).toContain("bg-amber-600");
-    expect(html).toContain("• Active filter");
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain("bg-white text-zinc-900 font-semibold shadow-xs");
   });
 });
 
 describe("LeadFilterBar Component", () => {
-  it("renders search, category selector, and sorting dropdown", () => {
+  it("renders search, category selector, sort dropdown, and reset when filtered", () => {
     const html = renderToString(
       <LeadFilterBar
         totalCount={3}
@@ -122,14 +135,14 @@ describe("LeadFilterBar Component", () => {
       />
     );
 
-    expect(html).toContain("Event Proposals");
-    expect(html).toContain("Showing");
-    expect(html).toContain("Reset Filters");
-    expect(html).toContain("Search by event title");
+    expect(html).toContain("1 of 3");
+    expect(html).toContain("Reset");
+    expect(html).toContain("Search title, venue, or ref ID…");
+    expect(html).toContain("Clear search");
     expect(html).toContain("Career");
   });
 
-  it("hides reset filters action when no filters are active", () => {
+  it("hides reset button when no filters are active", () => {
     const html = renderToString(
       <LeadFilterBar
         totalCount={3}
@@ -138,24 +151,25 @@ describe("LeadFilterBar Component", () => {
         onSearchChange={vi.fn()}
         categoryFilter="all"
         onCategoryChange={vi.fn()}
-        sortBy="date-asc"
+        sortBy="priority"
         onSortChange={vi.fn()}
         hasActiveFilters={false}
         onResetFilters={vi.fn()}
       />
     );
 
-    expect(html).not.toContain("Reset Filters");
+    expect(html).not.toContain(">Reset<");
   });
 });
 
 describe("LeadEventsList Component", () => {
-  it("renders event cards and relevant action buttons", () => {
+  it("renders semantic Link titles, blocker-aware approver names, and grouped sections", () => {
     const html = renderToString(
       <LeadEventsList
         events={mockEvents}
         hasActiveFilters={false}
-        onPreview={vi.fn()}
+        statusFilter="all"
+        sortBy="priority"
         onEdit={vi.fn()}
         onWithdraw={vi.fn()}
         onShowRejectionNotice={vi.fn()}
@@ -164,24 +178,25 @@ describe("LeadEventsList Component", () => {
       />
     );
 
+    expect(html).toContain('href="/events/ev-1"');
     expect(html).toContain("Intro to Rust Workshop");
     expect(html).toContain("Career Hackathon Proposal");
+    expect(html).toContain("Waiting on: CSE");
     expect(html).toContain("Gaming Night");
+    expect(html).toContain("Needs your action");
+    expect(html).toContain("Upcoming &amp; in review");
     expect(html).toContain("Main Auditorium");
     expect(html).toContain("250");
-    expect(html).toContain("cap");
-    expect(html).toContain("Preview");
-    expect(html).toContain("View Live");
-    expect(html).toContain("Revise &amp; Resubmit");
+    expect(html).toContain("Revise");
     expect(html).toContain("Edit");
+    expect(html).toContain("More actions for Intro to Rust Workshop");
   });
 
-  it("renders empty state when no events match", () => {
+  it("renders first-time lifecycle guide and smart zero-result state with filter chips", () => {
     const noEventsHtml = renderToString(
       <LeadEventsList
         events={[]}
         hasActiveFilters={false}
-        onPreview={vi.fn()}
         onEdit={vi.fn()}
         onWithdraw={vi.fn()}
         onProposeNew={vi.fn()}
@@ -189,14 +204,20 @@ describe("LeadEventsList Component", () => {
       />
     );
 
-    expect(noEventsHtml).toContain("No event proposals submitted yet");
-    expect(noEventsHtml).toContain("Submit Your First Event");
+    expect(noEventsHtml).toContain("No event proposals yet");
+    expect(noEventsHtml).toContain("1. Draft &amp; check venue");
+    expect(noEventsHtml).toContain("Propose your first event");
 
     const filteredEmptyHtml = renderToString(
       <LeadEventsList
         events={[]}
         hasActiveFilters={true}
-        onPreview={vi.fn()}
+        statusFilter="published"
+        categoryFilter="Tech"
+        searchQuery="rust"
+        onClearStatusFilter={vi.fn()}
+        onClearCategoryFilter={vi.fn()}
+        onClearSearch={vi.fn()}
         onEdit={vi.fn()}
         onWithdraw={vi.fn()}
         onProposeNew={vi.fn()}
@@ -204,8 +225,10 @@ describe("LeadEventsList Component", () => {
       />
     );
 
-    expect(filteredEmptyHtml).toContain("No matching proposals found");
-    expect(filteredEmptyHtml).toContain("Reset All Filters");
+    expect(filteredEmptyHtml).toContain("No matching proposals");
+    expect(filteredEmptyHtml).toContain("Status: Live");
+    expect(filteredEmptyHtml).toContain("Category: Tech");
+    expect(filteredEmptyHtml).toContain("Reset all filters");
   });
 
   it("calculates relative date badges accurately", () => {
@@ -213,13 +236,13 @@ describe("LeadEventsList Component", () => {
     expect(getRelativeDateBadge(today).label).toBe("Today");
 
     const pastDate = new Date(Date.now() - 86400000 * 2).toISOString();
-    expect(getRelativeDateBadge(pastDate).label).toBe("Concluded");
+    expect(getRelativeDateBadge(pastDate).label).toBe("Past");
 
     const futureDate = new Date(Date.now() + 86400000 * 4).toISOString();
-    expect(getRelativeDateBadge(futureDate).label).toMatch(/In \d+ days/);
+    expect(getRelativeDateBadge(futureDate).label).toMatch(/In \d+d/);
   });
 
-  it("only shows File Report for published events after end_time has passed", () => {
+  it("flags ended published events without a report as Report due with File report CTA", () => {
     const pastEvent = {
       ...mockEvents[0],
       id: "ev-past",
@@ -239,7 +262,6 @@ describe("LeadEventsList Component", () => {
       <LeadEventsList
         events={[pastEvent]}
         hasActiveFilters={false}
-        onPreview={vi.fn()}
         onEdit={vi.fn()}
         onWithdraw={vi.fn()}
         onFileReport={vi.fn()}
@@ -247,13 +269,13 @@ describe("LeadEventsList Component", () => {
         onResetFilters={vi.fn()}
       />
     );
-    expect(pastHtml).toContain("File Report");
+    expect(pastHtml).toContain("Report due");
+    expect(pastHtml).toContain("File report");
 
     const futureHtml = renderToString(
       <LeadEventsList
         events={[futureEvent]}
         hasActiveFilters={false}
-        onPreview={vi.fn()}
         onEdit={vi.fn()}
         onWithdraw={vi.fn()}
         onFileReport={vi.fn()}
@@ -261,7 +283,7 @@ describe("LeadEventsList Component", () => {
         onResetFilters={vi.fn()}
       />
     );
-    expect(futureHtml).not.toContain("File Report");
+    expect(futureHtml).not.toContain("File report");
 
     const pendingReportHtml = renderToString(
       <LeadEventsList
@@ -273,7 +295,6 @@ describe("LeadEventsList Component", () => {
           },
         ]}
         hasActiveFilters={false}
-        onPreview={vi.fn()}
         onEdit={vi.fn()}
         onWithdraw={vi.fn()}
         onFileReport={vi.fn()}
@@ -281,7 +302,23 @@ describe("LeadEventsList Component", () => {
         onResetFilters={vi.fn()}
       />
     );
-    expect(pendingReportHtml).toContain("Update Report");
+    expect(pendingReportHtml).toContain("Update report");
+  });
+});
+
+describe("LeadRowActionsMenu Component", () => {
+  it("renders accessible overflow menu trigger with event title", () => {
+    const html = renderToString(
+      <LeadRowActionsMenu
+        event={mockEvents[0]}
+        canManage={true}
+        onEdit={vi.fn()}
+        onWithdraw={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toContain("More actions for Intro to Rust Workshop");
   });
 });
 
@@ -337,7 +374,7 @@ describe("LeadRejectionNoticeModal Component", () => {
 });
 
 describe("LeadEventsList read-only permissions", () => {
-  it("hides edit, delete, submit, and cancel buttons when canManageEvent returns false", () => {
+  it("hides edit, submit, cancel, and revise actions when canManageEvent returns false", () => {
     const html = renderToString(
       <LeadEventsList
         events={mockEvents}
@@ -345,7 +382,6 @@ describe("LeadEventsList read-only permissions", () => {
         canPropose={false}
         canManageEvent={() => false}
         canFileReport={() => false}
-        onPreview={vi.fn()}
         onEdit={vi.fn()}
         onWithdraw={vi.fn()}
         onCancelPublished={vi.fn()}
@@ -356,10 +392,10 @@ describe("LeadEventsList read-only permissions", () => {
       />
     );
 
-    expect(html).toContain("Preview");
+    expect(html).toContain('href="/events/ev-1"');
     expect(html).not.toContain(">Edit<");
-    expect(html).not.toContain("Withdraw proposal");
-    expect(html).not.toContain("Cancel Event");
-    expect(html).not.toContain("Revise &amp; Resubmit");
+    expect(html).not.toContain(">Revise<");
+    expect(html).not.toContain(">Submit<");
+    expect(html).not.toContain(">File report<");
   });
 });

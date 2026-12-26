@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { departments } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
-import { ToggleActingHodSchema } from "@/lib/validations";
+import { isValidUuid, ToggleActingHodSchema } from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { dispatchNotifications } from "@/server/notifications";
 
@@ -22,6 +22,9 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid department ID" }, { status: 400 });
+    }
     const rawBody = await request.json().catch(() => null);
     const parsed = ToggleActingHodSchema.safeParse(rawBody);
     if (!parsed.success) {

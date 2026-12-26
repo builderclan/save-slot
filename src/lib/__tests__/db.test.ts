@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   getDatabaseConnectionString,
   getDbPool,
+  isPoolClosedError,
   isTransientConnectionError,
   resetDbPool,
   withDbRetry,
@@ -151,6 +152,31 @@ describe("Database Configuration & Hybrid Resolution", () => {
         })
       );
     });
+
+    it("enables TLS rejectUnauthorized by default in production unless explicitly disabled", () => {
+      process.env.DATABASE_URL = "postgresql://unified:url@remote:6543/prod";
+      vi.stubEnv("NODE_ENV", "production");
+      delete process.env.DB_SSL_CA;
+      delete process.env.DB_SSL_REJECT_UNAUTHORIZED;
+
+      getDbPool();
+      expect(Pool).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          ssl: { rejectUnauthorized: true },
+        })
+      );
+
+      resetDbPool();
+      process.env.DB_SSL_REJECT_UNAUTHORIZED = "false";
+      getDbPool();
+      expect(Pool).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          ssl: { rejectUnauthorized: false },
+        })
+      );
+
+      vi.unstubAllEnvs();
+    });
   });
 
   describe("isTransientConnectionError()", () => {
@@ -208,6 +234,47 @@ describe("Database Configuration & Hybrid Resolution", () => {
 
       expect(result).toBe("ok");
       expect(attempts).toBe(2);
+      warnSpy.mockRestore();
+    });
+
+    it("does not reset the shared pool on single-query transient errors", async () => {
+      process.env.DATABASE_URL = "postgresql://unified:url@remote:6543/prod";
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const poolBefore = getDbPool();
+      let attempts = 0;
+      const result = await withDbRetry(async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
+        }
+        return "ok";
+      });
+
+      expect(result).toBe("ok");
+      expect(getDbPool()).toBe(poolBefore);
+      expect(isPoolClosedError(new Error("pool has ended"))).toBe(true);
+      expect(isPoolClosedError(Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }))).toBe(false);
+      warnSpy.mockRestore();
+    });
+
+    it("resets and recreates the shared pool when a pool-ended error occurs", async () => {
+      process.env.DATABASE_URL = "postgresql://unified:url@remote:6543/prod";
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const poolBefore = getDbPool();
+      let attempts = 0;
+      const result = await withDbRetry(async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new Error("Cannot use a pool after calling end on the pool");
+        }
+        return "ok";
+      });
+
+      expect(result).toBe("ok");
+      expect(attempts).toBe(2);
+      expect(getDbPool()).not.toBe(poolBefore);
       warnSpy.mockRestore();
     });
   });

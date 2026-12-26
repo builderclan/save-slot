@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { withDbRetry } from "@/lib/db";
+import { isValidUuid } from "@/lib/validations";
 import {
   events,
   communities,
@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { formatCampusEvent, formatPublicCampusEvent } from "@/db/adapters";
+import { escapeLikePattern } from "@/lib/utils";
 import {
   eq,
   and,
@@ -85,21 +86,21 @@ export async function GET(request: Request) {
     }
 
     if (departmentId && departmentId !== "all") {
-      if (!z.string().uuid().safeParse(departmentId).success) {
+      if (!isValidUuid(departmentId)) {
         return NextResponse.json({ error: "Invalid departmentId" }, { status: 400 });
       }
       conditions.push(eq(events.departmentId, departmentId));
     }
 
     if (search && search.trim() !== "") {
-      const searchTerm = search.trim();
+      const searchPattern = `%${escapeLikePattern(search.trim())}%`;
       conditions.push(
         or(
-          ilike(events.title, `%${searchTerm}%`),
-          ilike(events.description, `%${searchTerm}%`),
-          ilike(events.referenceNumber, `%${searchTerm}%`),
-          ilike(communities.name, `%${searchTerm}%`),
-          ilike(departments.name, `%${searchTerm}%`),
+          ilike(events.title, searchPattern),
+          ilike(events.description, searchPattern),
+          ilike(events.referenceNumber, searchPattern),
+          ilike(communities.name, searchPattern),
+          ilike(departments.name, searchPattern),
         ),
       );
     }
@@ -118,7 +119,7 @@ export async function GET(request: Request) {
             logoUrl: communities.logoUrl,
             leadName: sql<
               string | null
-            >`(SELECT u.full_name FROM ${communityMembers} cm JOIN ${users} u ON u.id = cm.user_id WHERE cm.community_id = ${communities.id} AND cm.role = 'lead' LIMIT 1)`,
+            >`(SELECT u.full_name FROM ${communityMembers} cm JOIN ${users} u ON u.id = cm.user_id WHERE cm.community_id = ${communities.id} AND cm.role = 'lead' AND cm.status = 'active' LIMIT 1)`,
           },
           department: {
             id: departments.id,

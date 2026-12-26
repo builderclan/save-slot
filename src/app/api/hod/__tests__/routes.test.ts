@@ -91,12 +91,20 @@ describe("Stage 2 HOD & FIC API Routes", () => {
     void mockDeptUpdateSetWhere;
   });
 
+  it("rejects unauthenticated users on GET /api/hod/queue with 401 and private no-store", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+    const res = await hodQueueGet();
+    expect(res.status).toBe(401);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
   it("rejects non-HOD users on GET /api/hod/queue with 403", async () => {
     mockGetCurrentUser.mockResolvedValue(
       makeHodSession({ isHod: false, isActingHod: false, hodDepartments: [] })
     );
     const res = await hodQueueGet();
     expect(res.status).toBe(403);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("forbids an Acting HOD from toggling leave cover off via PATCH /api/hod/acting-hod", async () => {
@@ -200,19 +208,20 @@ describe("Stage 2 HOD & FIC API Routes", () => {
       data: { status: "pending_executive", allStage2Approved: true },
     });
 
+    const eventId = "66666666-6666-4666-a666-666666666666";
     const res = await ficApprovePost(
-      new Request("http://localhost/api/fic/events/ev-1/approve", {
+      new Request(`http://localhost/api/fic/events/${eventId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ remarks: "Looks great" }),
       }),
-      { params: Promise.resolve({ id: "ev-1" }) }
+      { params: Promise.resolve({ id: eventId }) }
     );
 
     expect(res.status).toBe(200);
     expect(mockDecideStage2).toHaveBeenCalledWith(
       expect.objectContaining({
-        eventId: "ev-1",
+        eventId,
         scope: "fic",
         decision: "approve",
       })

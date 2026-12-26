@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value);
+}
+
 export const LoginSchema = z.object({
   email: z.string().trim().email("Please enter a valid college email address"),
   password: z.string().min(1, "Password is required"),
@@ -99,6 +106,15 @@ export const SafeUrlSchema = z
     message: "URL must start with http:// or https://",
   });
 
+function isValidIanaTimezone(value: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const UpdateCollegeSettingsSchema = z.object({
   collegeName: z
     .string()
@@ -118,7 +134,15 @@ export const UpdateCollegeSettingsSchema = z.object({
   letterheadSubtitle: z.string().trim().max(255).optional().nullable(),
   logoUrl: SafeUrlSchema.optional().nullable().or(z.literal("")),
   academicYearStartMonth: z.coerce.number().int().min(1).max(12).optional(),
-  timezone: z.string().trim().min(2).max(50).optional(),
+  timezone: z
+    .string()
+    .trim()
+    .min(2)
+    .max(50)
+    .refine(isValidIanaTimezone, {
+      message: "Invalid IANA timezone (e.g. Asia/Kolkata, UTC)",
+    })
+    .optional(),
   allowSundays: z.boolean().optional(),
   campusOpenTime: z
     .string()
@@ -266,8 +290,8 @@ export const ProposeEventSchema = z
   );
 
 export const UpdateEventStatusSchema = z.object({
-  status: z.enum(["published", "rejected", "pending", "pending_executive"], {
-    message: "Status must be 'published', 'rejected', or 'pending_executive'",
+  status: z.enum(["published", "rejected"], {
+    message: "Status must be 'published' or 'rejected'",
   }),
   rejectionReason: z.string().trim().optional().nullable(),
 });
@@ -312,7 +336,10 @@ export const CommunityAssignmentItemSchema = z.object({
 export const CreateUserSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
   email: z.string().trim().email("Please enter a valid college email address"),
-  password: z.string().min(6, "Password must be at least 6 characters long"),
+  password: z
+    .string()
+    .min(10, "Password must be at least 10 characters long")
+    .max(128, "Password cannot exceed 128 characters"),
   role: UserRoleEnum,
   designation: z
     .string()
@@ -387,7 +414,10 @@ export const ForgotPasswordSchema = z.object({
 
 export const ResetPasswordSchema = z
   .object({
-    password: z.string().min(6, "Password must be at least 6 characters long"),
+    password: z
+      .string()
+      .min(10, "Password must be at least 10 characters long")
+      .max(128, "Password cannot exceed 128 characters"),
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {

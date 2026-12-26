@@ -359,10 +359,11 @@ export function AdminUsersView({
                               {u.community_memberships.map((m) => (
                                 <span
                                   key={m.community_id}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70"
+                                  title={`${m.community_name} (${m.role})`}
+                                  className="inline-flex items-center gap-1 max-w-full min-w-0 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70"
                                 >
-                                  <span>{m.community_name}</span>
-                                  <span className="text-[10px] uppercase font-semibold text-emerald-700">
+                                  <span className="truncate">{m.community_code || m.community_name}</span>
+                                  <span className="text-[10px] uppercase font-semibold text-emerald-700 shrink-0 whitespace-nowrap">
                                     · {m.role}
                                   </span>
                                 </span>

@@ -181,13 +181,28 @@ describe("POST /api/admin/events/[id]/status (Executive Authority & Admin Isolat
     expect(res.status).toBe(403);
   });
 
-  it("returns 400 Bad Request when Principal submits an invalid status", async () => {
+  it("returns 400 Bad Request when Principal submits a malformed event ID", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(principalSession);
+
+    const req = new Request("http://localhost/api/admin/events/not-a-uuid/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "published" }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: "not-a-uuid" }) });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain("Invalid event ID");
+  });
+
+  it("returns 400 Bad Request when Principal submits an invalid or unsupported status", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(principalSession);
 
     const req = new Request(`http://localhost/api/admin/events/${eventId}/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "deleted" }),
+      body: JSON.stringify({ status: "pending_executive" }),
     });
 
     const res = await POST(req, { params: Promise.resolve({ id: eventId }) });

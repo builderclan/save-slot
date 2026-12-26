@@ -75,6 +75,32 @@ describe("validateHodAssignments", () => {
     }
   });
 
+  it("rejects assigning a user while their account is being deleted", async () => {
+    const client = makeMockClient(
+      [
+        {
+          id: user1,
+          fullName: "Dr. Alice",
+          departmentId: deptA,
+          isDeleting: true,
+        },
+      ],
+      []
+    );
+    const res = await validateHodAssignments({
+      client,
+      departmentId: deptA,
+      hodUserId: user1,
+      actingHodUserId: null,
+    });
+
+    expect(res).toEqual({
+      ok: false,
+      status: 409,
+      error: "Cannot assign Dr. Alice as HOD while their account is being deleted.",
+    });
+  });
+
   it("rejects when user does not belong to the target department on update", async () => {
     const client = makeMockClient(
       [{ id: user1, fullName: "Dr. Alice", departmentId: deptB }],

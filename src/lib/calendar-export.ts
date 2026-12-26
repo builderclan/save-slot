@@ -1,5 +1,6 @@
 import { CampusEvent } from "@/types/database";
 import { campusConfig } from "@/lib/config/campus";
+import { toSafeExternalUrl } from "@/lib/utils";
 
 function formatIcsTime(isoString: string): string {
   return new Date(isoString).toISOString().replace(/-|:|\.\d\d\d/g, "");
@@ -19,9 +20,10 @@ export function escapeIcsText(value: string): string {
 
 export function getGoogleCalendarUrl(event: CampusEvent): string {
   const title = encodeURIComponent(event.title);
+  const safeRegistrationUrl = toSafeExternalUrl(event.external_registration_url);
   const details = encodeURIComponent(
     `${event.description}\n\nOrganized by: ${event.community?.name || "Campus Club"}${
-      event.external_registration_url ? `\nRegister: ${event.external_registration_url}` : ""
+      safeRegistrationUrl ? `\nRegister: ${safeRegistrationUrl}` : ""
     }`
   );
   const location = encodeURIComponent(

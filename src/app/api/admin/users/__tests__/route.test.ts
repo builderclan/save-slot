@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, POST } from "../route";
 import type { AuthSession } from "@/server/auth";
 
+const mockRecordAdminAudit = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/server/audit", () => ({
+  recordAdminAudit: (...args: unknown[]) => mockRecordAdminAudit(...args),
+}));
+
 vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
@@ -9,9 +14,24 @@ vi.mock("@/server/auth", () => ({
 const {
   mockSelect,
   mockTransaction,
+  mockCreateUser,
+  mockDeleteUser,
 } = vi.hoisted(() => ({
   mockSelect: vi.fn(),
   mockTransaction: vi.fn(),
+  mockCreateUser: vi.fn(),
+  mockDeleteUser: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    auth: {
+      admin: {
+        createUser: mockCreateUser,
+        deleteUser: mockDeleteUser,
+      },
+    },
+  }),
 }));
 
 vi.mock("@/lib/db", () => {
@@ -69,8 +89,10 @@ describe("Admin Users API (/api/admin/users)", () => {
         return {
           from: () => ({
             innerJoin: () => ({
-              groupBy: () => ({
-                as: () => ({}),
+              where: () => ({
+                groupBy: () => ({
+                  as: () => ({}),
+                }),
               }),
             }),
           }),
@@ -121,7 +143,7 @@ describe("Admin Users API (/api/admin/users)", () => {
     expect(res.status).toBe(403);
   });
 
-  it("provisions faculty user with department and FIC membership on POST", async () => {
+  it("provisions faculty user via Supabase Admin API with department and FIC membership on POST", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
     mockSelect.mockReturnValue({
       from: () => ({
@@ -130,8 +152,11 @@ describe("Admin Users API (/api/admin/users)", () => {
         }),
       }),
     });
+    mockCreateUser.mockResolvedValueOnce({
+      data: { user: { id: "u-new-1" } },
+      error: null,
+    });
 
-    const mockTxExecute = vi.fn().mockResolvedValue([]);
     const mockTxInsert = vi.fn().mockImplementation(() => ({
       values: () => ({
         returning: vi.fn().mockResolvedValue([
@@ -151,7 +176,7 @@ describe("Admin Users API (/api/admin/users)", () => {
     }));
 
     mockTransaction.mockImplementation(async (cb) =>
-      cb({ execute: mockTxExecute, insert: mockTxInsert })
+      cb({ insert: mockTxInsert })
     );
 
     const res = await POST(
@@ -173,7 +198,159 @@ describe("Admin Users API (/api/admin/users)", () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.user.role).toBe("staff");
-    expect(mockTxExecute).toHaveBeenCalledTimes(2);
+    expect(mockCreateUser).toHaveBeenCalledWith({
+      email: "arun.cse@aisat.ac.in",
+      password: "password123",
+      email_confirm: true,
+      user_metadata: { full_name: "Prof. Arun Kumar", role: "staff" },
+    });
     expect(mockTxInsert).toHaveBeenCalledTimes(2);
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "user.created",
+        targetType: "user",
+        targetId: "u-new-1",
+      })
+    );
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
+
+  it("rolls back the Supabase Auth user if the DB transaction fails on POST", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+    mockCreateUser.mockResolvedValueOnce({
+      data: { user: { id: "u-orphan-1" } },
+      error: null,
+    });
+    mockDeleteUser.mockResolvedValueOnce({ data: {}, error: null });
+    mockTransaction.mockRejectedValueOnce(new Error("DB insert failed"));
+
+    const res = await POST(
+      new Request("http://localhost/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: "Prof. Test",
+          email: "test@aisat.ac.in",
+          password: "strongpassword123",
+          role: "staff",
+        }),
+      })
+    );
+    expect(res.status).toBe(500);
+    expect(mockDeleteUser).toHaveBeenCalledWith("u-orphan-1");
+    errorSpy.mockRestore();
+  });
+
+  it("does not roll back the Supabase Auth user if the DB row was already committed", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    let selectCall = 0;
+    mockSelect.mockImplementation(() => {
+      selectCall++;
+      return {
+        from: () => ({
+          where: () => ({
+            limit: vi
+              .fn()
+              .mockResolvedValue(selectCall === 1 ? [] : [{ id: "u-committed-1" }]),
+          }),
+        }),
+      };
+    });
+    mockCreateUser.mockResolvedValueOnce({
+      data: { user: { id: "u-committed-1" } },
+      error: null,
+    });
+    mockTransaction.mockRejectedValueOnce(new Error("Connection dropped after commit"));
+
+    const res = await POST(
+      new Request("http://localhost/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: "Prof. Committed",
+          email: "committed@aisat.ac.in",
+          password: "strongpassword123",
+          role: "staff",
+        }),
+      })
+    );
+    expect(res.status).toBe(500);
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("preserves the Auth user if verifying the profile commit state fails on POST", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    let selectCall = 0;
+    mockSelect.mockImplementation(() => ({
+      from: () => ({
+        where: () => ({
+          limit: () => {
+            selectCall += 1;
+            if (selectCall === 1) return Promise.resolve([]);
+            return Promise.reject(new Error("Connection reset during verify"));
+          },
+        }),
+      }),
+    }));
+    mockCreateUser.mockResolvedValueOnce({
+      data: { user: { id: "u-unknown-1" } },
+      error: null,
+    });
+    mockTransaction.mockRejectedValueOnce(new Error("Connection lost"));
+
+    const res = await POST(
+      new Request("http://localhost/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: "Prof. Unknown",
+          email: "unknown@aisat.ac.in",
+          password: "strongpassword123",
+          role: "staff",
+        }),
+      })
+    );
+    expect(res.status).toBe(500);
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("returns 400 when Supabase Auth reports duplicate email", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+    mockCreateUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { message: "A user with this email address has already been registered" },
+    });
+
+    const res = await POST(
+      new Request("http://localhost/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: "Prof. Duplicate",
+          email: "dup@aisat.ac.in",
+          password: "strongpassword123",
+          role: "staff",
+        }),
+      })
+    );
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toContain("already exists");
   });
 });

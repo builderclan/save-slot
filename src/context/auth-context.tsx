@@ -137,6 +137,7 @@ export function AuthProvider({
 
   const logout = useCallback(async () => {
     if (isLoggingOut) return;
+    let willReloadNavigate = false;
     try {
       setIsLoggingOut(true);
       await fetch("/api/auth/logout", { method: "POST" });
@@ -146,10 +147,16 @@ export function AuthProvider({
       cachedSession = { user: null, timestamp: Date.now() };
       if (mountedRef.current) {
         setUser(null);
+      }
+      if (typeof window !== "undefined") {
+        willReloadNavigate = true;
+        window.location.assign("/");
+      } else {
+        router.push("/");
+      }
+      if (mountedRef.current && !willReloadNavigate) {
         setIsLoggingOut(false);
       }
-      router.push("/");
-      router.refresh();
     }
   }, [router, isLoggingOut]);
 

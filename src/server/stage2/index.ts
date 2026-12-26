@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getCurrentUser, AuthSession } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { formatCampusEvent, formatDepartment } from "@/db/adapters";
 import {
@@ -10,7 +11,7 @@ import {
   eventStage2Approvals,
   events,
 } from "@/db/schema";
-import { Stage2ApproveSchema, Stage2RejectSchema } from "@/lib/validations";
+import { isValidUuid, Stage2ApproveSchema, Stage2RejectSchema } from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { decideStage2Event } from "@/server/workflows";
 
@@ -71,7 +72,10 @@ export async function fetchStage2QueueForSession(
                 },
                 with: {
                   members: {
-                    where: eq(communityMembers.role, "lead"),
+                    where: and(
+                      eq(communityMembers.role, "lead"),
+                      eq(communityMembers.status, "active")
+                    ),
                     with: {
                       user: { columns: { id: true, fullName: true, email: true } },
                     },
@@ -134,12 +138,21 @@ function hasStage2ScopeAccess(session: AuthSession, scope: "hod" | "fic"): boole
 
 export async function handleStage2QueueGet(scope: "hod" | "fic") {
   const session = await getCurrentUser();
-  if (!session || !hasStage2ScopeAccess(session, scope)) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+  if (!hasStage2ScopeAccess(session, scope)) {
+    return NextResponse.json(
+      { error: "Unauthorized access" },
+      { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+    );
   }
 
   const data = await fetchStage2QueueForSession(session, scope);
-  return NextResponse.json(data);
+  return NextResponse.json(data, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function handleStage2DecisionPost(
@@ -149,8 +162,20 @@ export async function handleStage2DecisionPost(
   decision: "approve" | "reject"
 ) {
   const session = await getCurrentUser();
-  if (!session || !hasStage2ScopeAccess(session, scope)) {
-    return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+  if (!hasStage2ScopeAccess(session, scope)) {
+    return NextResponse.json(
+      { error: "Unauthorized access" },
+      { status: 403, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
+  if (!isValidUuid(eventId)) {
+    return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
   }
 
   const rawBody = await request.json().catch(() => ({}));

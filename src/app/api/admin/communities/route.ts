@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { communities, communityMembers, users, events } from "@/db/schema";
 import { formatCommunity, formatAdminCommunity } from "@/db/adapters";
 import { CreateCommunitySchema } from "@/lib/validations";
-import { and, eq, asc, sql } from "drizzle-orm";
+import { and, eq, inArray, asc, sql } from "drizzle-orm";
 
 function generateSlug(name: string): string {
   return name
@@ -94,7 +95,7 @@ export async function GET() {
       });
     });
 
-    return NextResponse.json({ communities: formatted });
+    return NextResponse.json({ communities: formatted }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/admin/communities] Error:", err);
     return NextResponse.json({ error: "Failed to load communities" }, { status: 500 });
@@ -148,12 +149,37 @@ export async function POST(request: Request) {
         client
           .select({ id: users.id })
           .from(users)
-          .where(and(eq(users.id, leadUserId), eq(users.role, "lead")))
+          .where(and(eq(users.id, leadUserId), eq(users.role, "lead"), eq(users.isActive, true)))
           .limit(1)
       );
       if (!leadUserCheck) {
         return NextResponse.json(
-          { error: "Assigned lead user must exist and hold a Student Lead account." },
+          { error: "Assigned lead user must exist, be active, and hold a Student Lead account." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const uniqueFics =
+      ficUserIds && ficUserIds.length > 0
+        ? [...new Set(ficUserIds.filter((uid) => uid && uid !== leadUserId))]
+        : [];
+    if (uniqueFics.length > 0) {
+      const validFics = await withDbRetry((client) =>
+        client
+          .select({ id: users.id })
+          .from(users)
+          .where(
+            and(
+              inArray(users.id, uniqueFics),
+              eq(users.isActive, true),
+              inArray(users.role, ["fic", "staff", "hod"])
+            )
+          )
+      );
+      if (validFics.length !== uniqueFics.length) {
+        return NextResponse.json(
+          { error: "One or more assigned FIC users must exist, be active, and hold a faculty role (FIC, Staff, or HOD)." },
           { status: 400 }
         );
       }
@@ -193,24 +219,21 @@ export async function POST(request: Request) {
             });
         }
 
-        if (ficUserIds && ficUserIds.length > 0) {
-          const uniqueFics = [...new Set(ficUserIds.filter((uid) => uid && uid !== leadUserId))];
-          if (uniqueFics.length > 0) {
-            await tx
-              .insert(communityMembers)
-              .values(
-                uniqueFics.map((ficId) => ({
-                  communityId: comm.id,
-                  userId: ficId,
-                  role: "fic",
-                  status: "active",
-                }))
-              )
-              .onConflictDoUpdate({
-                target: [communityMembers.communityId, communityMembers.userId],
-                set: { role: "fic", status: "active" },
-              });
-          }
+        if (uniqueFics.length > 0) {
+          await tx
+            .insert(communityMembers)
+            .values(
+              uniqueFics.map((ficId) => ({
+                communityId: comm.id,
+                userId: ficId,
+                role: "fic",
+                status: "active",
+              }))
+            )
+            .onConflictDoUpdate({
+              target: [communityMembers.communityId, communityMembers.userId],
+              set: { role: "fic", status: "active" },
+            });
         }
 
         return comm;

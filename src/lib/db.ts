@@ -54,10 +54,16 @@ export async function withDbRetry<T>(
     } catch (err: unknown) {
       lastError = err;
       if (isTransientConnectionError(err) && attempt < maxAttempts) {
-        console.warn(
-          `Database connection issue encountered during Drizzle query (attempt ${attempt}/${maxAttempts}); refreshing connection pool and retrying in ${attempt * 150}ms...`
-        );
-        resetDbPool();
+        if (isPoolClosedError(err)) {
+          console.warn(
+            `Database pool was closed during Drizzle query (attempt ${attempt}/${maxAttempts}); recreating pool and retrying in ${attempt * 150}ms...`
+          );
+          resetDbPool();
+        } else {
+          console.warn(
+            `Transient database error during Drizzle query (attempt ${attempt}/${maxAttempts}); retrying in ${attempt * 150}ms without resetting shared pool...`
+          );
+        }
         await new Promise((resolve) => setTimeout(resolve, attempt * 150));
         continue;
       }
@@ -91,9 +97,38 @@ export function getDatabaseConnectionString(): string {
   return "";
 }
 
+function resolveSslConfig(): { rejectUnauthorized: boolean; ca?: string } {
+  const rawCa = process.env.DB_SSL_CA?.trim();
+  if (rawCa) {
+    const ca = rawCa.includes("-----BEGIN")
+      ? rawCa.replace(/\\n/g, "\n")
+      : Buffer.from(rawCa, "base64").toString("utf8");
+    return { ca, rejectUnauthorized: true };
+  }
+  const rejectUnauthorized =
+    process.env.DB_SSL_REJECT_UNAUTHORIZED === "true" ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false");
+  return { rejectUnauthorized };
+}
+
+function stripConflictingSslParams(connectionString: string): string {
+  try {
+    const parsed = new URL(connectionString);
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("sslrootcert");
+    parsed.searchParams.delete("sslcert");
+    parsed.searchParams.delete("sslkey");
+    parsed.searchParams.delete("uselibpqcompat");
+    return parsed.toString();
+  } catch {
+    return connectionString;
+  }
+}
+
 export function getDbPool(): Pool {
   if (!globalForDb.pgPool) {
-    const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED === "true";
+    const ssl = resolveSslConfig();
     const connectionTimeoutMillis = parseInt(
       process.env.DB_CONNECTION_TIMEOUT_MS || "10000",
       10
@@ -105,7 +140,7 @@ export function getDbPool(): Pool {
     );
 
     const baseConfig = {
-      ssl: { rejectUnauthorized },
+      ssl,
       max,
       idleTimeoutMillis: process.env.VERCEL ? 10000 : 30000,
       connectionTimeoutMillis,
@@ -116,8 +151,11 @@ export function getDbPool(): Pool {
 
     let pool: Pool;
     if (process.env.DATABASE_URL) {
+      const connectionString = ssl.ca
+        ? stripConflictingSslParams(process.env.DATABASE_URL)
+        : process.env.DATABASE_URL;
       pool = new Pool({
-        connectionString: process.env.DATABASE_URL,
+        connectionString,
         ...baseConfig,
       });
     } else {
@@ -145,8 +183,8 @@ export function getDbPool(): Pool {
 
     pool.on("error", (err) => {
       console.warn("Unexpected error on idle PostgreSQL client:", err?.message || err);
-      // If idle client encounters socket termination or reset, reset pool reference
-      if (isTransientConnectionError(err)) {
+      // Only recreate the shared pool if the pool itself has ended; pg.Pool evicts broken idle clients automatically
+      if (isPoolClosedError(err)) {
         resetDbPool();
       }
     });
@@ -156,7 +194,35 @@ export function getDbPool(): Pool {
   return globalForDb.pgPool;
 }
 
+export function isPoolClosedError(err: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+
+  for (let depth = 0; current && depth < 5 && !seen.has(current); depth++) {
+    seen.add(current);
+    const rawMessage = (current as { message?: unknown })?.message;
+    const errorMsg =
+      typeof rawMessage === "string" ? rawMessage.toLowerCase() : "";
+
+    if (
+      errorMsg.includes("after calling end") ||
+      errorMsg.includes("pool has ended") ||
+      errorMsg.includes("closed pool")
+    ) {
+      return true;
+    }
+
+    current = (current as { cause?: unknown })?.cause;
+  }
+
+  return false;
+}
+
 export function isTransientConnectionError(err: unknown): boolean {
+  if (isPoolClosedError(err)) {
+    return true;
+  }
+
   const seen = new Set<unknown>();
   let current: unknown = err;
 
@@ -176,9 +242,6 @@ export function isTransientConnectionError(err: unknown): boolean {
       errorMsg.includes("etimedout") ||
       errorMsg.includes("enotfound") ||
       errorMsg.includes("eai_again") ||
-      errorMsg.includes("after calling end") ||
-      errorMsg.includes("pool has ended") ||
-      errorMsg.includes("closed pool") ||
       errorCode === "ECONNRESET" ||
       errorCode === "ETIMEDOUT" ||
       errorCode === "ENOTFOUND" ||
