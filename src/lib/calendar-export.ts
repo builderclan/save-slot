@@ -72,3 +72,72 @@ export function downloadIcsFile(event: CampusEvent) {
   link.click();
   document.body.removeChild(link);
 }
+
+export interface IcsFeedOptions {
+  calendarName?: string;
+  timezone?: string;
+  now?: Date;
+}
+
+/**
+ * Builds an RFC 5545 iCalendar subscription feed for one or more public events.
+ */
+export function buildIcsFeed(
+  events: CampusEvent[],
+  options: IcsFeedOptions = {}
+): string {
+  const calendarName = (
+    options.calendarName || `${campusConfig.shortName} Campus Calendar`
+  ).replace(/[\r\n]/g, " ");
+  const timezone = (options.timezone || campusConfig.timezone || "Asia/Kolkata").replace(
+    /[\r\n]/g,
+    ""
+  );
+  const dtStamp = formatIcsTime((options.now ?? new Date()).toISOString());
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    `PRODID:-//${campusConfig.shortName} SaveSlot//Calendar Feed//EN`,
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
+    `X-WR-TIMEZONE:${timezone}`,
+    "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+    "X-PUBLISHED-TTL:PT6H",
+  ];
+
+  for (const event of events) {
+    const location = event.venue?.name
+      ? `${event.venue.name}, ${event.venue.building || "Campus"}`
+      : event.location_name;
+    const organizerName = (
+      event.community?.name ||
+      event.department?.name ||
+      campusConfig.shortName ||
+      "Campus"
+    ).replace(/["\r\n]/g, "");
+    const safeRegistrationUrl = toSafeExternalUrl(event.external_registration_url);
+    const description = safeRegistrationUrl
+      ? `${event.description}\n\nRegister: ${safeRegistrationUrl}`
+      : event.description;
+
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${event.id}@${campusConfig.domain}`,
+      `DTSTAMP:${dtStamp}`,
+      `DTSTART:${formatIcsTime(event.start_time)}`,
+      `DTEND:${formatIcsTime(event.end_time)}`,
+      `SUMMARY:${escapeIcsText(event.title)}`,
+      `DESCRIPTION:${escapeIcsText(description)}`,
+      `LOCATION:${escapeIcsText(location)}`,
+      `ORGANIZER;CN="${organizerName}":MAILTO:events@${campusConfig.domain}`,
+      ...(safeRegistrationUrl ? [`URL:${safeRegistrationUrl}`] : []),
+      "STATUS:CONFIRMED",
+      "END:VEVENT"
+    );
+  }
+
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}

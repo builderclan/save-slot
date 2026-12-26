@@ -6,6 +6,7 @@ import { Department, EventCategory } from "@/types/database";
 import { Select } from "@/components/ui/select";
 import { CATEGORY_STYLES } from "./category-badge";
 import { SidebarCategoryFilter } from "./sidebar-category-filter";
+import { SubscribeCalendarButton } from "./subscribe-calendar-button";
 import type { NoticeBoardOriginFilter } from "./sidebar-origin-filter";
 
 const ORIGIN_OPTIONS: Array<{ value: NoticeBoardOriginFilter; label: string }> = [
@@ -247,8 +248,14 @@ export function DesktopFilterBar({
         )}
       </div>
 
-      {/* Right: Count & Create Event */}
+      {/* Right: Subscribe, Count & Create Event */}
       <div className="flex items-center gap-2.5 shrink-0">
+        <SubscribeCalendarButton
+          selectedOrigin={selectedOrigin}
+          selectedDepartmentId={selectedDepartmentId}
+          departments={departments}
+        />
+
         <span className="text-xs font-medium text-zinc-500 tabular-nums hidden xl:inline">
           {filteredCount} {filteredCount === 1 ? "event" : "events"}
         </span>
