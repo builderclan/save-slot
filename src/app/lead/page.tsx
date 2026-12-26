@@ -517,7 +517,7 @@ function LeadWorkspaceContent() {
         </div>
 
         {/* Scrollable Full-Bleed Events List */}
-        <main className="flex-1 overflow-y-auto bg-white">
+        <div className="flex-1 overflow-y-auto bg-white">
           <LeadEventsList
             events={filteredEvents}
             hasActiveFilters={hasActiveFilters}
@@ -546,7 +546,7 @@ function LeadWorkspaceContent() {
             onCopyLink={() => showNotice("Event link copied to clipboard.")}
             onWithdraw={(e: CampusEvent) => setWithdrawingEvent(e)}
           />
-        </main>
+        </div>
           </>
         )}
       </div>

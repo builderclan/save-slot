@@ -26,6 +26,7 @@ import { useAuth } from "@/context/auth-context";
 import type { CampusEvent, Community, Department } from "@/types/database";
 import { CategoryBadge } from "@/features/events/components/category-badge";
 import { Modal } from "@/components/ui/modal";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
 import { stage2Api } from "../api";
 
@@ -511,9 +512,7 @@ export function Stage2Desk({ scope }: Stage2DeskProps) {
                           {ev.reference_number}
                         </span>
                       )}
-                      <span className="px-2 py-0.5 rounded-full border border-zinc-200 bg-zinc-50 text-zinc-700 text-[10px] font-medium capitalize">
-                        {ev.status.replace(/_/g, " ")}
-                      </span>
+                      <StatusBadge status={ev.status} size="xs" />
                     </div>
 
                     <Link
