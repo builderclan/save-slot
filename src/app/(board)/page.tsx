@@ -1,6 +1,6 @@
 import { withDbRetry } from "@/lib/db";
 import { events, communities, departments, venues, users, communityMembers } from "@/db/schema";
-import { eq, asc, getTableColumns, aliasedTable, sql, inArray } from "drizzle-orm";
+import { eq, and, asc, gte, getTableColumns, aliasedTable, sql, inArray } from "drizzle-orm";
 import { formatPublicCampusEvent, formatDepartment, formatVenue } from "@/db/adapters";
 import { CampusEvent, Department, Venue } from "@/types/database";
 import { NoticeBoardClient } from "@/features/events";
@@ -17,6 +17,8 @@ export default async function StudentNoticeBoardPage() {
   let initialDepartments: Department[] = [];
 
   try {
+    const now = new Date();
+    const windowStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
     const [eventsRows, venuesRows, deptRows] = await Promise.all([
       withDbRetry((client) =>
         client
@@ -30,7 +32,7 @@ export default async function StudentNoticeBoardPage() {
               scope: communities.scope,
               category: communities.category,
               logoUrl: communities.logoUrl,
-              leadName: sql<string | null>`(SELECT u.full_name FROM ${communityMembers} cm JOIN ${users} u ON u.id = cm.user_id WHERE cm.community_id = ${communities.id} AND cm.role = 'lead' LIMIT 1)`,
+              leadName: sql<string | null>`(SELECT u.full_name FROM ${communityMembers} cm JOIN ${users} u ON u.id = cm.user_id WHERE cm.community_id = ${communities.id} AND cm.role = 'lead' AND cm.status = 'active' LIMIT 1)`,
             },
             department: {
               id: departments.id,
@@ -65,7 +67,12 @@ export default async function StudentNoticeBoardPage() {
           .leftJoin(venues, eq(venues.id, events.venueId))
           .leftJoin(creators, eq(creators.id, events.createdBy))
           .leftJoin(reviewers, eq(reviewers.id, events.reviewedBy))
-          .where(inArray(events.status, ["published", "pending_report_verification", "completed"]))
+          .where(
+            and(
+              inArray(events.status, ["published", "pending_report_verification", "completed"]),
+              gte(events.endTime, windowStart)
+            )
+          )
           .orderBy(asc(events.startTime))
           .limit(200)
       ),
