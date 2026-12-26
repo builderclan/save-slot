@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **UI & Accessibility Polish (`/fic`, `/hod`, `/lead`, `/admin`)**: Replaced raw `status.replace(/_/g, " ")` badges in Stage 2 desks with the shared `StatusBadge` component (fixing `"pending stage2"`), removed the nested `<main>` landmark inside `/lead`, and prevented awkward mid-badge wrapping on community membership pills in the Admin User Accounts table.
 - **Active Community Membership Filtering**: Added `status = 'active'` filters to `community_members` lookups in `GET /api/events`, `GET /api/principal/queue`, Stage 2 `hod`/`fic` queues, and `GET /api/admin/users` (list and detail) so inactive memberships are excluded.
 - **Clean Sign-Out Redirect & Notification Polling Guard**: Signing out now performs a full navigation to `/` instead of refreshing the current protected route, preventing `/lead` from redirecting to `/login?error=lead_required` and `/reports/summary` from staying visible after logout. Paused `NotificationBell` requests while signed out or signing out to eliminate stray `GET /api/notifications` `401` errors.
 - **Admin User Concurrency Guards**: Prevented HOD assignments during Auth account deletion and made user status audit actions reflect the locked profile state.
