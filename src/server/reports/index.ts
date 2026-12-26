@@ -18,7 +18,8 @@ import {
 } from "@/db/adapters";
 import { withDbRetry } from "@/lib/db";
 import { safeRevalidatePath } from "@/lib/revalidate";
-import { ReportVerifySchema, type ClosureReportInput } from "@/lib/validations";
+import { escapeLikePattern } from "@/lib/utils";
+import { isValidUuid, ReportVerifySchema, type ClosureReportInput } from "@/lib/validations";
 import { getCurrentUser, type AuthSession } from "@/server/auth";
 import {
   dispatchNotifications,
@@ -676,6 +677,9 @@ export async function handleReportVerifyPatch(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!isValidUuid(eventId)) {
+    return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+  }
 
   const rawBody = await request.json().catch(() => null);
   const parsed = ReportVerifySchema.safeParse(rawBody);
@@ -1029,7 +1033,7 @@ export async function getSummaryRegister(
 
     const searchTerm = filters.search?.trim() || "";
     if (searchTerm) {
-      const pattern = `%${searchTerm}%`;
+      const pattern = `%${escapeLikePattern(searchTerm)}%`;
       const [matchingComms, matchingDepts, matchingVenues] = await Promise.all([
         client
           .select({ id: communities.id })

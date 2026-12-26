@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { events } from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
-import { CancelEventSchema } from "@/lib/validations";
+import { CancelEventSchema, isValidUuid } from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { recordApprovalAudit } from "@/server/workflows";
 import { dispatchNotifications, getStage2NotificationUserIds } from "@/server/notifications";
@@ -25,6 +25,9 @@ export async function POST(
     }
 
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
     const rawBody = await request.json().catch(() => null);
     const parsed = CancelEventSchema.safeParse(rawBody);
     if (!parsed.success) {

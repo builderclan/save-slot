@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, notInArray } from "drizzle-orm";
 import { getCurrentUser, type AuthSession } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { departmentMembers, departments, users } from "@/db/schema";
-import { AssignDepartmentMemberSchema } from "@/lib/validations";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { AssignDepartmentMemberSchema, isValidUuid } from "@/lib/validations";
 
 function canManageDepartmentTeam(
   session: AuthSession,
@@ -27,7 +25,7 @@ async function authorizeDepartmentTeamRequest(
   | { ok: true; departmentId: string }
   | { ok: false; response: NextResponse }
 > {
-  if (!UUID_REGEX.test(departmentId)) {
+  if (!isValidUuid(departmentId)) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -140,7 +138,7 @@ export async function GET(
       department: result.dept,
       members: result.members,
       eligibleUsers: result.eligibleUsers,
-    });
+    }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/admin/departments/[id]/members] Error:", err);
     return NextResponse.json(
@@ -255,7 +253,7 @@ export async function DELETE(
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
 
-    if (!userId || !UUID_REGEX.test(userId)) {
+    if (!userId || !isValidUuid(userId)) {
       return NextResponse.json(
         { error: "Valid userId query parameter is required" },
         { status: 400 },
