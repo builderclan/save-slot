@@ -6,8 +6,8 @@ Security fixes are released on `main` for the latest minor version line. Pre-rel
 
 | Version | Supported |
 | :--- | :---: |
-| `1.1.x` (Latest) | :white_check_mark: |
-| `< 1.0` (`0.3.x`, `0.2.x`) | :x: |
+| `1.3.x` (Latest) | :white_check_mark: |
+| `< 1.3` (`1.2.x`, `1.1.x`, `1.0.x`) | :x: |
 
 ---
 
