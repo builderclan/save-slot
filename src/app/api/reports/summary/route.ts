@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import {
   formatSummaryCsv,
   getSummaryRegister,
@@ -53,12 +54,12 @@ export async function GET(request: Request) {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": `attachment; filename="${filename}"`,
-          "Cache-Control": "no-store",
+          ...PRIVATE_NO_STORE_HEADERS,
         },
       });
     }
 
-    return NextResponse.json(result.data);
+    return NextResponse.json(result.data, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/reports/summary] Error:", err);
     return NextResponse.json({ error: "Failed to load summary register" }, { status: 500 });
