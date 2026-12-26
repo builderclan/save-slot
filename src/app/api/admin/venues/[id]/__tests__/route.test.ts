@@ -121,7 +121,8 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
     hodDepartments: [],
   };
 
-  const mockParams = Promise.resolve({ id: "venue-uuid-1" });
+  const venueId = "44444444-4444-4444-a444-444444444444";
+  const mockParams = Promise.resolve({ id: venueId });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -142,6 +143,26 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
   });
 
   describe("PATCH /api/admin/venues/[id]", () => {
+    it("should return 400 for an invalid venue UUID on PATCH and DELETE", async () => {
+      mockGetCurrentUser.mockResolvedValue(adminSession);
+      const badParams = Promise.resolve({ id: "not-a-uuid" });
+
+      const patchRes = await PATCH(
+        new Request("http://localhost/api/admin/venues/not-a-uuid", {
+          method: "PATCH",
+          body: JSON.stringify({ name: "Lab" }),
+        }),
+        { params: badParams }
+      );
+      expect(patchRes.status).toBe(400);
+
+      const deleteRes = await DELETE(
+        new Request("http://localhost/api/admin/venues/not-a-uuid", { method: "DELETE" }),
+        { params: badParams }
+      );
+      expect(deleteRes.status).toBe(400);
+    });
+
     it("should reject unauthenticated or non-admin requests with 403", async () => {
       mockGetCurrentUser.mockResolvedValue(nonAdminSession);
       const req = new Request("http://localhost/api/admin/venues/venue-uuid-1", {
@@ -182,7 +203,7 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
       mockGetCurrentUser.mockResolvedValue(adminSession);
       mockUpdateReturning.mockResolvedValueOnce([
         {
-          id: "venue-uuid-1",
+          id: venueId,
           campusId: "campus-uuid-1",
           name: "Updated Lab",
           building: "Main Wing",
@@ -191,7 +212,7 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
         },
       ]);
 
-      const req = new Request("http://localhost/api/admin/venues/venue-uuid-1", {
+      const req = new Request(`http://localhost/api/admin/venues/${venueId}`, {
         method: "PATCH",
         body: JSON.stringify({
           name: "Updated Lab",
@@ -251,9 +272,9 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
       mockSelectWhere.mockResolvedValueOnce([]);
       // 2. Transaction: detach events, then delete venue
       mockUpdateWhere.mockReturnValue({ returning: vi.fn() });
-      mockDeleteReturning.mockResolvedValueOnce([{ id: "venue-uuid-1" }]);
+      mockDeleteReturning.mockResolvedValueOnce([{ id: venueId }]);
 
-      const req = new Request("http://localhost/api/admin/venues/venue-uuid-1", {
+      const req = new Request(`http://localhost/api/admin/venues/${venueId}`, {
         method: "DELETE",
       });
 
@@ -261,7 +282,7 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.success).toBe(true);
-      expect(data.deletedId).toBe("venue-uuid-1");
+      expect(data.deletedId).toBe(venueId);
       expect(mockTransaction).toHaveBeenCalledTimes(1);
     });
   });

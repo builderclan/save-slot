@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { getDossierPayload } from "@/server/reports";
 import { isValidUuid } from "@/lib/validations";
 
@@ -22,7 +23,7 @@ export async function GET(
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    return NextResponse.json(result.data);
+    return NextResponse.json(result.data, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/reports/events/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to load event dossier" }, { status: 500 });

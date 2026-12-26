@@ -159,7 +159,7 @@ export async function GET(
         location_name: e.locationName,
         status: e.status,
       })),
-    });
+    }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/admin/departments/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to load department" }, { status: 500 });

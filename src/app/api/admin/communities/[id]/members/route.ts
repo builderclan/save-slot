@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { communityMembers } from "@/db/schema";
-import { AssignCommunityMemberSchema } from "@/lib/validations";
+import { AssignCommunityMemberSchema, isValidUuid } from "@/lib/validations";
 import { and, eq } from "drizzle-orm";
 
 export async function POST(
@@ -20,6 +19,9 @@ export async function POST(
     }
 
     const { id: communityId } = await params;
+    if (!isValidUuid(communityId)) {
+      return NextResponse.json({ error: "Invalid community ID" }, { status: 400 });
+    }
     const body = await request.json().catch(() => null);
     const parsed = AssignCommunityMemberSchema.safeParse(body);
     if (!parsed.success) {
@@ -70,11 +72,11 @@ export async function DELETE(
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
 
-    if (!z.string().uuid().safeParse(communityId).success) {
+    if (!isValidUuid(communityId)) {
       return NextResponse.json({ error: "Invalid community ID" }, { status: 400 });
     }
 
-    if (!userId || !z.string().uuid().safeParse(userId).success) {
+    if (!userId || !isValidUuid(userId)) {
       return NextResponse.json({ error: "Valid userId query parameter is required" }, { status: 400 });
     }
 

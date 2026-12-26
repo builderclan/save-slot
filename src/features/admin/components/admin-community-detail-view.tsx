@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { adminApi } from "@/features/admin/api";
 import { Select } from "@/components/ui/select";
+import { toSafeExternalUrl } from "@/lib/utils";
 import type {
   AdminCommunityRow,
   AdminUserRow,
@@ -111,20 +112,6 @@ function getEventStatusBadge(status: string) {
       className: "bg-zinc-100 text-zinc-600 border-zinc-200",
     }
   );
-}
-
-function toSafeExternalUrl(raw: string | null | undefined): string | null {
-  const trimmed = raw?.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }
 
 function ScopeBadge({ scope }: { scope: CommunityScope }) {

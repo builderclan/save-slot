@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { venues } from "@/db/schema";
 import { formatVenue } from "@/db/adapters";
@@ -23,7 +24,7 @@ export async function GET() {
         .orderBy(asc(venues.name))
     );
 
-    return NextResponse.json({ venues: rows.map(formatVenue) });
+    return NextResponse.json({ venues: rows.map(formatVenue) }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/admin/venues] Error:", err);
     return NextResponse.json({ error: "Failed to load venues" }, { status: 500 });

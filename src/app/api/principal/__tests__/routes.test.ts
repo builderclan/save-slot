@@ -116,13 +116,14 @@ describe("Executive Desk API Routes (/api/principal/*)", () => {
       error: "Explicit Principal/VP override confirmation is required.",
     });
 
+    const eventId = "77777777-7777-4777-a777-777777777777";
     const res = await approvePost(
-      new Request("http://localhost/api/principal/events/ev-1/approve", {
+      new Request(`http://localhost/api/principal/events/${eventId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ overrideLeadTime: false }),
       }),
-      { params: Promise.resolve({ id: "ev-1" }) }
+      { params: Promise.resolve({ id: eventId }) }
     );
 
     expect(res.status).toBe(409);
@@ -305,18 +306,44 @@ describe("Executive Desk API Routes (/api/principal/*)", () => {
       }),
     });
 
+    const deptId = "88888888-8888-4888-a888-888888888888";
     const res = await emergencyTogglePatch(
-      new Request("http://localhost/api/principal/departments/dept-1/acting-hod", {
+      new Request(`http://localhost/api/principal/departments/${deptId}/acting-hod`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActingHodActive: true }),
       }),
-      { params: Promise.resolve({ id: "dept-1" }) }
+      { params: Promise.resolve({ id: deptId }) }
     );
 
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(body.department.is_acting_hod_active).toBe(true);
+  });
+
+  it("returns 400 on invalid UUIDs for approve and acting-hod routes", async () => {
+    mockGetCurrentUser.mockResolvedValue(makePrincipalSession());
+    const badParams = Promise.resolve({ id: "not-a-uuid" });
+
+    const approveRes = await approvePost(
+      new Request("http://localhost/api/principal/events/not-a-uuid/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      { params: badParams }
+    );
+    expect(approveRes.status).toBe(400);
+
+    const toggleRes = await emergencyTogglePatch(
+      new Request("http://localhost/api/principal/departments/not-a-uuid/acting-hod", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActingHodActive: true }),
+      }),
+      { params: badParams }
+    );
+    expect(toggleRes.status).toBe(400);
   });
 });

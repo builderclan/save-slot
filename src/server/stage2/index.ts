@@ -10,7 +10,7 @@ import {
   eventStage2Approvals,
   events,
 } from "@/db/schema";
-import { Stage2ApproveSchema, Stage2RejectSchema } from "@/lib/validations";
+import { isValidUuid, Stage2ApproveSchema, Stage2RejectSchema } from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { decideStage2Event } from "@/server/workflows";
 
@@ -151,6 +151,9 @@ export async function handleStage2DecisionPost(
   const session = await getCurrentUser();
   if (!session || !hasStage2ScopeAccess(session, scope)) {
     return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+  }
+  if (!isValidUuid(eventId)) {
+    return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
   }
 
   const rawBody = await request.json().catch(() => ({}));

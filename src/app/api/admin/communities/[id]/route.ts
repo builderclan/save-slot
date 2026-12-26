@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { communities, communityMembers, users, events, eventStage2Approvals } from "@/db/schema";
 import { formatCommunity, formatAdminCommunity } from "@/db/adapters";
@@ -134,7 +135,7 @@ export async function GET(
         location_name: e.locationName,
         status: e.status,
       })),
-    });
+    }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/admin/communities/[id]] Error:", err);
     return NextResponse.json({ error: "Failed to load community" }, { status: 500 });

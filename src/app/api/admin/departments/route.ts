@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { departmentMembers, departments, users } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
@@ -77,7 +78,7 @@ export async function GET() {
       team_count: countByDeptId.get(r.id) ?? 0,
     }));
 
-    return NextResponse.json({ departments: formatted });
+    return NextResponse.json({ departments: formatted }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (err: unknown) {
     console.error("[GET /api/admin/departments] Error:", err);
     return NextResponse.json({ error: "Failed to load departments" }, { status: 500 });
