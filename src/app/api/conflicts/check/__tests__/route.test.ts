@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "../route";
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
 
@@ -17,7 +17,7 @@ vi.mock("@/lib/db", () => ({
   withDbRetry: mockWithDbRetry,
 }));
 
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser } from "@/server/auth";
 import { checkEventConflicts } from "@/lib/conflicts/engine";
 import { DEFAULT_SCHEDULING_POLICY } from "@/lib/conflicts/timezone";
 

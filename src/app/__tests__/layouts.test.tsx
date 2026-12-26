@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import AdminLayout from "../admin/layout";
 import PrincipalLayout from "../principal/layout";
 import LeadLayout from "../lead/layout";
-import { getCurrentUser, type AuthSession } from "@/lib/auth";
+import { getCurrentUser, type AuthSession } from "@/server/auth";
 import { getCurrentUser as getServerCurrentUser } from "@/server/auth";
 import { redirect } from "next/navigation";
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
 }));
 

@@ -48,7 +48,7 @@ let mockCurrentUser: {
   };
 } | null = null;
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(() => Promise.resolve(mockCurrentUser)),
 }));
 

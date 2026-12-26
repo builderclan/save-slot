@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { AuthSession } from "@/lib/auth";
+import type { AuthSession } from "@/server/auth";
 import type { LoginInput, ForgotPasswordInput, ResetPasswordInput } from "@/lib/validations";
 
 export interface ResetPasswordConfirmPayload extends ResetPasswordInput {
