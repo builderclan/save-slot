@@ -112,6 +112,7 @@ interface ApprovalLogTableProps {
 
 const STAGE_LABEL: Record<string, string> = {
   submission: "Event Proposal",
+  workspace: "Workspace",
   stage2_hod: "Stage 2 (HOD)",
   stage2_fic: "Stage 2 (FIC)",
   executive: "Executive (Principal / VP)",
