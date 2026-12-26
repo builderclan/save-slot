@@ -106,6 +106,15 @@ export const SafeUrlSchema = z
     message: "URL must start with http:// or https://",
   });
 
+function isValidIanaTimezone(value: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const UpdateCollegeSettingsSchema = z.object({
   collegeName: z
     .string()
@@ -125,7 +134,15 @@ export const UpdateCollegeSettingsSchema = z.object({
   letterheadSubtitle: z.string().trim().max(255).optional().nullable(),
   logoUrl: SafeUrlSchema.optional().nullable().or(z.literal("")),
   academicYearStartMonth: z.coerce.number().int().min(1).max(12).optional(),
-  timezone: z.string().trim().min(2).max(50).optional(),
+  timezone: z
+    .string()
+    .trim()
+    .min(2)
+    .max(50)
+    .refine(isValidIanaTimezone, {
+      message: "Invalid IANA timezone (e.g. Asia/Kolkata, UTC)",
+    })
+    .optional(),
   allowSundays: z.boolean().optional(),
   campusOpenTime: z
     .string()
