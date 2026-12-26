@@ -41,6 +41,7 @@ function FicDeskInner() {
   const [events, setEvents] = useState<CampusEvent[]>([]);
   const [scopedCommunities, setScopedCommunities] = useState<Community[]>([]);
   const [loading, setLoading] = useState(true);
+  const [queueLoaded, setQueueLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyEventIds, setBusyEventIds] = useState<Set<string>>(() => new Set());
   const [staleVerifiedReportIds, setStaleVerifiedReportIds] = useState<Set<string>>(
@@ -134,6 +135,7 @@ function FicDeskInner() {
         setEvents(res.events || []);
         setScopedCommunities(res.scopedCommunities || []);
         setStaleVerifiedReportIds(new Set());
+        setQueueLoaded(true);
         return "ok";
       } catch (err: unknown) {
         if (reqSeq !== queueRequestSeqRef.current) {
@@ -242,6 +244,15 @@ function FicDeskInner() {
       detailEventId ? events.find((e) => e.id === detailEventId) ?? null : null,
     [detailEventId, events]
   );
+
+  useEffect(() => {
+    if (loading || !queueLoaded || !detailEventId || detailEvent) return;
+    showNotice(
+      "That event is no longer in your FIC queue or could not be found.",
+      "error"
+    );
+    updateUrlParams({ event: null }, "replace");
+  }, [loading, queueLoaded, detailEventId, detailEvent, showNotice, updateUrlParams]);
 
   const handleApprove = async (ev: CampusEvent) => {
     try {
@@ -441,32 +452,40 @@ function FicDeskInner() {
                     Closure report awaiting community verification
                   </span>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busyEventIds.has(detailEvent.id)}
-                      onClick={() => {
-                        setRevisingReportEvent(detailEvent);
-                        setRevisionRemarks("");
-                        setRevisionError(null);
-                      }}
-                      className="px-3 py-1.5 rounded-xl border border-amber-200 bg-white hover:bg-amber-50 text-xs font-semibold text-amber-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
-                    >
-                      <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Request Revision</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyEventIds.has(detailEvent.id)}
-                      onClick={() => handleVerifyReport(detailEvent, "verify")}
-                      className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
-                    >
-                      <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>
-                        {busyEventIds.has(detailEvent.id)
-                          ? "Saving..."
-                          : "Verify Report"}
+                    {staleVerifiedReportIds.has(detailEvent.id) ? (
+                      <span className="px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 whitespace-nowrap">
+                        Saved (Refresh Queue)
                       </span>
-                    </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busyEventIds.has(detailEvent.id)}
+                          onClick={() => {
+                            setRevisingReportEvent(detailEvent);
+                            setRevisionRemarks("");
+                            setRevisionError(null);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-xs font-semibold text-amber-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
+                        >
+                          <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Request Revision</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyEventIds.has(detailEvent.id)}
+                          onClick={() => handleVerifyReport(detailEvent, "verify")}
+                          className="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
+                        >
+                          <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>
+                            {busyEventIds.has(detailEvent.id)
+                              ? "Saving..."
+                              : "Verify Report"}
+                          </span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -523,6 +542,8 @@ function FicDeskInner() {
             {activeTab === "history" && (
               <FicHistoryView
                 historyEvents={historyEvents}
+                refreshing={refreshing}
+                onRefresh={() => loadQueue(true)}
                 onSelectEvent={handleOpenEventDetail}
               />
             )}

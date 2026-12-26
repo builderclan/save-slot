@@ -95,7 +95,7 @@ export function FicNavSidebar({
         {
           id: "communities" as FicDeskTab,
           label: "Communities",
-          shortLabel: "Communities",
+          shortLabel: "Clubs",
           icon: Users,
           count: communitiesCount,
         },
@@ -106,7 +106,7 @@ export function FicNavSidebar({
   return (
     <aside
       aria-label="FIC desk sections"
-      className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:py-4 flex-col lg:justify-between lg:h-full lg:overflow-y-auto transition-[width] duration-200 ${
+      className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-2 lg:py-4 flex-col lg:justify-between lg:h-full lg:overflow-y-auto transition-[width] duration-200 ${
         collapsed ? "lg:w-16 lg:px-2" : "lg:w-60 xl:w-64 lg:px-3.5"
       } ${mobileDetailView ? "hidden lg:flex" : "flex"}`}
     >
@@ -157,8 +157,16 @@ export function FicNavSidebar({
                     key={item.id}
                     type="button"
                     onClick={() => onTabChange(item.id)}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={
+                      collapsed
+                        ? item.shortLabel !== item.label
+                          ? `${item.shortLabel} (${item.label}, ${item.count})`
+                          : `${item.label} (${item.count})`
+                        : undefined
+                    }
                     title={collapsed ? `${item.label} (${item.count})` : undefined}
-                    className={`flex items-center gap-2 lg:gap-2.5 px-3 lg:px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
+                    className={`flex items-center gap-1 lg:gap-2.5 px-2 lg:px-2.5 py-2 rounded-lg text-xs lg:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
                       collapsed ? "lg:justify-center lg:px-0 lg:w-full" : ""
                     } ${
                       isActive
@@ -167,7 +175,7 @@ export function FicNavSidebar({
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
+                      className={`w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0 ${
                         isActive ? "text-indigo-600" : "text-zinc-400"
                       }`}
                       aria-hidden="true"

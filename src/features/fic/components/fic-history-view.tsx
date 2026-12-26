@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   MapPin,
+  RefreshCw,
   Search,
   Users,
   X,
@@ -21,6 +22,8 @@ import {
 
 interface FicHistoryViewProps {
   historyEvents: CampusEvent[];
+  refreshing: boolean;
+  onRefresh: () => void;
   onSelectEvent: (ev: CampusEvent) => void;
 }
 
@@ -61,6 +64,8 @@ function getEventStatusClass(status: string): string {
 
 export function FicHistoryView({
   historyEvents,
+  refreshing,
+  onRefresh,
   onSelectEvent,
 }: FicHistoryViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -149,19 +154,35 @@ export function FicHistoryView({
             )}
           </div>
 
-          <div className="w-full sm:w-44">
-            <Select
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val as HistoryStatusFilter)}
-              options={[
-                { value: "all", label: `All Records (${historyEvents.length})` },
-                { value: "active", label: "Active & Published" },
-                { value: "completed", label: "Completed & Filed" },
-                { value: "declined", label: "Declined / Cancelled" },
-              ]}
-              size="sm"
-              className="w-full"
-            />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex-1 sm:w-44">
+              <Select
+                value={statusFilter}
+                onChange={(val) => setStatusFilter(val as HistoryStatusFilter)}
+                options={[
+                  { value: "all", label: `All Records (${historyEvents.length})` },
+                  { value: "active", label: "Active & Published" },
+                  { value: "completed", label: "Completed & Filed" },
+                  { value: "declined", label: "Declined / Cancelled" },
+                ]}
+                size="sm"
+                className="w-full"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              aria-label="Refresh history"
+              className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 active:scale-[0.98]"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
           </div>
         </div>
       </div>
