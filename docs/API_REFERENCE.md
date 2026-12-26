@@ -79,7 +79,7 @@ Lists proposals created by the caller or belonging to their Community/Department
 Creates a `draft` or submits straight to `pending_stage2` (or `published` if P/VP creates a `college` event).
 
 - **Overdue Gate (`403`):** Blocks `lead` and `staff` from submitting new proposals whenever `overdueReports.length > 0` (filtered to events the caller is still authorized to submit via `canSubmitClosureReport`).
-- **Key Payload Fields:** `originType`, `primaryDepartmentId` / `primaryCommunityId`, `coHosts` (`[{ entityType, id }]`), `mentors` (`[{ name, roleTitle, organization, mentorType }]`), `estimatedBudget`, `fundingSource`, `coordinatorId` *(optional for College events)*.
+- **Key Payload Fields:** `originType`, `primaryDepartmentId` / `primaryCommunityId`, `coHosts` (`[{ entityType, id }]`), `isVirtual` *(boolean; when `true`, `venueId` is optional and physical venue locking is skipped)*, `virtualLink` *(optional `http`/`https` URL)*, `mentors` (`[{ name, roleTitle, organization, mentorType }]`), `estimatedBudget`, `fundingSource`, `coordinatorId` *(optional for College events)*.
 - **Audience payload:** `audience: { departments: string[], students: boolean, studentYears: string[], faculty: boolean, staff: boolean }`. Empty `departments` means all campus departments; empty `studentYears` means all student years. Department selection scopes every selected group. College events always target students, faculty, and staff campus-wide.
 
 ### 4.3 `PUT /api/workspace/events/[id]` & `POST /api/workspace/events/[id]/submit`
