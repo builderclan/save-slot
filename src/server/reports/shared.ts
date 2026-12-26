@@ -11,6 +11,14 @@ export interface DossierPayload {
   } | null;
 }
 
+export interface BulkDossierPacketPayload {
+  collegeSettings: CollegeSettings;
+  dossiers: DossierPayload[];
+  totalMatching: number;
+  truncated: boolean;
+  limit: number;
+}
+
 export interface SummaryRegisterFilters {
   academicYear?: string;
   startDate?: string;

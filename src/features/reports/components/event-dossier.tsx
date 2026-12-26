@@ -7,6 +7,7 @@ import { PrintControls } from "./print-controls";
 
 interface EventDossierProps extends DossierPayload {
   verifyUrl: string;
+  hidePrintControls?: boolean;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -31,7 +32,13 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export async function EventDossier({ event, collegeSettings, coordinator, verifyUrl }: EventDossierProps) {
+export async function EventDossier({
+  event,
+  collegeSettings,
+  coordinator,
+  verifyUrl,
+  hidePrintControls = false,
+}: EventDossierProps) {
   const startDate = parseISO(event.start_time);
   const endDate = parseISO(event.end_time);
   const report = event.report;
@@ -63,7 +70,7 @@ export async function EventDossier({ event, collegeSettings, coordinator, verify
         }
       `}</style>
 
-      <PrintControls />
+      {!hidePrintControls && <PrintControls />}
 
       <div className="max-w-[794px] mx-auto px-6 py-8 space-y-4 font-sans text-zinc-900 print:max-w-none print:px-0 print:py-0 print:space-y-2.5">
         {/* Letterhead */}

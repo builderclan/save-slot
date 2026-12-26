@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Academic-Year Bulk Dossier Packet (`/reports/summary/print`)**: Added a **Dossier Packet** export button on `/reports/summary` that carries the active filters into a print-ready A4 multi-dossier page (bounded to 50 events per packet with a clear truncation banner) reusing `EventDossier` with page breaks and one shared print toolbar for single-file NAAC/NBA PDF export.
 - **Duplicate as Draft in Lead Workspace (`/lead`)**: Added a **Duplicate as draft** action to the event row menu that opens `ProposeEventModal` pre-filled with the event's host, co-hosts, category, audience, venue, description, budget, mentors, and poster while appending `(Copy)` to the title and resetting the date to 8 days ahead as a new proposal (without excluding the original event from conflict checks).
 - **Public iCal Subscription Feed (`GET /api/events/feed.ics`)**: Added a public, filterable RFC 5545 `.ics` subscription endpoint (supporting `originType`, `communityScope`, `departmentId`, `community`, and `category`) and a **Subscribe** popover on the desktop notice board filter bar so students can copy the feed URL, subscribe in Google Calendar or Apple/Outlook (`webcal://`), or download `.ics`.
 

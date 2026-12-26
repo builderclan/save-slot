@@ -1,4 +1,5 @@
 export type {
+  BulkDossierPacketPayload,
   DossierPayload,
   PublicVerifyPayload,
   SummaryRegisterFilters,
@@ -10,7 +11,11 @@ export {
   submitClosureReport,
   verifyClosureReport,
 } from "./closure";
-export { getDossierPayload } from "./dossier";
+export {
+  getBulkDossierPayloads,
+  getDossierPayload,
+  MAX_BULK_DOSSIERS,
+} from "./dossier";
 export {
   formatSummaryCsv,
   getSummaryRegister,
