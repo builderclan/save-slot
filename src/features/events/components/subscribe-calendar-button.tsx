@@ -32,6 +32,10 @@ export function buildFeedQueryPath(
   return qs ? `/api/events/feed.ics?${qs}` : "/api/events/feed.ics";
 }
 
+export function buildGoogleCalendarSubscribeUrl(webcalUrl: string): string {
+  return `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl)}`;
+}
+
 export function SubscribeCalendarButton({
   selectedOrigin,
   selectedDepartmentId,
@@ -72,6 +76,7 @@ export function SubscribeCalendarButton({
   const webcalUrl = origin
     ? `${origin.replace(/^https?:/, "webcal:")}${feedPath}`
     : feedPath;
+  const googleCalSubscribeUrl = buildGoogleCalendarSubscribeUrl(webcalUrl);
 
   const activeLabel = useMemo(() => {
     const parts: string[] = [];
@@ -148,22 +153,33 @@ export function SubscribeCalendarButton({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 pt-1 border-t border-zinc-100">
+          <div className="space-y-1.5 pt-1 border-t border-zinc-100">
             <a
-              href={webcalUrl}
-              className="flex-1 h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              href={googleCalSubscribeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
-              <span>Open in Calendar</span>
+              <span>Add to Google Calendar</span>
             </a>
-            <a
-              href={feedPath}
-              download="saveslot-calendar.ics"
-              className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
-            >
-              <Download className="w-3 h-3" aria-hidden="true" />
-              <span>.ics</span>
-            </a>
+            <div className="flex items-center gap-2">
+              <a
+                href={webcalUrl}
+                className="flex-1 h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-[11px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <CalendarPlus className="w-3 h-3" aria-hidden="true" />
+                <span>Apple / Outlook</span>
+              </a>
+              <a
+                href={feedPath}
+                download="saveslot-calendar.ics"
+                className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3 h-3" aria-hidden="true" />
+                <span>.ics</span>
+              </a>
+            </div>
           </div>
         </div>
       )}

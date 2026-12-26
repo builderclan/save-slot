@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Public iCal Subscription Feed (`GET /api/events/feed.ics`)**: Added a public, filterable RFC 5545 `.ics` subscription endpoint (supporting `originType`, `communityScope`, `departmentId`, `community`, and `category`) and a **Subscribe** popover on the desktop notice board filter bar so students can copy the feed URL, open it via `webcal://`, or download `.ics`.
+- **Public iCal Subscription Feed (`GET /api/events/feed.ics`)**: Added a public, filterable RFC 5545 `.ics` subscription endpoint (supporting `originType`, `communityScope`, `departmentId`, `community`, and `category`) and a **Subscribe** popover on the desktop notice board filter bar so students can copy the feed URL, subscribe in Google Calendar or Apple/Outlook (`webcal://`), or download `.ics`.
 
 ### Changed
 
