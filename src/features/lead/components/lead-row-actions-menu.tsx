@@ -7,6 +7,7 @@ import {
   MoreHorizontal,
   ExternalLink,
   Copy,
+  CopyPlus,
   Check,
   Pencil,
   Trash2,
@@ -20,6 +21,7 @@ export interface LeadRowActionsMenuProps {
   event: CampusEvent;
   canManage: boolean;
   onEdit?: (event: CampusEvent) => void;
+  onDuplicate?: (event: CampusEvent) => void;
   onWithdraw?: (event: CampusEvent) => void;
   onCancelPublished?: (event: CampusEvent) => void;
   onShowRejectionNotice?: (event: CampusEvent) => void;
@@ -30,6 +32,7 @@ export function LeadRowActionsMenu({
   event,
   canManage,
   onEdit,
+  onDuplicate,
   onWithdraw,
   onCancelPublished,
   onShowRejectionNotice,
@@ -222,6 +225,21 @@ export function LeadRowActionsMenu({
               )}
               <span>{copied ? "Link copied" : "Copy event link"}</span>
             </button>
+
+            {canManage && onDuplicate && event.origin_type !== "college" && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  onDuplicate(event);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer focus-visible:outline-none focus-visible:bg-zinc-100 text-left"
+              >
+                <CopyPlus className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+                <span>Duplicate as draft</span>
+              </button>
+            )}
 
             {hasDossier && (
               <Link

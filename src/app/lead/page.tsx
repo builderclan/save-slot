@@ -134,6 +134,7 @@ function LeadWorkspaceContent() {
   } = useLeadWorkspace();
 
   const [closingReportEvent, setClosingReportEvent] = useState<CampusEvent | null>(null);
+  const [duplicatingEvent, setDuplicatingEvent] = useState<CampusEvent | null>(null);
 
   const isExecutive = Boolean(user?.isPrincipal || user?.isVicePrincipal);
 
@@ -536,7 +537,13 @@ function LeadWorkspaceContent() {
             onResetFilters={resetFilters}
             onProposeNew={openProposeModal}
             onEdit={(e: CampusEvent) => {
+              setDuplicatingEvent(null);
               setEditingEvent(e);
+              setIsProposeOpen(true);
+            }}
+            onDuplicate={(e: CampusEvent) => {
+              setEditingEvent(null);
+              setDuplicatingEvent(e);
               setIsProposeOpen(true);
             }}
             onShowRejectionNotice={(e: CampusEvent) => setSelectedRejectedEvent(e)}
@@ -567,16 +574,18 @@ function LeadWorkspaceContent() {
               : user?.leadCommunities || []
           }
           overdueCount={overdueReports.length}
-          initialEvent={editingEvent}
-          mode={editingEvent ? "edit" : "create"}
+          initialEvent={editingEvent || duplicatingEvent}
+          mode={editingEvent ? "edit" : duplicatingEvent ? "duplicate" : "create"}
           onClose={() => {
             setIsProposeOpen(false);
             setEditingEvent(null);
+            setDuplicatingEvent(null);
           }}
           onSuccess={(action) => {
             setIsProposeOpen(false);
             const isEditing = Boolean(editingEvent);
             setEditingEvent(null);
+            setDuplicatingEvent(null);
             loadEvents();
             showNotice(
               action === "draft"

@@ -54,7 +54,7 @@ export interface ProposeEventModalProps {
   leadCommunities?: Array<{ id: string; name: string; slug: string; code?: string; scope?: string }>;
   overdueCount?: number;
   initialEvent?: CampusEvent | null;
-  mode?: "create" | "edit";
+  mode?: "create" | "edit" | "duplicate";
   onClose: () => void;
   onSuccess: (submittedAction?: "draft" | "submit") => void;
 }
