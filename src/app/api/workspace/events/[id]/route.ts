@@ -14,8 +14,13 @@ import {
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import {
   buildStage2Entities,
+  recordApprovalAudit,
   submitOrResubmitProposalToStage2Tx,
 } from "@/server/workflows";
+import {
+  dispatchNotifications,
+  getStage2NotificationUserIds,
+} from "@/server/notifications";
 import {
   canManageHostOrigin,
   canManageWorkspaceEvent,
@@ -249,6 +254,19 @@ export async function PUT(
           );
         }
 
+        const wasPendingStage2 = existing.status === "pending_stage2";
+        const previousStage2Rows = wasPendingStage2
+          ? await tx
+              .select({
+                entityType: eventStage2Approvals.entityType,
+                departmentId: eventStage2Approvals.departmentId,
+                communityId: eventStage2Approvals.communityId,
+                approvalStatus: eventStage2Approvals.approvalStatus,
+              })
+              .from(eventStage2Approvals)
+              .where(eq(eventStage2Approvals.eventId, id))
+          : [];
+
         const stage2Entities = buildStage2Entities(primaryHost, data.coHosts);
         if (isSubmitting) {
           await submitOrResubmitProposalToStage2Tx(tx, {
@@ -257,6 +275,55 @@ export async function PUT(
             actorSession: session,
             stage2Entities,
           });
+
+          const nextStage2Keys = new Set(
+            stage2Entities.map((entity) =>
+              entity.entityType === "community"
+                ? `community:${entity.communityId}`
+                : `department:${entity.departmentId}`,
+            ),
+          );
+          const previouslyApprovedRows = previousStage2Rows.filter(
+            (row) => row.approvalStatus === "approved",
+          );
+          const retainedApprovedRows = previouslyApprovedRows.filter((row) => {
+            const key =
+              row.entityType === "community"
+                ? `community:${row.communityId}`
+                : `department:${row.departmentId}`;
+            return nextStage2Keys.has(key);
+          });
+          if (previouslyApprovedRows.length > 0) {
+            await recordApprovalAudit(tx, {
+              eventId: id,
+              stage: "workspace",
+              action: "stage2_approvals_reset",
+              actorSession: session,
+              remarks: `Edited pending proposal; reset ${previouslyApprovedRows.length} prior Stage 2 approval(s).`,
+            });
+
+            if (retainedApprovedRows.length > 0) {
+              const resetRecipients = await getStage2NotificationUserIds(
+                tx,
+                retainedApprovedRows.map((row) => ({
+                  entityType:
+                    row.entityType === "community" ? "community" : "department",
+                  departmentId: row.departmentId,
+                  communityId: row.communityId,
+                })),
+              );
+              await dispatchNotifications(
+                tx,
+                resetRecipients.map((userId) => ({
+                  userId,
+                  eventId: id,
+                  type: "stage2_approval_reset",
+                  title: "Proposal Edited — Re-Approval Needed",
+                  message: `"${data.title.trim()}" was edited after your approval and needs your Stage 2 review again.`,
+                })),
+              );
+            }
+          }
         } else {
           await tx
             .delete(eventStage2Approvals)
@@ -271,6 +338,36 @@ export async function PUT(
                 isPrimary: entity.isPrimary,
                 approvalStatus: "pending",
                 reportVerifyStatus: "pending",
+              })),
+            );
+          }
+
+          if (wasPendingStage2) {
+            await recordApprovalAudit(tx, {
+              eventId: id,
+              stage: "workspace",
+              action: "withdrawn_to_draft",
+              actorSession: session,
+              remarks: "Organizer moved pending proposal back to draft.",
+            });
+
+            const stage2Recipients = await getStage2NotificationUserIds(
+              tx,
+              previousStage2Rows.map((row) => ({
+                entityType:
+                  row.entityType === "community" ? "community" : "department",
+                departmentId: row.departmentId,
+                communityId: row.communityId,
+              })),
+            );
+            await dispatchNotifications(
+              tx,
+              stage2Recipients.map((userId) => ({
+                userId,
+                eventId: id,
+                type: "stage2_withdrawn",
+                title: "Proposal Moved Back to Draft",
+                message: `"${data.title.trim()}" was withdrawn from Stage 2 review by the organizer.`,
               })),
             );
           }
@@ -333,61 +430,110 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
     }
 
-    const [existing] = await withDbRetry((client) =>
-      client
-        .select({
-          id: events.id,
-          createdBy: events.createdBy,
-          coordinatorId: events.coordinatorId,
-          communityId: events.communityId,
-          departmentId: events.departmentId,
-          status: events.status,
-        })
-        .from(events)
-        .where(eq(events.id, id))
-        .limit(1),
+    const result = await withDbRetry((client) =>
+      client.transaction(async (tx) => {
+        const [existing] = await tx
+          .select({
+            id: events.id,
+            title: events.title,
+            createdBy: events.createdBy,
+            coordinatorId: events.coordinatorId,
+            communityId: events.communityId,
+            departmentId: events.departmentId,
+            status: events.status,
+          })
+          .from(events)
+          .where(eq(events.id, id))
+          .for("update")
+          .limit(1);
+
+        if (!existing) {
+          return { ok: false as const, status: 404, error: "Event not found" };
+        }
+        if (!canManageWorkspaceEvent(session, existing)) {
+          return {
+            ok: false as const,
+            status: 403,
+            error: "Forbidden: You are not authorized to withdraw this proposal.",
+          };
+        }
+        if (
+          !DELETABLE_STATUSES.includes(
+            existing.status as (typeof DELETABLE_STATUSES)[number],
+          )
+        ) {
+          return {
+            ok: false as const,
+            status: 400,
+            error: `Events in '${existing.status}' status cannot be deleted. Cancel published events instead.`,
+          };
+        }
+
+        const pendingStage2Rows =
+          existing.status === "pending_stage2"
+            ? await tx
+                .select({
+                  entityType: eventStage2Approvals.entityType,
+                  departmentId: eventStage2Approvals.departmentId,
+                  communityId: eventStage2Approvals.communityId,
+                })
+                .from(eventStage2Approvals)
+                .where(eq(eventStage2Approvals.eventId, id))
+            : [];
+
+        const stage2Recipients =
+          pendingStage2Rows.length > 0
+            ? await getStage2NotificationUserIds(
+                tx,
+                pendingStage2Rows.map((row) => ({
+                  entityType:
+                    row.entityType === "community" ? "community" : "department",
+                  departmentId: row.departmentId,
+                  communityId: row.communityId,
+                })),
+              )
+            : [];
+
+        const [deleted] = await tx
+          .delete(events)
+          .where(
+            and(
+              eq(events.id, id),
+              inArray(events.status, [...DELETABLE_STATUSES]),
+            ),
+          )
+          .returning({ id: events.id });
+
+        if (!deleted) {
+          return {
+            ok: false as const,
+            status: 404,
+            error: "Event is no longer withdrawable.",
+          };
+        }
+
+        if (stage2Recipients.length > 0) {
+          await dispatchNotifications(
+            tx,
+            stage2Recipients.map((userId) => ({
+              userId,
+              // Event row was deleted, so omit eventId to avoid FK / cascade loss.
+              eventId: null,
+              type: "stage2_withdrawn",
+              title: "Pending Proposal Withdrawn",
+              message: `"${existing.title}" was withdrawn by the organizer and removed from your Stage 2 queue.`,
+            })),
+          );
+        }
+
+        return { ok: true as const };
+      }),
     );
 
-    if (!existing) {
-      return NextResponse.json({ error: "Event not found" }, { status: 404 });
-    }
-    if (!canManageWorkspaceEvent(session, existing)) {
+    if (!result.ok) {
       return NextResponse.json(
-        {
-          error: "Forbidden: You are not authorized to withdraw this proposal.",
-        },
-        { status: 403 },
-      );
-    }
-    if (
-      !DELETABLE_STATUSES.includes(
-        existing.status as (typeof DELETABLE_STATUSES)[number],
-      )
-    ) {
-      return NextResponse.json(
-        {
-          error: `Events in '${existing.status}' status cannot be deleted. Cancel published events instead.`,
-        },
-        { status: 400 },
-      );
-    }
-
-    const [deleted] = await withDbRetry((client) =>
-      client
-        .delete(events)
-        .where(
-          and(
-            eq(events.id, id),
-            inArray(events.status, [...DELETABLE_STATUSES]),
-          ),
-        )
-        .returning({ id: events.id }),
-    );
-
-    if (!deleted) {
-      return NextResponse.json(
-        { error: "Event is no longer withdrawable." },
-        { status: 404 },
+        { error: result.error },
+        { status: result.status },
       );
     }
 
