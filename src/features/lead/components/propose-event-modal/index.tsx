@@ -120,6 +120,8 @@ export function ProposeEventModal({
       ? legacyAudienceToSelection(initialEvent.target_audience, initialEvent.origin_type)
       : { ...DEFAULT_STUDENT_AUDIENCE }),
   );
+  const [isVirtual, setIsVirtual] = useState(Boolean(initialEvent?.is_virtual));
+  const [virtualLink, setVirtualLink] = useState(initialEvent?.virtual_link || "");
   const [venueId, setVenueId] = useState(
     initialEvent?.venue?.id || initialEvent?.venue_id || venues[0]?.id || ""
   );
@@ -192,7 +194,7 @@ export function ProposeEventModal({
   }, [dateStr, startTimeStr, endTimeStr, endsNextDay]);
 
   useEffect(() => {
-    if (!audience.students && !audience.faculty && !audience.staff) {
+    if (isVirtual || !audience.students && !audience.faculty && !audience.staff) {
       setCheckingConflict(false);
       setConflictResult(null);
       setConflictError(null);
@@ -249,7 +251,7 @@ export function ProposeEventModal({
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [venueId, dateStr, startTimeStr, endTimeStr, endsNextDay, hasInvalidDuration, category, audience, isEditMode, initialEvent?.id, getIsoTimestamps, conflictRetryKey]);
+  }, [isVirtual, venueId, dateStr, startTimeStr, endTimeStr, endsNextDay, hasInvalidDuration, category, audience, isEditMode, initialEvent?.id, getIsoTimestamps, conflictRetryKey]);
 
   const applySafeSlot = (slot: SafeSlotSuggestion) => {
     const start = new Date(slot.start_time);
@@ -298,18 +300,19 @@ export function ProposeEventModal({
     setCurrentStep(3);
   };
 
-  const hasScheduleBlocker =
-    !venueId ||
-    !dateStr ||
-    !startTimeStr ||
-    !endTimeStr ||
-    hasInvalidDuration ||
-    checkingConflict ||
-    Boolean(conflictError) ||
-    !conflictResult ||
-    conflictResult.severity === "blocker" ||
-    Boolean(conflictResult.hasConflict) ||
-    Boolean(conflictResult.hasLeadTimeViolation);
+  const hasScheduleBlocker = isVirtual
+    ? !dateStr || !startTimeStr || !endTimeStr || hasInvalidDuration
+    : !venueId ||
+      !dateStr ||
+      !startTimeStr ||
+      !endTimeStr ||
+      hasInvalidDuration ||
+      checkingConflict ||
+      Boolean(conflictError) ||
+      !conflictResult ||
+      conflictResult.severity === "blocker" ||
+      Boolean(conflictResult.hasConflict) ||
+      Boolean(conflictResult.hasLeadTimeViolation);
 
   const handleNextFromStep3 = () => {
     if (hasScheduleBlocker) {
@@ -372,7 +375,9 @@ export function ProposeEventModal({
         title: title.trim(),
         category,
         audience,
-        venueId,
+        isVirtual,
+        virtualLink: isVirtual ? virtualLink.trim() || null : null,
+        venueId: isVirtual ? null : venueId,
         startTime: startIso,
         endTime: endIso,
         description: description.trim(),
@@ -398,7 +403,9 @@ export function ProposeEventModal({
     }
   };
 
-  const selectedVenue = venues.find((v) => v.id === venueId);
+  const selectedVenue = isVirtual
+    ? undefined
+    : venues.find((v) => v.id === venueId);
 
   const originLabel = useMemo(() => {
     if (originType === "department") {
@@ -616,6 +623,18 @@ export function ProposeEventModal({
                 setIsDirty(true);
                 setConfirmDiscard(false);
                 setVenueId(id);
+              }}
+              isVirtual={isVirtual}
+              setIsVirtual={(val) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setIsVirtual(val);
+              }}
+              virtualLink={virtualLink}
+              setVirtualLink={(val) => {
+                setIsDirty(true);
+                setConfirmDiscard(false);
+                setVirtualLink(val);
               }}
               dateStr={dateStr}
               setDateStr={(d) => {

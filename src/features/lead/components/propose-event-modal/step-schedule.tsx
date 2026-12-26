@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Globe,
   MapPin,
   Sparkles,
   Users,
@@ -18,6 +19,10 @@ interface StepScheduleProps {
   venues: Venue[];
   venueId: string;
   setVenueId: (id: string) => void;
+  isVirtual?: boolean;
+  setIsVirtual?: (val: boolean) => void;
+  virtualLink?: string;
+  setVirtualLink?: (val: string) => void;
   dateStr: string;
   setDateStr: (date: string) => void;
   startTimeStr: string;
@@ -39,6 +44,10 @@ export function StepSchedule({
   venues,
   venueId,
   setVenueId,
+  isVirtual = false,
+  setIsVirtual,
+  virtualLink = "",
+  setVirtualLink,
   dateStr,
   setDateStr,
   startTimeStr,
@@ -77,21 +86,60 @@ export function StepSchedule({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-        {/* Target Campus Venue */}
-        <div>
-          <Select
-            label="Target Campus Venue"
-            leftIcon={<MapPin className="w-3.5 h-3.5" />}
-            value={venueId}
-            onChange={(val) => setVenueId(val)}
-            options={venues.map((v) => ({
-              value: v.id,
-              label: v.name,
-              description: `${v.capacity} seats • ${v.building || "Campus"}`,
-            }))}
+      {setIsVirtual && (
+        <label className="flex items-start gap-2.5 p-3 rounded-xl border border-zinc-200/90 bg-zinc-50/60 hover:bg-zinc-50 cursor-pointer transition-colors">
+          <input
+            type="checkbox"
+            checked={isVirtual}
+            onChange={(e) => setIsVirtual(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500/30"
           />
-        </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+              <span>Online / Virtual event</span>
+            </div>
+            <p className="text-[11px] text-zinc-500 mt-0.5">
+              No physical campus room will be reserved or conflict-checked.
+            </p>
+          </div>
+        </label>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+        {/* Target Campus Venue or Virtual Link */}
+        {isVirtual ? (
+          <div>
+            <label
+              htmlFor="virtual-meeting-link"
+              className="block text-xs font-semibold text-zinc-700 mb-1.5"
+            >
+              Meeting Link <span className="font-normal text-zinc-400">(optional)</span>
+            </label>
+            <input
+              id="virtual-meeting-link"
+              type="url"
+              value={virtualLink}
+              onChange={(e) => setVirtualLink?.(e.target.value)}
+              placeholder="https://meet.google.com/…"
+              className="w-full h-10 px-3 rounded-xl border border-zinc-200/90 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+        ) : (
+          <div>
+            <Select
+              label="Target Campus Venue"
+              leftIcon={<MapPin className="w-3.5 h-3.5" />}
+              value={venueId}
+              onChange={(val) => setVenueId(val)}
+              options={venues.map((v) => ({
+                value: v.id,
+                label: v.name,
+                description: `${v.capacity} seats • ${v.building || "Campus"}`,
+              }))}
+            />
+          </div>
+        )}
 
         {/* Event Date */}
         <div>
@@ -169,6 +217,16 @@ export function StepSchedule({
                   {startTimeStr === endTimeStr
                     ? "End time cannot be identical to start time."
                     : "End time is earlier than start time. Choose a later end time, or enable \"Ends next day\" for an overnight event."}
+                </div>
+              </div>
+            </div>
+          ) : isVirtual ? (
+            <div className="p-3.5 rounded-xl border border-emerald-200/80 bg-emerald-50/50 text-emerald-900 text-xs flex items-start gap-2.5 shadow-2xs">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <div className="font-semibold text-xs sm:text-sm">No Room Lock Required</div>
+                <div className="text-xs leading-relaxed opacity-90">
+                  Online events skip physical venue reservation. The 7-day notice policy still applies at submission.
                 </div>
               </div>
             </div>

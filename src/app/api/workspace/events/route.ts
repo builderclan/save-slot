@@ -137,26 +137,31 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 404, error: missingErr };
         }
 
-        const slotCheck = await assertVenueSlotAvailableForTx(tx, {
-          venueId: data.venueId,
-          startTime: startDate,
-          endTime: endDate,
-        });
+        let locationName = "Online";
+        const effectiveVenueId = data.isVirtual ? null : data.venueId || null;
+        if (effectiveVenueId) {
+          const slotCheck = await assertVenueSlotAvailableForTx(tx, {
+            venueId: effectiveVenueId,
+            startTime: startDate,
+            endTime: endDate,
+          });
 
-        if (!slotCheck.ok) {
-          if (slotCheck.reason === "venue_not_found") {
-            return { ok: false as const, status: 404, error: "Selected venue not found." };
+          if (!slotCheck.ok) {
+            if (slotCheck.reason === "venue_not_found") {
+              return { ok: false as const, status: 404, error: "Selected venue not found." };
+            }
+            if (slotCheck.reason === "venue_inactive") {
+              return { ok: false as const, status: 400, error: "Selected venue is inactive." };
+            }
+            return {
+              ok: false as const,
+              status: 409,
+              error: slotCheck.collidingEvent
+                ? `Venue conflict: "${slotCheck.collidingEvent.title}" overlaps this slot.`
+                : "This venue is already booked for the selected slot.",
+            };
           }
-          if (slotCheck.reason === "venue_inactive") {
-            return { ok: false as const, status: 400, error: "Selected venue is inactive." };
-          }
-          return {
-            ok: false as const,
-            status: 409,
-            error: slotCheck.collidingEvent
-              ? `Venue conflict: "${slotCheck.collidingEvent.title}" overlaps this slot.`
-              : "This venue is already booked for the selected slot.",
-          };
+          locationName = slotCheck.venueName;
         }
 
         const [inserted] = await tx
@@ -165,7 +170,7 @@ export async function POST(request: Request) {
             originType: data.originType,
             communityId: primaryCommunityId,
             departmentId: primaryDepartmentId,
-            venueId: data.venueId,
+            venueId: effectiveVenueId,
             createdBy: session.userId,
             title: data.title.trim(),
             slug: slugifyTitle(data.title),
@@ -175,7 +180,9 @@ export async function POST(request: Request) {
             targetAudience: formatAudienceLabels(audience),
             startTime: startDate,
             endTime: endDate,
-            locationName: slotCheck.venueName,
+            locationName,
+            isVirtual: Boolean(data.isVirtual),
+            virtualLink: data.isVirtual ? data.virtualLink || null : null,
             status: isSubmitting ? "pending_stage2" : "draft",
             coverImageUrl: data.coverImageUrl || null,
             externalRegistrationUrl: data.externalRegistrationUrl || null,
