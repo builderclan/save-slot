@@ -279,4 +279,45 @@ describe("Events Public & Authenticated API (GET /api/events v1.0.0)", () => {
     expect(mockLimit).toHaveBeenCalledWith(300);
     expect(mockOffset).toHaveBeenCalledWith(10);
   });
+
+  it("applies a default rolling window on public requests so old events do not hide upcoming ones", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+    mockOffset.mockResolvedValueOnce([]);
+
+    const req = new Request("http://localhost/api/events");
+    const res = await GET(req);
+
+    expect(res.status).toBe(200);
+    const whereQuery = dialect.sqlToQuery(mockWhere.mock.calls[0][0] as SQL);
+    expect(whereQuery.sql).toContain('"events"."end_time" >= $');
+  });
+
+  it("applies explicit startDate and endDate filters when provided", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+    mockOffset.mockResolvedValueOnce([]);
+
+    const startDate = "2026-11-01T00:00:00.000Z";
+    const endDate = "2026-11-30T23:59:59.000Z";
+    const req = new Request(
+      `http://localhost/api/events?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+    );
+    const res = await GET(req);
+
+    expect(res.status).toBe(200);
+    const whereQuery = dialect.sqlToQuery(mockWhere.mock.calls[0][0] as SQL);
+    expect(whereQuery.sql).toContain('"events"."end_time" >= $');
+    expect(whereQuery.sql).toContain('"events"."start_time" <= $');
+    expect(whereQuery.params).toContain(startDate);
+    expect(whereQuery.params).toContain(endDate);
+  });
+
+  it("returns 400 for invalid startDate or endDate query parameters", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+
+    const badStart = await GET(new Request("http://localhost/api/events?startDate=not-a-date"));
+    expect(badStart.status).toBe(400);
+
+    const badEnd = await GET(new Request("http://localhost/api/events?endDate=invalid"));
+    expect(badEnd.status).toBe(400);
+  });
 });

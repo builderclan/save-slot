@@ -18,6 +18,8 @@ import {
   or,
   ilike,
   asc,
+  gte,
+  lte,
   getTableColumns,
   SQL,
   aliasedTable,
@@ -37,6 +39,8 @@ export async function GET(request: Request) {
     const communityScope = searchParams.get("communityScope");
     const departmentId = searchParams.get("departmentId");
     const search = searchParams.get("search");
+    const startDateParam = searchParams.get("startDate");
+    const endDateParam = searchParams.get("endDate");
     const requestedStatus = searchParams.get("status") || "published";
 
     // Access control: Only admins & principals can view non-published (pending, draft, rejected) events
@@ -66,6 +70,27 @@ export async function GET(request: Request) {
       );
     } else if (effectiveStatus !== "all") {
       conditions.push(eq(events.status, effectiveStatus));
+    }
+
+    if (startDateParam) {
+      const parsedStart = new Date(startDateParam);
+      if (Number.isNaN(parsedStart.getTime())) {
+        return NextResponse.json({ error: "Invalid startDate" }, { status: 400 });
+      }
+      conditions.push(gte(events.endTime, parsedStart));
+    } else if (effectiveStatus === "published" && !endDateParam) {
+      // Default rolling window keeps upcoming events visible once past events exceed the limit.
+      const now = new Date();
+      const defaultWindowStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+      conditions.push(gte(events.endTime, defaultWindowStart));
+    }
+
+    if (endDateParam) {
+      const parsedEnd = new Date(endDateParam);
+      if (Number.isNaN(parsedEnd.getTime())) {
+        return NextResponse.json({ error: "Invalid endDate" }, { status: 400 });
+      }
+      conditions.push(lte(events.startTime, parsedEnd));
     }
 
     if (category && category !== "all") {

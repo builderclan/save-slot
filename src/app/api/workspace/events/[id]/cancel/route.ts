@@ -7,7 +7,11 @@ import { formatCampusEvent } from "@/db/adapters";
 import { CancelEventSchema, isValidUuid } from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { recordApprovalAudit } from "@/server/workflows";
-import { dispatchNotifications, getStage2NotificationUserIds } from "@/server/notifications";
+import {
+  dispatchNotifications,
+  getExecutiveUserIds,
+  getStage2NotificationUserIds,
+} from "@/server/notifications";
 import { eventStage2Approvals } from "@/db/schema";
 import { canManageWorkspaceEvent, hasWorkspaceAccess } from "@/server/workspace";
 
@@ -89,18 +93,25 @@ export async function POST(
           .from(eventStage2Approvals)
           .where(eq(eventStage2Approvals.eventId, id));
 
-        const stage2Recipients = await getStage2NotificationUserIds(
-          tx,
-          stage2Rows.map((s) => ({
-            entityType: s.entityType === "community" ? "community" : "department",
-            departmentId: s.departmentId,
-            communityId: s.communityId,
-          }))
+        const [stage2Recipients, executiveRecipients] = await Promise.all([
+          getStage2NotificationUserIds(
+            tx,
+            stage2Rows.map((s) => ({
+              entityType: s.entityType === "community" ? "community" : "department",
+              departmentId: s.departmentId,
+              communityId: s.communityId,
+            }))
+          ),
+          getExecutiveUserIds(tx),
+        ]);
+
+        const recipients = Array.from(
+          new Set([...stage2Recipients, ...executiveRecipients])
         );
 
         await dispatchNotifications(
           tx,
-          stage2Recipients.map((userId) => ({
+          recipients.map((userId) => ({
             userId,
             eventId: id,
             type: "event_cancelled",

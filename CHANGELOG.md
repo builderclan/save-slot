@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Public Notice Board Windowing & Active Lead Filter**: Added a default rolling date window (start of the previous month onward) and optional `startDate`/`endDate` query filters (`400` on invalid dates) to `GET /api/events` and `/` so past events cannot crowd upcoming events off the notice board, and filtered the `/` `leadName` lookup to active community leads (`status = 'active'`).
+- **Event Detail Login Redirect**: Updated unauthenticated redirects on `/events/[id]` from `?next=` to `?returnTo=` so users return to the requested event after signing in.
+- **Executive Cancellation Notifications**: Included Principal and Vice Principal accounts alongside Stage 2 approvers when an organizer cancels a published event.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added
