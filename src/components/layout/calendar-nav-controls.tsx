@@ -151,6 +151,36 @@ export function CalendarDateControls() {
  */
 export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
   const calendar = useCalendar();
+  const groupRef = useRef<HTMLDivElement>(null);
+  const monthRef = useRef<HTMLButtonElement>(null);
+  const weekRef = useRef<HTMLButtonElement>(null);
+  const cardsRef = useRef<HTMLButtonElement>(null);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+
+  const viewMode = calendar?.viewMode;
+
+  useEffect(() => {
+    if (!viewMode) return;
+    const activeBtn =
+      viewMode === "month"
+        ? monthRef.current
+        : viewMode === "week"
+        ? weekRef.current
+        : cardsRef.current;
+
+    const measure = () => {
+      if (!activeBtn) return;
+      setPill({ left: activeBtn.offsetLeft, width: activeBtn.offsetWidth });
+    };
+
+    measure();
+
+    if (typeof ResizeObserver === "undefined" || !groupRef.current) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(groupRef.current);
+    return () => observer.disconnect();
+  }, [viewMode]);
+
   if (!calendar) return null;
 
   return (
@@ -159,52 +189,67 @@ export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
       aria-label="Calendar view and navigation"
       className="flex items-center p-1 rounded-xl bg-zinc-100/90 border border-zinc-200/80 gap-0.5 lg:gap-1 text-xs shadow-2xs"
     >
-      {/* Calendar View Switcher (Month | Week | Board) */}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={calendar.viewMode === "month"}
-        onClick={() => calendar.setViewMode("month")}
-        title="Month View"
-        className={`px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
-          calendar.viewMode === "month"
-            ? "bg-white text-zinc-900 font-semibold shadow-xs"
-            : "text-zinc-600 hover:text-zinc-900 hover:bg-white/60"
-        }`}
-      >
-        <CalendarIcon className="w-3.5 h-3.5" />
-        <span>Month</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={calendar.viewMode === "week"}
-        onClick={() => calendar.setViewMode("week")}
-        title="Week View"
-        className={`px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
-          calendar.viewMode === "week"
-            ? "bg-white text-zinc-900 font-semibold shadow-xs"
-            : "text-zinc-600 hover:text-zinc-900 hover:bg-white/60"
-        }`}
-      >
-        <CalendarDays className="w-3.5 h-3.5" />
-        <span>Week</span>
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={calendar.viewMode === "cards"}
-        onClick={() => calendar.setViewMode("cards")}
-        title="Board View"
-        className={`px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
-          calendar.viewMode === "cards"
-            ? "bg-white text-zinc-900 font-semibold shadow-xs"
-            : "text-zinc-600 hover:text-zinc-900 hover:bg-white/60"
-        }`}
-      >
-        <LayoutGrid className="w-3.5 h-3.5" />
-        <span>Board</span>
-      </button>
+      {/* Calendar View Switcher (Month | Week | Board) with sliding active pill */}
+      <div ref={groupRef} className="relative flex items-center gap-0.5 lg:gap-1">
+        {pill && (
+          <div
+            aria-hidden="true"
+            style={{
+              width: `${pill.width}px`,
+              transform: `translate3d(${pill.left}px, 0, 0)`,
+            }}
+            className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-lg bg-white shadow-xs transition-[transform,width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          />
+        )}
+        <button
+          ref={monthRef}
+          type="button"
+          role="tab"
+          aria-selected={calendar.viewMode === "month"}
+          onClick={() => calendar.setViewMode("month")}
+          title="Month View"
+          className={`relative z-10 px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
+            calendar.viewMode === "month"
+              ? `text-zinc-900 font-semibold ${!pill ? "bg-white shadow-xs" : ""}`
+              : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
+          }`}
+        >
+          <CalendarIcon className="w-3.5 h-3.5" />
+          <span>Month</span>
+        </button>
+        <button
+          ref={weekRef}
+          type="button"
+          role="tab"
+          aria-selected={calendar.viewMode === "week"}
+          onClick={() => calendar.setViewMode("week")}
+          title="Week View"
+          className={`relative z-10 px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
+            calendar.viewMode === "week"
+              ? `text-zinc-900 font-semibold ${!pill ? "bg-white shadow-xs" : ""}`
+              : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
+          }`}
+        >
+          <CalendarDays className="w-3.5 h-3.5" />
+          <span>Week</span>
+        </button>
+        <button
+          ref={cardsRef}
+          type="button"
+          role="tab"
+          aria-selected={calendar.viewMode === "cards"}
+          onClick={() => calendar.setViewMode("cards")}
+          title="Board View"
+          className={`relative z-10 px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
+            calendar.viewMode === "cards"
+              ? `text-zinc-900 font-semibold ${!pill ? "bg-white shadow-xs" : ""}`
+              : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
+          }`}
+        >
+          <LayoutGrid className="w-3.5 h-3.5" />
+          <span>Board</span>
+        </button>
+      </div>
 
       {/* Hairline Divider & Workspace Shortcuts */}
       {(user?.isPrincipal ||

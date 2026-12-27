@@ -273,7 +273,10 @@ export function NotificationBell() {
       >
         <Bell className="w-3.5 h-3.5" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+          <span
+            key={unreadCount}
+            className="ss-badge-pop absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums"
+          >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -445,7 +448,10 @@ export function NotificationBell() {
                       {item.event_id && (
                         <span className="text-[10px] font-medium text-zinc-400 group-hover:text-indigo-600 inline-flex items-center gap-0.5 transition-colors">
                           <span>View event</span>
-                          <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                          <ChevronRight
+                            className="w-3 h-3 transition-transform duration-150 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
                         </span>
                       )}
                     </div>

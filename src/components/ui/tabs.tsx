@@ -68,7 +68,7 @@ export function Tabs({
             tabIndex={isActive ? 0 : -1}
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
-            className={`inline-flex items-center gap-1.5 rounded-lg select-none transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/10 ${sizeClasses} ${
+            className={`inline-flex items-center gap-1.5 rounded-lg select-none transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/10 ${sizeClasses} ${
               isActive
                 ? "bg-white text-zinc-900 font-semibold shadow-xs"
                 : "text-zinc-600 hover:text-zinc-900 hover:bg-white/60"

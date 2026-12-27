@@ -336,7 +336,7 @@ export function Navbar() {
                 <div
                   role="menu"
                   aria-label="User menu"
-                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-zinc-200/80 bg-white shadow-lg p-1.5 z-50"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-zinc-200/80 bg-white shadow-lg p-1.5 z-50 origin-top-right animate-in fade-in zoom-in-95 duration-100"
                 >
                   <div className="px-3 py-2.5 flex items-start justify-between gap-2.5 border-b border-zinc-100 mb-1">
                     <div className="min-w-0">
