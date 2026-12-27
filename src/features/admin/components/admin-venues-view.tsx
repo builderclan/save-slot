@@ -80,7 +80,7 @@ export function AdminVenuesView({
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
       {/* Sticky 2nd Navbar */}
-      <div className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <h3 className="text-base font-bold text-zinc-900 tracking-tight truncate">
             Campus Facilities
@@ -95,10 +95,10 @@ export function AdminVenuesView({
           )}
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 w-full lg:w-auto">
           <AdminRefreshButton onRefresh={onRefresh} isRefreshing={isRefreshing} />
 
-          <div className="relative flex-1 min-w-[140px] sm:w-52 md:w-60">
+          <div className="relative flex-1 min-w-[140px] sm:w-52 lg:w-56">
             <Search
               className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"

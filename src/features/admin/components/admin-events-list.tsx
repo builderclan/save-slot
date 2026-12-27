@@ -64,8 +64,8 @@ export function AdminEventsList({
 }: AdminEventsListProps) {
   return (
     <>
-      {/* MOBILE FULL-SCREEN DATE-RAIL LIST (< md) */}
-      <div className="md:hidden divide-y divide-zinc-100 bg-white">
+      {/* MOBILE FULL-SCREEN DATE-RAIL LIST (< lg) */}
+      <div className="lg:hidden divide-y divide-zinc-100 bg-white">
         {events.map((ev) => {
           const eventDate = parseISO(ev.start_time);
           return (
@@ -153,8 +153,8 @@ export function AdminEventsList({
         })}
       </div>
 
-      {/* DESKTOP TABLE VIEW (md+) */}
-      <div className="hidden md:block overflow-x-auto">
+      {/* DESKTOP TABLE VIEW (lg+) */}
+      <div className="hidden lg:block overflow-x-auto">
         <table className="w-full table-fixed text-left text-xs text-zinc-700">
           <thead className="text-zinc-500 text-[11px] font-semibold tracking-wide border-b border-zinc-200/80 select-none">
             <tr>

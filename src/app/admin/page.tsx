@@ -183,7 +183,10 @@ function AdminConsoleContent() {
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         <AdminSidebar
           activeTab={activeTab}
-          onTabChange={handleTabChange}
+          onTabChange={(tab) => {
+            setSelectedEvent(null);
+            handleTabChange(tab);
+          }}
           departmentsCount={departments.length}
           communitiesCount={communities.length}
           usersCount={users.length}
