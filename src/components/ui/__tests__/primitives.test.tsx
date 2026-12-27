@@ -69,8 +69,8 @@ describe("UI Design System Primitives", () => {
         variant: "toast",
       });
       expect(el.props.role).toBe("status");
-      expect(el.props.className).toContain("fixed bottom-6");
-      expect(el.props.className).toContain("bg-slate-900");
+      expect(el.props.className).toContain("fixed top-16");
+      expect(el.props.className).toContain("bg-white");
     });
 
     it("renders inline variant with role alert for errors", () => {
