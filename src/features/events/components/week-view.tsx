@@ -219,7 +219,10 @@ export function WeekView({
         </div>
 
         {/* Scrollable 7-Day Events Grid */}
-        <div className="grid grid-cols-7 divide-x divide-zinc-200/70 bg-white flex-1 min-h-0 overflow-y-auto">
+        <div
+          key={format(startOfWeek(activeDate), "yyyy-MM-dd")}
+          className="grid grid-cols-7 divide-x divide-zinc-200/70 bg-white flex-1 min-h-0 overflow-y-auto animate-in fade-in duration-150"
+        >
           {days.map((day) => {
             const dayEvents = getEventsForDay(day);
             const currentDay = isToday(day);

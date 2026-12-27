@@ -38,14 +38,28 @@ export function MonthView({
   const [internalDate, setInternalDate] = useState<Date>(currentDate);
   const [popoverDay, setPopoverDay] = useState<Date | null>(null);
   const popoverModalRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const pendingFocusDateKeyRef = useRef<string | null>(null);
   const isSelectingEventRef = useRef(false);
   const triggerElementRef = useRef<HTMLElement | null>(null);
   const activeDate = currentDate || internalDate;
+  const activeMonthKey = format(activeDate, "yyyy-MM");
 
-  const handleDateChange = (newDate: Date) => {
+  const handleDateChange = (newDate: Date, restoreFocus = false) => {
+    if (restoreFocus && !isSameMonth(newDate, activeDate)) {
+      pendingFocusDateKeyRef.current = format(newDate, "yyyy-MM-dd");
+    }
     setInternalDate(newDate);
     onDateChange?.(newDate);
   };
+
+  useEffect(() => {
+    const key = pendingFocusDateKeyRef.current;
+    if (!key) return;
+    pendingFocusDateKeyRef.current = null;
+    const cell = gridRef.current?.querySelector<HTMLElement>(`[data-date-key="${key}"]`);
+    cell?.focus();
+  }, [activeMonthKey]);
 
   const handleOpenPopover = (day: Date, e?: React.MouseEvent<HTMLElement>) => {
     isSelectingEventRef.current = false;
@@ -162,7 +176,9 @@ export function MonthView({
 
       {/* Days Grid: Compact on mobile (< lg), full-height flex-1 on desktop (lg+) */}
       <div
-        className="calendar-month-grid grid grid-cols-7 divide-x divide-y divide-zinc-200/70 bg-white flex-1 min-h-0 overflow-hidden"
+        ref={gridRef}
+        key={activeMonthKey}
+        className="calendar-month-grid grid grid-cols-7 divide-x divide-y divide-zinc-200/70 bg-white flex-1 min-h-0 overflow-hidden animate-in fade-in duration-150"
         style={{
           ["--week-rows" as string]: weekCount,
         }}
@@ -177,13 +193,14 @@ export function MonthView({
           return (
             <div
               key={day.toISOString()}
+              data-date-key={format(day, "yyyy-MM-dd")}
               role="button"
               tabIndex={0}
               onClick={() => handleDateChange(day)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  handleDateChange(day);
+                  handleDateChange(day, true);
                 }
               }}
               className={`min-h-[46px] sm:min-h-[64px] lg:min-h-0 h-full p-1 sm:p-1.5 flex flex-col transition-colors cursor-pointer group focus:outline-none focus:bg-zinc-50/80 overflow-hidden ${
