@@ -347,7 +347,7 @@ export function Select<T extends string = string>({
                     </div>
 
                     {isSelected && (
-                      <Check className="w-3.5 h-3.5 text-indigo-600 stroke-[2.5] shrink-0 ml-2" />
+                      <Check className="ss-check-pop w-3.5 h-3.5 text-indigo-600 stroke-[2.5] shrink-0 ml-2" />
                     )}
                   </div>
                 );
