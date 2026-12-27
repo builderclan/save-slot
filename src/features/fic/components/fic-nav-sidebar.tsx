@@ -110,7 +110,7 @@ export function FicNavSidebar({
         collapsed ? "lg:w-16 lg:px-2" : "lg:w-60 xl:w-64 lg:px-3.5"
       } ${mobileDetailView ? "hidden lg:flex" : "flex"}`}
     >
-      <div className="flex items-center lg:block w-full">
+      <div className="flex items-center lg:block w-full min-w-0">
         {collapsed && (
           <div className="hidden lg:flex justify-center pb-2 mb-1">
             <button
@@ -126,7 +126,7 @@ export function FicNavSidebar({
           </div>
         )}
 
-        <nav className="flex-1 flex lg:flex-col gap-1 lg:gap-5 overflow-x-auto lg:overflow-x-visible py-2 lg:py-0 no-scrollbar">
+        <nav className="flex-1 min-w-0 flex lg:flex-col gap-1 lg:gap-5 overflow-x-auto lg:overflow-x-visible py-2 lg:py-0 pr-2 lg:pr-0 no-scrollbar">
           {navGroups.map((group, groupIdx) => (
             <div key={group.label} className="flex lg:flex-col gap-1 shrink-0">
               <div
@@ -166,7 +166,7 @@ export function FicNavSidebar({
                         : undefined
                     }
                     title={collapsed ? `${item.label} (${item.count})` : undefined}
-                    className={`flex items-center gap-1 lg:gap-2.5 px-2 lg:px-2.5 py-2 rounded-lg text-xs lg:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
+                    className={`flex items-center gap-1 lg:gap-2.5 px-1.5 sm:px-2 lg:px-2.5 py-2 rounded-lg text-xs lg:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 active:scale-[0.98] ${
                       collapsed ? "lg:justify-center lg:px-0 lg:w-full" : ""
                     } ${
                       isActive

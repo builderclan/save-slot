@@ -141,7 +141,7 @@ export function AdminOverviewView({
     },
     {
       id: "add-user",
-      label: "New User Account",
+      label: "New Account",
       onClick: onAddUserClick,
     },
     {

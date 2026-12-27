@@ -73,21 +73,21 @@ export function CalendarDateControls() {
   if (!calendar) return null;
 
   return (
-    <div className="flex items-center gap-1 sm:gap-2.5 border-l border-zinc-200/80 pl-2 sm:pl-3 min-w-0">
-      <div className="relative min-w-0" ref={pickerRef}>
+    <div className="flex items-center gap-1 lg:gap-2.5 border-l border-zinc-200/80 pl-2 lg:pl-3 min-w-0 shrink-0">
+      <div className="relative shrink-0" ref={pickerRef}>
         <button
           type="button"
           onClick={() => setPickerOpen((prev) => !prev)}
           aria-expanded={pickerOpen}
           aria-haspopup="dialog"
           title="Jump to date"
-          className="inline-flex items-center gap-1 px-1.5 py-1 -ml-1.5 rounded-lg hover:bg-zinc-100/80 transition-colors cursor-pointer min-w-0"
+          className="inline-flex items-center gap-1 px-1.5 py-1 -ml-1 rounded-lg hover:bg-zinc-100/80 transition-colors cursor-pointer whitespace-nowrap"
         >
           <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 tracking-tight select-none truncate">
-            <span className="md:hidden">
+            <span className="lg:hidden">
               {getDateHeading(calendar.activeDate, calendar.viewMode, true)}
             </span>
-            <span className="hidden md:inline">
+            <span className="hidden lg:inline">
               {getDateHeading(calendar.activeDate, calendar.viewMode, false)}
             </span>
           </h2>
@@ -157,7 +157,7 @@ export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
     <div
       role="tablist"
       aria-label="Calendar view and navigation"
-      className="flex items-center p-1 rounded-xl bg-zinc-100/90 border border-zinc-200/80 gap-1 text-xs shadow-2xs"
+      className="flex items-center p-1 rounded-xl bg-zinc-100/90 border border-zinc-200/80 gap-0.5 lg:gap-1 text-xs shadow-2xs"
     >
       {/* Calendar View Switcher (Month | Week | Board) */}
       <button
@@ -166,7 +166,7 @@ export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
         aria-selected={calendar.viewMode === "month"}
         onClick={() => calendar.setViewMode("month")}
         title="Month View"
-        className={`px-2.5 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
+        className={`px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
           calendar.viewMode === "month"
             ? "bg-white text-zinc-900 font-semibold shadow-xs"
             : "text-zinc-600 hover:text-zinc-900 hover:bg-white/60"
@@ -181,7 +181,7 @@ export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
         aria-selected={calendar.viewMode === "week"}
         onClick={() => calendar.setViewMode("week")}
         title="Week View"
-        className={`px-2.5 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
+        className={`px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
           calendar.viewMode === "week"
             ? "bg-white text-zinc-900 font-semibold shadow-xs"
             : "text-zinc-600 hover:text-zinc-900 hover:bg-white/60"
@@ -196,7 +196,7 @@ export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
         aria-selected={calendar.viewMode === "cards"}
         onClick={() => calendar.setViewMode("cards")}
         title="Board View"
-        className={`px-2.5 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.98] ${
+        className={`px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
           calendar.viewMode === "cards"
             ? "bg-white text-zinc-900 font-semibold shadow-xs"
             : "text-zinc-600 hover:text-zinc-900 hover:bg-white/60"

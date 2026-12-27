@@ -158,7 +158,7 @@ export function Navbar() {
         SaveSlot • Campus Events & Scheduling • {campusConfig.name} ({campusConfig.shortName})
       </h1>
 
-      <div className="w-full px-3 sm:px-6 h-full relative flex items-center justify-between gap-2 sm:gap-4">
+      <div className="w-full px-3 lg:px-6 h-full relative flex items-center justify-between gap-2 lg:gap-4">
         {/* Left: Brand + Date Controls if on Calendar Home */}
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
           {/* Brand & Campus Badge */}
@@ -397,7 +397,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="hidden sm:flex h-8 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition-all items-center gap-1.5 shadow-2xs hover:shadow-xs cursor-pointer shrink-0 active:scale-[0.98]"
+              className="hidden sm:flex h-8 px-2.5 lg:px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition-all items-center gap-1.5 shadow-2xs hover:shadow-xs cursor-pointer shrink-0 active:scale-[0.98] whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Staff Login</span>
@@ -558,7 +558,7 @@ export function Navbar() {
                 <Shield className="w-4 h-4 text-amber-600" />
                 <span>Admin Operations Console</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100/70 text-amber-800 font-semibold ml-auto">
-                  Staff
+                  Admin
                 </span>
               </Link>
             )}
