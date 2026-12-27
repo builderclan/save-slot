@@ -28,7 +28,7 @@ function ResetPasswordForm() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [isSessionValid, setIsSessionValid] = useState(true);
+  const [isSessionValid, setIsSessionValid] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,6 +47,9 @@ function ResetPasswordForm() {
 
     // Verify recovery session availability
     const supabase = createClient();
+    let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let subscription: { unsubscribe: () => void } | null = null;
 
     async function verifySession() {
       try {
@@ -54,39 +57,61 @@ function ResetPasswordForm() {
           data: { user },
         } = await supabase.auth.getUser();
 
+        if (cancelled) return;
+
         if (user) {
           setIsSessionValid(true);
-        } else {
-          // Check for hash recovery tokens or listen for session exchange
-          const {
-            data: { subscription },
-          } = supabase.auth.onAuthStateChange((event, session) => {
-            if (event === "PASSWORD_RECOVERY" || (session && session.user)) {
-              setIsSessionValid(true);
-            }
-          });
+          setCheckingSession(false);
+          return;
+        }
 
-          // Wait brief moment for client auth initialization
-          setTimeout(async () => {
+        // Check for hash recovery tokens or listen for session exchange
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
+          if (cancelled) return;
+          if (event === "PASSWORD_RECOVERY" || (session && session.user)) {
+            setIsSessionValid(true);
+            setCheckingSession(false);
+          }
+        });
+        subscription = data.subscription;
+
+        // Wait brief moment for client auth initialization
+        timeoutId = setTimeout(async () => {
+          if (cancelled) return;
+          try {
             const {
               data: { user: recheckUser },
             } = await supabase.auth.getUser();
-            if (!recheckUser) {
+            if (!cancelled) {
+              setIsSessionValid(Boolean(recheckUser));
+            }
+          } catch {
+            if (!cancelled) {
               setIsSessionValid(false);
             }
-            subscription.unsubscribe();
-            setCheckingSession(false);
-          }, 600);
-          return;
-        }
+          } finally {
+            subscription?.unsubscribe();
+            subscription = null;
+            if (!cancelled) {
+              setCheckingSession(false);
+            }
+          }
+        }, 600);
       } catch {
-        setIsSessionValid(false);
-      } finally {
-        setCheckingSession(false);
+        if (!cancelled) {
+          setIsSessionValid(false);
+          setCheckingSession(false);
+        }
       }
     }
 
-    verifySession();
+    void verifySession();
+
+    return () => {
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+      subscription?.unsubscribe();
+    };
   }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
