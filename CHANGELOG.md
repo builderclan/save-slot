@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Layered Top-Right Toast Stack (`ToastProvider` / `useToast`)**: Added a pure-CSS notification stack in `src/components/ui/toast-provider.tsx` mounted in the root layout that groups identical toasts with a popping `×2`/`×3` counter badge, layers distinct toasts of the same type as a card queue (`error` → `warning` → `success` → `info`) that expands vertically on hover or keyboard focus with **Clear all**, pauses countdown timers on hover/focus, and keeps error toasts open until dismissed.
 - **Virtual / Online-Only Events**: Added an **Online / Virtual event** toggle and optional **Meeting Link** input to `ProposeEventModal` (`StepSchedule`), made `venueId` optional when `isVirtual` is `true` in `WorkspaceEventSchema`, and skipped physical venue locks in `POST /api/workspace/events` and `PUT /api/workspace/events/[id]` (storing `locationName: "Online"`).
 - **Academic-Year Bulk Dossier Packet (`/reports/summary/print`)**: Added a **Dossier Packet** export button on `/reports/summary` that carries the active filters into a print-ready A4 multi-dossier page (bounded to 50 events per packet with a clear truncation banner) reusing `EventDossier` with page breaks and one shared print toolbar for single-file NAAC/NBA PDF export.
 - **Duplicate as Draft in Lead Workspace (`/lead`)**: Added a **Duplicate as draft** action to the event row menu that opens `ProposeEventModal` pre-filled with the event's host, co-hosts, category, audience, venue, description, budget, mentors, and poster while appending `(Copy)` to the title and resetting the date to 8 days ahead as a new proposal (without excluding the original event from conflict checks).
@@ -16,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Pure-CSS Motion Foundation & Navigation Polish**: Added missing CSS keyframes for existing `animate-in`, `fade-in`, `zoom-in-95`, and `slide-in-from-*` utilities plus a global `prefers-reduced-motion: reduce` rule in `src/app/globals.css`, redesigned `NotificationBanner` floating toasts as crisp white top-right cards (`top-16 right-4 sm:right-6`), added a sliding active pill indicator to the `Month` / `Week` / `Board` view switcher, added entrance animation to the desktop account menu, and added subtle badge pop, chevron nudge, and `Select` checkmark pop animations.
 - **Modularized Server Reports Layer**: Split the 1,404-line `src/server/reports/index.ts` into focused modules (`shared.ts`, `closure.ts`, `dossier.ts`, `summary.ts`, `verify.ts`) with `index.ts` as a backward-compatible barrel re-export.
 - **Standardized Auth Imports**: Updated remaining `@/lib/auth` imports in `src/app/` and `src/features/auth/api.ts` (and matching tests) to the canonical `@/server/auth` module.
 
