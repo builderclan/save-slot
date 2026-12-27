@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Check, ChevronDown, Plus, Search, Users } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Plus, Search, Users } from "lucide-react";
 import { Community, Department, EventAudience } from "@/types/database";
 import {
   ALL_CAMPUS_AUDIENCE,
@@ -19,6 +19,7 @@ interface StepAudienceProps {
   onAudienceChange: (audience: EventAudience) => void;
   coHosts: CoHostEntityInput[];
   onToggleCoHost: (entity: CoHostEntityInput) => void;
+  errors?: Record<string, string>;
 }
 
 export function StepAudience({
@@ -31,6 +32,7 @@ export function StepAudience({
   onAudienceChange,
   coHosts,
   onToggleCoHost,
+  errors = {},
 }: StepAudienceProps) {
   const activeDepartments = useMemo(
     () => departments.filter((d) => d.is_active),
@@ -223,6 +225,13 @@ export function StepAudience({
               </button>
             ))}
           </div>
+
+          {errors.people && (
+            <p role="alert" className="flex items-center gap-1 text-[11px] font-medium text-rose-700">
+              <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>{errors.people}</span>
+            </p>
+          )}
 
           {audience.students && (
             <div className="space-y-1.5">

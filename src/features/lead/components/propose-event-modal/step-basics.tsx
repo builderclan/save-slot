@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Users } from "lucide-react";
+import { AlertCircle, Building2, Users } from "lucide-react";
 import { Department, EventCategory } from "@/types/database";
 import { Select } from "@/components/ui/select";
 import { CATEGORIES } from "./types";
@@ -24,7 +24,8 @@ interface StepBasicsProps {
   setCategory: (value: EventCategory) => void;
   description: string;
   setDescription: (value: string) => void;
-  onFieldChange: () => void;
+  errors?: Record<string, string>;
+  onFieldChange: (field?: string) => void;
 }
 
 export function StepBasics({
@@ -46,6 +47,7 @@ export function StepBasics({
   setCategory,
   description,
   setDescription,
+  errors = {},
   onFieldChange,
 }: StepBasicsProps) {
   const canSwitchOrigin = canChooseCommunity && canChooseDepartment;
@@ -80,13 +82,24 @@ export function StepBasics({
           required
           autoComplete="off"
           value={title}
+          aria-invalid={Boolean(errors.title)}
           onChange={(e) => {
             setTitle(e.target.value);
-            onFieldChange();
+            onFieldChange("title");
           }}
           placeholder="e.g. Systems Programming Workshop & Hack…"
-          className="w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs sm:text-sm font-medium text-zinc-900 placeholder:text-zinc-400 placeholder:font-normal focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20 shadow-2xs transition-colors"
+          className={`w-full h-10 px-4 rounded-lg border bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none transition-colors ${
+            errors.title
+              ? "border-rose-600 bg-rose-50/30 focus-visible:ring-2 focus-visible:ring-rose-500/20"
+              : "border-zinc-200 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+          }`}
         />
+        {errors.title && (
+          <p role="alert" className="mt-1 flex items-center gap-1 text-[11px] font-medium text-rose-700">
+            <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>{errors.title}</span>
+          </p>
+        )}
       </div>
 
       {/* Category & Compact Host */}
@@ -230,13 +243,24 @@ export function StepBasics({
           required
           rows={4}
           value={description}
+          aria-invalid={Boolean(errors.description)}
           onChange={(e) => {
             setDescription(e.target.value);
-            onFieldChange();
+            onFieldChange("description");
           }}
           placeholder="Outline what attendees will learn or experience, prerequisites, schedule highlights, and key speakers…"
-          className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl border border-zinc-200/90 bg-white text-xs leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20 shadow-2xs transition-colors resize-none"
+          className={`w-full px-4 py-2 rounded-lg border bg-white text-sm leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none transition-colors resize-none ${
+            errors.description
+              ? "border-rose-600 bg-rose-50/30 focus-visible:ring-2 focus-visible:ring-rose-500/20"
+              : "border-zinc-200 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20"
+          }`}
         />
+        {errors.description && (
+          <p role="alert" className="mt-1 flex items-center gap-1 text-[11px] font-medium text-rose-700">
+            <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>{errors.description}</span>
+          </p>
+        )}
       </div>
     </div>
   );

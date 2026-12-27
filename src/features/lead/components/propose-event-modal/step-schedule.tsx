@@ -38,6 +38,7 @@ interface StepScheduleProps {
   onRetryConflictCheck?: () => void;
   onApplySafeSlot: (slot: SafeSlotSuggestion) => void;
   onClearErrors: () => void;
+  errors?: Record<string, string>;
 }
 
 export function StepSchedule({
@@ -63,6 +64,7 @@ export function StepSchedule({
   onRetryConflictCheck,
   onApplySafeSlot,
   onClearErrors,
+  errors = {},
 }: StepScheduleProps) {
   const overnightEnabled = endsNextDay ?? isOvernight;
   const hasInvalidDuration = Boolean(
@@ -119,11 +121,25 @@ export function StepSchedule({
             <input
               id="virtual-meeting-link"
               type="url"
+              aria-invalid={Boolean(errors.virtualLink)}
               value={virtualLink}
-              onChange={(e) => setVirtualLink?.(e.target.value)}
+              onChange={(e) => {
+                setVirtualLink?.(e.target.value);
+                onClearErrors();
+              }}
               placeholder="https://meet.google.com/…"
-              className="w-full h-10 px-3 rounded-xl border border-zinc-200/90 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className={`w-full h-10 px-4 rounded-lg border bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none transition-colors ${
+                errors.virtualLink
+                  ? "border-rose-600 bg-rose-50/30 focus:ring-2 focus:ring-rose-500/20"
+                  : "border-zinc-200 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              }`}
             />
+            {errors.virtualLink && (
+              <p role="alert" className="mt-1 flex items-center gap-1 text-[11px] font-medium text-rose-700">
+                <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>{errors.virtualLink}</span>
+              </p>
+            )}
           </div>
         ) : (
           <div>
