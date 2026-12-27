@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Calendar & Notice Board Micro-Interactions**: Added subtle cover image hover zoom on `EventCard`, fade-in transitions when stepping months (`MonthView`) or weeks (`WeekView`), popover entrance animation and checkmark pop feedback on `SubscribeCalendarButton`, and crisp active press states on copy actions.
 - **Pure-CSS Motion Foundation & Navigation Polish**: Added missing CSS keyframes for existing `animate-in`, `fade-in`, `zoom-in-95`, and `slide-in-from-*` utilities plus a global `prefers-reduced-motion: reduce` rule in `src/app/globals.css`, redesigned `NotificationBanner` floating toasts as crisp white top-right cards (`top-16 right-4 sm:right-6`), added a sliding active pill indicator to the `Month` / `Week` / `Board` view switcher, added entrance animation to the desktop account menu, and added subtle badge pop, chevron nudge, and `Select` checkmark pop animations.
 - **Modularized Server Reports Layer**: Split the 1,404-line `src/server/reports/index.ts` into focused modules (`shared.ts`, `closure.ts`, `dossier.ts`, `summary.ts`, `verify.ts`) with `index.ts` as a backward-compatible barrel re-export.
 - **Standardized Auth Imports**: Updated remaining `@/lib/auth` imports in `src/app/` and `src/features/auth/api.ts` (and matching tests) to the canonical `@/server/auth` module.
