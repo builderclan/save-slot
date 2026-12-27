@@ -118,7 +118,7 @@ export function SubscribeCalendarButton({
         <div
           role="dialog"
           aria-label="Subscribe to campus calendar"
-          className="absolute right-0 top-full mt-1.5 w-72 p-3.5 rounded-xl border border-zinc-200/90 bg-white shadow-xl z-40 space-y-3"
+          className="absolute right-0 top-full mt-1.5 w-72 p-3.5 rounded-xl border border-zinc-200/90 bg-white shadow-xl z-40 space-y-3 origin-top-right animate-in fade-in zoom-in-95 duration-100"
         >
           <div>
             <p className="text-xs font-semibold text-zinc-900">Subscribe via iCal</p>
@@ -137,11 +137,11 @@ export function SubscribeCalendarButton({
               type="button"
               onClick={handleCopy}
               aria-label="Copy calendar feed URL"
-              className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
+              className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors active:scale-95"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                  <Check className="ss-check-pop w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                   <span className="text-emerald-700">Copied</span>
                 </>
               ) : (
