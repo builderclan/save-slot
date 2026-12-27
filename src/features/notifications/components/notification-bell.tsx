@@ -125,18 +125,23 @@ export function NotificationBell() {
   const unreadFilterRef = useRef<HTMLButtonElement>(null);
   const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const markActionSeqRef = useRef(0);
+  const fetchSeqRef = useRef(0);
 
   const loadNotifications = useCallback(async () => {
     if (!user || isLoggingOut) return;
+    const reqSeq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       const res = await notificationsApi.list();
+      if (reqSeq !== fetchSeqRef.current) return;
       setItems(res.notifications || []);
-      setUnreadCount(res.unreadCount || 0);
+      setUnreadCount(Number(res.unreadCount || 0));
     } catch {
       // Ignore silent polling errors
     } finally {
-      setLoading(false);
+      if (reqSeq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [user, isLoggingOut]);
 
@@ -205,10 +210,12 @@ export function NotificationBell() {
     setActionError(null);
     try {
       await notificationsApi.markRead(item.id);
+      fetchSeqRef.current += 1;
       setItems((prev) =>
         prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n))
       );
       setUnreadCount((c) => Math.max(0, c - 1));
+      setLoading(false);
       if (wasRowFocused) {
         requestAnimationFrame(() => {
           const nextEl = nextItemId ? rowRefs.current.get(nextItemId) : null;
@@ -236,8 +243,10 @@ export function NotificationBell() {
     setActionError(null);
     try {
       await notificationsApi.markAllRead();
+      fetchSeqRef.current += 1;
       setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
       setUnreadCount(0);
+      setLoading(false);
     } catch {
       if (attemptId === markActionSeqRef.current) {
         setActionError(
