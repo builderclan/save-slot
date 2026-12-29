@@ -82,7 +82,7 @@ export function matchesStatusFilter(
         event.status === "pending_report_verification"
       );
     case "published":
-      return event.status === "published";
+      return event.status === "published" && !isReportDue(event, now);
     case "draft":
       return event.status === "draft";
     case "completed":
