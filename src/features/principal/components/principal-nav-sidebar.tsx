@@ -135,7 +135,7 @@ export function PrincipalNavSidebar({
   return (
     <aside
       aria-label="Principal desk sections"
-      className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:py-4 flex-col lg:justify-between lg:h-full lg:overflow-y-auto transition-[width] duration-200 ${
+      className={`w-full shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-200/70 bg-white px-3 lg:py-4 flex-col lg:h-full lg:overflow-y-auto transition-[width] duration-200 ${
         collapsed ? "lg:w-16 lg:px-2" : "lg:w-60 xl:w-64 lg:px-3.5"
       } ${mobileDetailView ? "hidden lg:flex" : "flex"}`}
     >
@@ -151,6 +151,23 @@ export function PrincipalNavSidebar({
               className="w-10 h-8 rounded-[10px] text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100/80 transition-colors flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
             >
               <PanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {onCreateCollegeEvent && (
+          <div className="hidden lg:block pb-4 mb-2 border-b border-zinc-200/70">
+            <button
+              type="button"
+              onClick={onCreateCollegeEvent}
+              title="Schedule College Event"
+              aria-label={collapsed ? "Schedule College Event" : undefined}
+              className={`h-9 rounded-[10px] border border-zinc-200 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-900 shadow-2xs text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                collapsed ? "w-10 mx-auto px-0" : "w-full px-3"
+              }`}
+            >
+              <Plus className="w-4 h-4 shrink-0 text-zinc-500" aria-hidden="true" />
+              <span className={collapsed ? "sr-only" : ""}>New Event</span>
             </button>
           </div>
         )}
@@ -175,7 +192,7 @@ export function PrincipalNavSidebar({
                 )
               ) : (
                 <div className="hidden lg:flex items-center justify-between px-3 pb-1 min-h-6">
-                  <span className="text-[11px] font-medium text-zinc-400">
+                  <span className="text-xs font-medium text-zinc-400">
                     {group.label}
                   </span>
                   {groupIdx === 0 && (
@@ -207,7 +224,7 @@ export function PrincipalNavSidebar({
                     aria-current={isActive ? "page" : undefined}
                     title={collapsed ? itemTitle : undefined}
                     onClick={() => onTabChange(item.id)}
-                    className={`shrink-0 lg:shrink h-11 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-[13px] font-medium transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                    className={`shrink-0 lg:shrink h-11 lg:h-9 rounded-none lg:rounded-[10px] border-b-2 lg:border-b-0 text-xs lg:text-sm font-medium transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
                       collapsed
                         ? "px-2.5 lg:px-0 lg:w-10 lg:mx-auto justify-between lg:justify-center"
                         : "px-2.5 lg:px-3 justify-between"
@@ -232,7 +249,7 @@ export function PrincipalNavSidebar({
 
                     {item.count !== null && (
                       <span
-                        className={`font-mono text-[11px] shrink-0 tabular-nums ${
+                        className={`font-mono text-xs shrink-0 tabular-nums ${
                           collapsed ? "lg:sr-only" : ""
                         } ${
                           isActive ? "text-indigo-600 font-semibold" : "text-zinc-400"
@@ -265,23 +282,6 @@ export function PrincipalNavSidebar({
           </button>
         )}
       </div>
-
-      {onCreateCollegeEvent && (
-        <div className="hidden lg:block pt-3 border-t border-zinc-200/70">
-          <button
-            type="button"
-            onClick={onCreateCollegeEvent}
-            title={collapsed ? "Schedule College Event" : undefined}
-            aria-label={collapsed ? "Schedule College Event" : undefined}
-            className={`h-9 rounded-[10px] bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-[13px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
-              collapsed ? "w-10 mx-auto px-0" : "w-full px-3"
-            }`}
-          >
-            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className={collapsed ? "sr-only" : ""}>Schedule College Event</span>
-          </button>
-        </div>
-      )}
     </aside>
   );
 }
