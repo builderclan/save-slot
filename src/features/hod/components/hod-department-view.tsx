@@ -283,9 +283,6 @@ export function HodDepartmentView({
           <h1 className="text-base font-bold text-zinc-900 tracking-tight truncate">
             Department &amp; Team
           </h1>
-          <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-mono text-[11px] font-bold shrink-0">
-            {activeDept.code}
-          </span>
           {departments.length > 1 && (
             <div className="w-48">
               <Select
@@ -322,7 +319,7 @@ export function HodDepartmentView({
               {activeDept.name}
             </h2>
             <span
-              className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 ${
+              className={`px-2 py-0.5 rounded-full border text-xs font-medium inline-flex items-center gap-1 ${
                 activeDept.is_acting_hod_active
                   ? "bg-amber-50 border-amber-200 text-amber-800"
                   : "bg-emerald-50 border-emerald-200 text-emerald-700"
@@ -331,12 +328,12 @@ export function HodDepartmentView({
               {activeDept.is_acting_hod_active ? (
                 <>
                   <ShieldAlert className="w-3 h-3" />
-                  Acting HOD Active
+                  Cover Active
                 </>
               ) : (
                 <>
                   <ShieldCheck className="w-3 h-3" />
-                  Primary HOD Active
+                  HOD Active
                 </>
               )}
             </span>
@@ -373,8 +370,8 @@ export function HodDepartmentView({
               {togglingDeptId === activeDept.id
                 ? "Updating..."
                 : activeDept.is_acting_hod_active
-                ? "Resume Primary HOD"
-                : "Enable Leave Cover"}
+                ? "Deactivate Cover"
+                : "Activate Cover"}
             </button>
           ) : activeDept.is_acting_hod_active ? (
             <span className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5">
@@ -403,23 +400,18 @@ export function HodDepartmentView({
             <h3 className="text-xs font-semibold text-zinc-900 uppercase tracking-wider">
               Authorized Event Team
             </h3>
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
-              {members.length} {members.length === 1 ? "member" : "members"}
+            <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
+              {members.length}
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => setIsRosterOpen(true)}
-            className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap active:scale-[0.98]"
+            className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-900 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
-            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            <UserPlus className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
             <span>Add Member</span>
-            {availableUsers.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded bg-white/15 text-[10px] tabular-nums">
-                {availableUsers.length}
-              </span>
-            )}
           </button>
         </div>
 
@@ -446,43 +438,31 @@ export function HodDepartmentView({
                   key={member.id}
                   className="px-4 py-3.5 sm:px-6 flex items-center justify-between gap-3 hover:bg-zinc-50/70 transition-colors"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <UserAvatar
-                      name={member.fullName}
-                      email={member.email}
-                      role={member.userRole}
-                      avatarUrl={member.avatarUrl}
-                      size={32}
-                    />
-                    <div className="min-w-0">
+                  <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-zinc-900 truncate">
+                        <span className="text-sm font-medium text-zinc-900 truncate">
                           {member.fullName}
                         </span>
                         <button
                           type="button"
                           disabled={addingUserId === member.userId || isRemoving}
                           onClick={() => handleRoleToggle(member)}
-                          title="Click to switch between Coordinator and Department Staff"
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
+                          title="Click to switch between Coordinator and Staff"
+                          className={`px-2 py-0.5 rounded-full text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
                             member.role === "staff"
                               ? "bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100"
                               : "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
                           }`}
                         >
                           {member.role === "staff"
-                            ? "Department Staff"
+                            ? "Staff"
                             : "Coordinator"}
                         </button>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 uppercase font-medium">
-                          {member.userRole}
-                        </span>
                       </div>
-                      <p className="text-[11px] text-zinc-500 truncate mt-0.5">
+                      <p className="text-xs text-zinc-500 truncate mt-0.5">
                         {member.email}
                         {member.designation ? ` · ${member.designation}` : ""}
                       </p>
-                    </div>
                   </div>
 
                   <button
@@ -518,7 +498,7 @@ export function HodDepartmentView({
         <aside
           role="dialog"
           aria-modal={isRosterOpen}
-          aria-label={`${activeDept.code} Roster`}
+          aria-label="Add Team Member"
           onClick={(e) => e.stopPropagation()}
           className={`w-full max-w-md h-full bg-white border-l border-zinc-200 shadow-2xl flex flex-col overflow-hidden transform transition-transform duration-250 ease-out ${
             isRosterOpen ? "translate-x-0" : "translate-x-full"
@@ -528,10 +508,10 @@ export function HodDepartmentView({
               <div className="flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-zinc-500" aria-hidden="true" />
                 <h3 className="text-sm font-semibold text-zinc-900">
-                  {activeDept.code} Roster
+                  Add Team Member
                 </h3>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
-                  {availableUsers.length} eligible
+                <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60">
+                  {availableUsers.length}
                 </span>
               </div>
               <button
@@ -580,7 +560,7 @@ export function HodDepartmentView({
                     <button
                       type="button"
                       onClick={() => setSelectedRole("coordinator")}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         selectedRole === "coordinator"
                           ? "bg-white text-zinc-900 shadow-2xs"
                           : "text-zinc-600 hover:text-zinc-900"
@@ -591,13 +571,13 @@ export function HodDepartmentView({
                     <button
                       type="button"
                       onClick={() => setSelectedRole("staff")}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         selectedRole === "staff"
                           ? "bg-white text-zinc-900 shadow-2xs"
                           : "text-zinc-600 hover:text-zinc-900"
                       }`}
                     >
-                      Department Staff
+                      Staff
                     </button>
                   </div>
                 </div>
@@ -659,15 +639,10 @@ export function HodDepartmentView({
                             size={32}
                           />
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-semibold text-zinc-900 truncate">
-                                {user.fullName}
-                              </span>
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 uppercase font-medium">
-                                {user.role}
-                              </span>
+                            <div className="text-sm font-medium text-zinc-900 truncate">
+                              {user.fullName}
                             </div>
-                            <p className="text-[11px] text-zinc-500 truncate mt-0.5">
+                            <p className="text-xs text-zinc-500 truncate mt-0.5">
                               {user.email}
                               {user.designation ? ` · ${user.designation}` : ""}
                             </p>
