@@ -37,6 +37,7 @@ export function MonthView({
 }: MonthViewProps) {
   const [internalDate, setInternalDate] = useState<Date>(currentDate);
   const [popoverDay, setPopoverDay] = useState<Date | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const popoverModalRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const pendingFocusDateKeyRef = useRef<string | null>(null);
@@ -44,6 +45,10 @@ export function MonthView({
   const triggerElementRef = useRef<HTMLElement | null>(null);
   const activeDate = currentDate || internalDate;
   const activeMonthKey = format(activeDate, "yyyy-MM");
+
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
 
   const handleDateChange = (newDate: Date, restoreFocus = false) => {
     if (restoreFocus && !isSameMonth(newDate, activeDate)) {
@@ -164,7 +169,7 @@ export function MonthView({
   return (
     <div className="w-full h-full bg-white flex flex-col select-none min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Weekday Names Header */}
-      <div className="grid grid-cols-7 border-b border-zinc-200/70 divide-x divide-zinc-200/70 text-center py-2 bg-white text-[11px] font-semibold uppercase tracking-wider text-zinc-500 shrink-0 sticky top-0 z-10">
+      <div className="grid grid-cols-7 border-b border-zinc-200/70 divide-x divide-zinc-200/70 text-center py-2 bg-white text-xs font-medium uppercase tracking-wider text-zinc-500 shrink-0 sticky top-0 z-10">
         <div><span className="sm:hidden">Sun</span><span className="hidden sm:inline">Sun</span></div>
         <div><span className="sm:hidden">Mon</span><span className="hidden sm:inline">Mon</span></div>
         <div><span className="sm:hidden">Tue</span><span className="hidden sm:inline">Tue</span></div>
@@ -204,25 +209,25 @@ export function MonthView({
                 }
               }}
               className={`min-h-[46px] sm:min-h-[64px] lg:min-h-0 h-full p-1 sm:p-1.5 flex flex-col transition-colors cursor-pointer group focus:outline-none focus:bg-zinc-50/80 overflow-hidden ${
-                !isCurrentMonth ? "bg-zinc-50/40 text-zinc-500" : "hover:bg-zinc-50/70"
+                !isCurrentMonth ? "bg-zinc-50/90 text-zinc-400" : "hover:bg-zinc-50/70"
               }`}
             >
               {/* Day header inside cell */}
               <div className="text-center mb-1 flex items-center justify-center">
                 {isSelected ? (
-                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-600 text-white font-semibold text-[11px] tabular-nums flex items-center justify-center shadow-2xs">
+                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-600 text-white font-semibold text-xs tabular-nums flex items-center justify-center shadow-2xs">
                     {isDay1 ? format(day, "MMM d") : format(day, "d")}
                   </span>
                 ) : isCurrentDay ? (
-                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-50 text-indigo-700 font-semibold text-[11px] tabular-nums flex items-center justify-center border border-indigo-200/90">
+                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-50 text-indigo-700 font-semibold text-xs tabular-nums flex items-center justify-center border border-indigo-200/90">
                     {isDay1 ? format(day, "MMM d") : format(day, "d")}
                   </span>
                 ) : (
                   <span
-                    className={`h-6 px-1.5 min-w-6 text-[11px] font-medium tabular-nums rounded-md flex items-center justify-center ${
+                    className={`h-6 px-1.5 min-w-6 text-xs font-medium tabular-nums rounded-md flex items-center justify-center ${
                       isCurrentMonth
                         ? "text-zinc-700 group-hover:text-indigo-600"
-                        : "text-zinc-500"
+                        : "text-zinc-400"
                     }`}
                   >
                     {isDay1 ? format(day, "MMM d") : format(day, "d")}
@@ -235,13 +240,21 @@ export function MonthView({
                 {/* Desktop (lg+): Compact hairline pills with category dot, time & title */}
                 <div className="hidden lg:block space-y-1">
                   {dayEvents.slice(0, 3).map((ev) => {
-                    const startTime = format(toDate(ev.start_time), "h:mm a");
+                    const startDate = toDate(ev.start_time);
+                    const endDate = ev.end_time ? toDate(ev.end_time) : startDate;
+                    const isPast = nowMs !== null && endDate.getTime() < nowMs;
+                    const startTime = format(startDate, "h:mm a");
                     const catStyle = CATEGORY_STYLES[ev.category] || {
                       bg: "bg-indigo-50/80",
                       text: "text-indigo-700",
                       border: "border-indigo-100",
                       dot: "bg-indigo-500",
                     };
+
+                    const pillClass = isPast
+                      ? "bg-zinc-100/80 text-zinc-500 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-700"
+                      : `${catStyle.bg} ${catStyle.text} ${catStyle.border} hover:brightness-95`;
+                    const dotClass = isPast ? "bg-zinc-400" : catStyle.dot;
 
                     return (
                       <button
@@ -251,14 +264,14 @@ export function MonthView({
                           e.stopPropagation();
                           onSelectEvent(ev);
                         }}
-                        className={`w-full text-left px-1.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1.5 transition-all ${catStyle.bg} ${catStyle.text} border ${catStyle.border} hover:brightness-95 cursor-pointer`}
+                        className={`w-full text-left px-2 py-1 rounded-md text-xs font-medium flex items-start gap-1.5 transition-colors border cursor-pointer ${pillClass}`}
                         title={`${startTime} ${ev.title} (${ev.venue?.name || ev.location_name})`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${catStyle.dot} shrink-0`} />
-                        <span className="text-[10px] font-medium tabular-nums shrink-0">
-                          {startTime}
+                        <span className={`w-1.5 h-1.5 rounded-full ${dotClass} shrink-0 mt-1.5`} />
+                        <span className="line-clamp-2 leading-snug">
+                          <span className="tabular-nums font-normal mr-1">{startTime}</span>
+                          {ev.title}
                         </span>
-                        <span className="truncate">{ev.title}</span>
                       </button>
                     );
                   })}
@@ -270,7 +283,7 @@ export function MonthView({
                         e.stopPropagation();
                         handleOpenPopover(day, e);
                       }}
-                      className="text-[10px] text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 px-1.5 py-0.5 rounded-md font-semibold text-left transition-colors cursor-pointer block w-full truncate"
+                      className="text-xs text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 px-1.5 py-0.5 rounded-md font-medium text-left transition-colors cursor-pointer block w-full truncate"
                     >
                       +{dayEvents.length - 3} more
                     </button>
@@ -280,12 +293,20 @@ export function MonthView({
                 {/* Tablet (sm to lg): Compact pills maximizing title visibility */}
                 <div className="hidden sm:block lg:hidden space-y-1">
                   {dayEvents.slice(0, 2).map((ev) => {
+                    const startDate = toDate(ev.start_time);
+                    const endDate = ev.end_time ? toDate(ev.end_time) : startDate;
+                    const isPast = nowMs !== null && endDate.getTime() < nowMs;
                     const catStyle = CATEGORY_STYLES[ev.category] || {
                       bg: "bg-indigo-50/80",
                       text: "text-indigo-700",
                       border: "border-indigo-100",
                       dot: "bg-indigo-500",
                     };
+
+                    const pillClass = isPast
+                      ? "bg-zinc-100/80 text-zinc-500 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-700"
+                      : `${catStyle.bg} ${catStyle.text} ${catStyle.border} hover:opacity-90`;
+                    const dotClass = isPast ? "bg-zinc-400" : catStyle.dot;
 
                     return (
                       <button
@@ -295,10 +316,10 @@ export function MonthView({
                           e.stopPropagation();
                           onSelectEvent(ev);
                         }}
-                        className={`w-full text-left px-1.5 py-0.5 rounded text-[10px] font-medium truncate block transition-all ${catStyle.bg} ${catStyle.text} border ${catStyle.border} hover:opacity-90 cursor-pointer`}
+                        className={`w-full text-left px-1.5 py-0.5 rounded text-[10px] font-medium truncate block transition-colors border cursor-pointer ${pillClass}`}
                         title={`${ev.title} (${ev.venue?.name || ev.location_name})`}
                       >
-                        <span className={`inline-block w-1.5 h-1.5 rounded-full ${catStyle.dot} mr-1`} />
+                        <span className={`inline-block w-1.5 h-1.5 rounded-full ${dotClass} mr-1`} />
                         <span>{ev.title}</span>
                       </button>
                     );
