@@ -250,7 +250,7 @@ export function PrincipalHistoryView({
       );
     }
     return (
-      <ArrowUpDown className="w-3.5 h-3.5 text-slate-300 opacity-0 group-hover/th:opacity-100 transition-opacity shrink-0" />
+      <ArrowUpDown className="w-3.5 h-3.5 text-zinc-300 opacity-0 group-hover/th:opacity-100 transition-opacity shrink-0" />
     );
   };
 
@@ -264,24 +264,24 @@ export function PrincipalHistoryView({
       >
         {/* Sticky Single-Row Header Toolbar: Slides up on scroll down, slides down on scroll up */}
         <div
-          className={`sticky top-0 z-30 transition-transform duration-300 ease-out border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 ${
+          className={`sticky top-0 z-30 transition-transform duration-300 ease-out border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-10 py-3 ${
             toolbarVisible ? "translate-y-0" : "-translate-y-full"
           }`}
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 shrink-0">
-              <h3 className="text-base font-bold text-zinc-900 tracking-tight">
+              <h3 className="text-sm font-semibold text-zinc-900">
                 Decision History
               </h3>
               <span
                 role="status"
                 aria-atomic="true"
-                className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
+                className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
               >
-                {totalRecords} {totalRecords === 1 ? "record" : "records"}
+                {totalRecords}
               </span>
               {hasActiveFilters && (
-                <span className="inline-flex items-center text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
+                <span className="inline-flex items-center text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
                   Filtered
                 </span>
               )}
@@ -302,7 +302,7 @@ export function PrincipalHistoryView({
                 />
               </div>
 
-              <div className="flex items-center gap-2 flex-1 sm:flex-initial min-w-0">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 sm:flex-initial min-w-0 w-full sm:w-auto">
                 {/* Custom Reviewer Dropdown UI */}
                 {availableReviewers.length > 0 && (
                   <div ref={dropdownRef} className="relative shrink-0 flex-1 sm:flex-initial">
@@ -412,7 +412,7 @@ export function PrincipalHistoryView({
                 )}
 
                 {/* Search Input */}
-                <div className="relative flex-1 sm:w-44 md:w-52">
+                <div className="relative w-full sm:w-44 md:w-52 shrink-0 sm:shrink">
                   <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
@@ -489,7 +489,7 @@ export function PrincipalHistoryView({
               />
 
               {/* Bottom Pagination & Records Counter Bar */}
-              <div className="px-4 sm:px-6 md:px-10 lg:px-12 py-3 border-t border-zinc-200/80 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-zinc-600">
+              <div className="px-4 sm:px-6 lg:px-10 py-3 border-t border-zinc-200/80 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-zinc-600">
                 <div className="flex items-center gap-2">
                   <span>
                     Showing <strong className="text-zinc-900 font-semibold">{startRecord}</strong> to{" "}
@@ -498,7 +498,7 @@ export function PrincipalHistoryView({
                   </span>
                   <span className="text-zinc-300">•</span>
                   <div className="inline-flex items-center gap-1.5">
-                    <span className="text-[11px] text-zinc-400">Rows:</span>
+                    <span className="text-xs text-zinc-400">Rows:</span>
                     <select
                       value={pageSize}
                       onChange={(e) => {
