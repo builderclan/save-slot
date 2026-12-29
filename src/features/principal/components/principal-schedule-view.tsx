@@ -33,11 +33,11 @@ interface PrincipalScheduleViewProps {
   onSelectEvent: (event: CampusEvent) => void;
 }
 
-function getClubInitials(name?: string | null): string {
-  if (!name) return "CC";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+function getHostLabel(ev: CampusEvent): string {
+  if (ev.community?.name) return ev.community.name;
+  if (ev.department?.name) return ev.department.name;
+  if (ev.origin_type === "college") return "College Event";
+  return "Campus Community";
 }
 
 export function PrincipalScheduleView({
@@ -159,7 +159,7 @@ export function PrincipalScheduleView({
       );
     }
     return (
-      <ArrowUpDown className="w-3.5 h-3.5 text-slate-300 opacity-0 group-hover/th:opacity-100 transition-opacity shrink-0" />
+      <ArrowUpDown className="w-3.5 h-3.5 text-zinc-300 opacity-0 group-hover/th:opacity-100 transition-opacity shrink-0" />
     );
   };
 
@@ -183,25 +183,24 @@ export function PrincipalScheduleView({
       >
         {/* Sticky Single-Row Toolbar */}
         <div
-          className={`sticky top-0 z-30 transition-transform duration-300 ease-out border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 ${
+          className={`sticky top-0 z-30 transition-transform duration-300 ease-out border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-10 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 ${
             toolbarVisible ? "translate-y-0" : "-translate-y-full"
           }`}
         >
           <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-zinc-900 tracking-tight">
+              <h3 className="text-sm font-semibold text-zinc-900">
                 Master Calendar
               </h3>
               <span
                 role="status"
                 aria-atomic="true"
-                className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
+                className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
               >
-                {sortedEvents.length}{" "}
-                {sortedEvents.length === 1 ? "event" : "events"}
+                {sortedEvents.length}
               </span>
               {hasActiveFilters && (
-                <span className="inline-flex items-center text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
+                <span className="inline-flex items-center text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
                   Filtered
                 </span>
               )}
@@ -219,14 +218,14 @@ export function PrincipalScheduleView({
               aria-label={hideCompleted ? "Show completed events" : "Hide completed events"}
             >
               {hideCompleted ? (
-                <EyeOff className="w-3.5 h-3.5 text-zinc-500" />
+                <EyeOff className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
               ) : (
-                <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                <Eye className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
               )}
               <span>Past</span>
               {completedCount > 0 && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold tabular-nums ${
+                  className={`text-xs px-1.5 rounded-full font-semibold tabular-nums ${
                     hideCompleted
                       ? "bg-zinc-200 text-zinc-700"
                       : "bg-indigo-200/70 text-indigo-800"
@@ -250,8 +249,8 @@ export function PrincipalScheduleView({
             </div>
 
             {/* Search Input */}
-            <div className="relative flex-1 min-w-[160px] sm:w-52 lg:flex-initial">
-              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="relative flex-1 min-w-[140px] sm:w-52 lg:flex-initial">
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
               <input
                 type="text"
                 value={calendarSearch}
@@ -267,7 +266,7 @@ export function PrincipalScheduleView({
                   aria-label="Clear search"
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 cursor-pointer"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -289,20 +288,20 @@ export function PrincipalScheduleView({
             >
               {hideCompleted ? (
                 <>
-                  <EyeOff className="w-3.5 h-3.5 text-zinc-500" />
+                  <EyeOff className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
                   <span>Hide Completed</span>
                   {completedCount > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full font-semibold bg-zinc-100 text-zinc-600 tabular-nums">
+                    <span className="text-xs px-1.5 rounded-full font-semibold bg-zinc-100 text-zinc-600 tabular-nums">
                       {completedCount}
                     </span>
                   )}
                 </>
               ) : (
                 <>
-                  <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                  <Eye className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
                   <span>Showing Completed</span>
                   {completedCount > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full font-semibold bg-indigo-200/70 text-indigo-800 tabular-nums">
+                    <span className="text-xs px-1.5 rounded-full font-semibold bg-indigo-200/70 text-indigo-800 tabular-nums">
                       {completedCount}
                     </span>
                   )}
@@ -348,6 +347,9 @@ export function PrincipalScheduleView({
               <div className="md:hidden divide-y divide-zinc-100 bg-white">
                 {sortedEvents.map((ev) => {
                   const eventDate = parseISO(ev.start_time);
+                  const isEnded = Boolean(
+                    internalNow && ev.end_time && new Date(ev.end_time).getTime() < internalNow
+                  );
                   return (
                     <button
                       key={ev.id}
@@ -357,13 +359,13 @@ export function PrincipalScheduleView({
                     >
                       {/* Left Date Block */}
                       <div className="w-11 shrink-0 flex flex-col items-center justify-center rounded-lg bg-zinc-100/80 border border-zinc-200/70 py-1.5 group-hover:bg-indigo-50/70 group-hover:border-indigo-200/80 transition-colors">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 group-hover:text-indigo-600 transition-colors leading-none">
+                        <span className="text-xs font-medium uppercase text-zinc-400 group-hover:text-indigo-600 transition-colors leading-none">
                           {format(eventDate, "MMM")}
                         </span>
-                        <span className="text-base font-bold text-zinc-800 group-hover:text-indigo-700 transition-colors tabular-nums leading-tight my-0.5">
+                        <span className="text-sm font-bold text-zinc-800 group-hover:text-indigo-700 transition-colors tabular-nums leading-tight my-0.5">
                           {format(eventDate, "d")}
                         </span>
-                        <span className="text-[10px] font-medium text-zinc-400 leading-none">
+                        <span className="text-xs font-medium text-zinc-400 leading-none">
                           {format(eventDate, "EEE")}
                         </span>
                       </div>
@@ -371,21 +373,26 @@ export function PrincipalScheduleView({
                       {/* Center Event Details */}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                          <span className="text-[11px] font-medium text-zinc-500 truncate max-w-[130px]">
-                            {ev.community?.name || "Campus Community"}
+                          <span className="text-xs font-medium text-zinc-500 truncate max-w-[140px]">
+                            {getHostLabel(ev)}
                           </span>
                           <CategoryBadge category={ev.category} size="sm" showDot />
+                          {isEnded && (
+                            <span className="text-xs px-1.5 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-600 font-medium">
+                              Ended
+                            </span>
+                          )}
                         </div>
-                        <h4 className="text-xs font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors leading-snug line-clamp-1">
+                        <h4 className="text-sm font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors leading-snug line-clamp-1">
                           {ev.title}
                         </h4>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500">
-                          <span className="inline-flex items-center gap-1 text-zinc-600 whitespace-nowrap">
-                            <Clock className="w-3 h-3 text-zinc-400 shrink-0" />
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-500">
+                          <span className="inline-flex items-center gap-1 text-zinc-600 whitespace-nowrap tabular-nums">
+                            <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
                             <span>{format(eventDate, "h:mm a")}</span>
                           </span>
                           <span className="inline-flex items-center gap-1 text-zinc-500 truncate max-w-[140px]">
-                            <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
+                            <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
                             <span className="truncate">{ev.venue?.name || "Venue"}</span>
                           </span>
                         </div>
@@ -393,7 +400,7 @@ export function PrincipalScheduleView({
 
                       {/* Right Action Indicator */}
                       <div className="shrink-0 self-center pl-1 text-zinc-300 group-hover:text-zinc-500 group-hover:translate-x-0.5 transition-all">
-                        <ChevronRight className="w-4 h-4" />
+                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
                       </div>
                     </button>
                   );
@@ -403,16 +410,16 @@ export function PrincipalScheduleView({
               {/* DESKTOP TABLE VIEW (md+) */}
               <div className="hidden md:block bg-white">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-zinc-700 border-collapse">
-                    <thead className="text-zinc-500 text-[11px] font-medium border-b border-zinc-200/80 select-none">
+                  <table className="w-full text-left text-sm text-zinc-700 border-collapse">
+                    <thead className="text-zinc-500 text-xs font-medium border-b border-zinc-200/80 select-none">
                       <tr>
                         <th
                           scope="col"
                           onClick={() => handleSort("title")}
-                          className="py-3 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 cursor-pointer hover:text-zinc-900 transition-colors group/th"
+                          className="py-3 px-4 first:pl-6 lg:first:pl-10 cursor-pointer hover:text-zinc-900 transition-colors group/th"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span>Event Title & Category</span>
+                            <span>Event</span>
                             {renderSortIndicator("title")}
                           </div>
                         </th>
@@ -422,7 +429,7 @@ export function PrincipalScheduleView({
                           className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span>Host Club</span>
+                            <span>Host</span>
                             {renderSortIndicator("club")}
                           </div>
                         </th>
@@ -442,89 +449,94 @@ export function PrincipalScheduleView({
                           className="py-3 px-4 cursor-pointer hover:text-zinc-900 transition-colors group/th whitespace-nowrap"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span>Date & Time</span>
+                            <span>Date</span>
                             {renderSortIndicator("time")}
                           </div>
                         </th>
                         <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">
                           Status
                         </th>
-                        <th scope="col" className="py-3 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right w-12">
+                        <th scope="col" className="py-3 px-4 last:pr-6 lg:last:pr-10 text-right w-12">
                           <span className="sr-only">Actions</span>
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
-                      {sortedEvents.map((ev) => (
-                        <tr
-                          key={ev.id}
-                          onClick={() => onSelectEvent(ev)}
-                          className="hover:bg-zinc-50/80 transition-colors cursor-pointer group"
-                        >
-                          {/* 1. Title & Category */}
-                          <td className="py-4 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 max-w-xs">
-                            <div className="font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors truncate text-xs">
-                              {ev.title}
-                            </div>
-                            <div className="mt-1 flex items-center gap-1.5">
-                              <CategoryBadge category={ev.category} size="sm" showDot />
-                            </div>
-                          </td>
-
-                          {/* 2. Host Club */}
-                          <td className="py-2.5 px-4 whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              <div className="w-5 h-5 rounded-md bg-zinc-100 border border-zinc-200 flex items-center justify-center text-[9px] font-bold text-zinc-600 shrink-0">
-                                {getClubInitials(ev.community?.name)}
+                      {sortedEvents.map((ev) => {
+                        const isEnded = Boolean(
+                          internalNow && ev.end_time && new Date(ev.end_time).getTime() < internalNow
+                        );
+                        const hostLabel = getHostLabel(ev);
+                        return (
+                          <tr
+                            key={ev.id}
+                            onClick={() => onSelectEvent(ev)}
+                            className="hover:bg-zinc-50/80 transition-colors cursor-pointer group"
+                          >
+                            {/* 1. Title & Category */}
+                            <td className="py-4 px-4 first:pl-6 lg:first:pl-10 max-w-xs">
+                              <div className="font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors truncate text-sm">
+                                {ev.title}
                               </div>
+                              <div className="mt-1 flex items-center gap-1.5">
+                                <CategoryBadge category={ev.category} size="sm" showDot />
+                              </div>
+                            </td>
+
+                            {/* 2. Host */}
+                            <td className="py-4 px-4 whitespace-nowrap">
                               <span
-                                className="font-medium text-zinc-700 truncate max-w-[150px]"
-                                title={ev.community?.name || "Campus Community"}
+                                className="text-sm text-zinc-700 truncate max-w-[180px] block"
+                                title={hostLabel}
                               >
-                                {ev.community?.name || "Campus Community"}
+                                {hostLabel}
                               </span>
-                            </div>
-                          </td>
+                            </td>
 
-                          {/* 3. Venue */}
-                          <td className="py-2.5 px-4 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5 text-zinc-800 font-medium text-xs">
-                              <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                              <span className="truncate max-w-[140px]">{ev.venue?.name || "Campus Venue"}</span>
-                            </div>
-                            {ev.venue?.building && (
-                              <div className="text-[10px] text-zinc-400 leading-tight pl-5">
-                                {ev.venue.building}
+                            {/* 3. Venue */}
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <div className="text-zinc-800 font-medium text-sm truncate max-w-[180px]">
+                                {ev.venue?.name || "Campus Venue"}
                               </div>
-                            )}
-                          </td>
+                              {ev.venue?.building && (
+                                <div className="text-xs text-zinc-400 leading-tight mt-0.5">
+                                  {ev.venue.building}
+                                </div>
+                              )}
+                            </td>
 
-                          {/* 4. Date & Time */}
-                          <td className="py-2.5 px-4 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5 text-zinc-800 font-medium text-xs">
-                              <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                              <span>{format(parseISO(ev.start_time), "MMM d, yyyy")}</span>
-                            </div>
-                            <div className="mt-0.5 text-[11px] text-zinc-500 pl-5">
-                              {format(parseISO(ev.start_time), "h:mm a")} –{" "}
-                              {format(parseISO(ev.end_time), "h:mm a")}
-                            </div>
-                          </td>
+                            {/* 4. Date & Time */}
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <div className="text-zinc-800 font-medium text-sm tabular-nums">
+                                {format(parseISO(ev.start_time), "MMM d, yyyy")}
+                              </div>
+                              <div className="mt-0.5 text-xs text-zinc-500 tabular-nums">
+                                {format(parseISO(ev.start_time), "h:mm a")} –{" "}
+                                {format(parseISO(ev.end_time), "h:mm a")}
+                              </div>
+                            </td>
 
-                          {/* 5. Status */}
-                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[10px] font-semibold">
-                              <Check className="w-3 h-3 text-emerald-600" />
-                              Live
-                            </span>
-                          </td>
+                            {/* 5. Status */}
+                            <td className="py-4 px-4 text-right whitespace-nowrap">
+                              {isEnded ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-600 text-xs font-medium">
+                                  Ended
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-medium">
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                                  Live
+                                </span>
+                              )}
+                            </td>
 
-                          {/* 6. Action Arrow */}
-                          <td className="py-4 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right">
-                            <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all inline-block" />
-                          </td>
-                        </tr>
-                      ))}
+                            {/* 6. Action Arrow */}
+                            <td className="py-4 px-4 last:pr-6 lg:last:pr-10 text-right">
+                              <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all inline-block" aria-hidden="true" />
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
