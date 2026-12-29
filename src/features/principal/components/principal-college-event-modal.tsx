@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { addDays, format } from "date-fns";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarPlus } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
 import { CATEGORIES, PRESET_COVERS } from "@/features/lead/components/propose-event-modal/types";
@@ -107,34 +107,37 @@ export function PrincipalCollegeEventModal({
     <Modal
       isOpen
       onClose={onClose}
-      title="Schedule Institutional College Event"
-      description="Auto-publishes immediately with atomic College reference code"
+      title="New College Event"
+      description="Publishes right away with a College reference number."
       maxWidth="xl"
       disabled={submitting}
       icon={
-        <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700">
-          <Sparkles className="w-4 h-4" />
+        <div className="w-8 h-8 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-700">
+          <CalendarPlus className="w-4 h-4" aria-hidden="true" />
         </div>
       }
     >
       <form onSubmit={(e) => handleSubmit(e)} className="space-y-4">
-        <div className="max-h-[65vh] overflow-y-auto pr-1 space-y-4 text-xs">
+        <div className="max-h-[65vh] overflow-y-auto pr-1 space-y-4">
           {error && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
           <div>
-            <label className="block font-semibold text-zinc-900 mb-1">Event Title</label>
+            <label htmlFor="college-event-title" className="block text-xs font-medium text-zinc-500 mb-1.5">
+              Event title
+            </label>
             <input
+              id="college-event-title"
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. AISAT Annual Convocation 2026"
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
+              className="w-full h-10 px-3 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 transition-colors"
             />
           </div>
 
@@ -146,49 +149,58 @@ export function PrincipalCollegeEventModal({
               options={CATEGORIES.map((c) => ({ value: c, label: c }))}
             />
             <Select
-              label="Campus Venue"
+              label="Campus venue"
               value={venueId}
               onChange={setVenueId}
               options={venues.map((v) => ({ value: v.id, label: `${v.name} (${v.building})` }))}
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold text-zinc-900 mb-1">Date</label>
+              <label htmlFor="college-event-date" className="block text-xs font-medium text-zinc-500 mb-1.5">
+                Date
+              </label>
               <input
+                id="college-event-date"
                 type="date"
                 required
                 value={dateStr}
                 onChange={(e) => setDateStr(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200"
+                className="w-full h-10 px-3 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 transition-colors tabular-nums"
               />
             </div>
             <div>
-              <label className="block font-semibold text-zinc-900 mb-1">Start</label>
+              <label htmlFor="college-event-start" className="block text-xs font-medium text-zinc-500 mb-1.5">
+                Start
+              </label>
               <input
+                id="college-event-start"
                 type="time"
                 required
                 value={startTimeStr}
                 onChange={(e) => setStartTimeStr(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200"
+                className="w-full h-10 px-3 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 transition-colors tabular-nums"
               />
             </div>
             <div>
-              <label className="block font-semibold text-zinc-900 mb-1">End</label>
+              <label htmlFor="college-event-end" className="block text-xs font-medium text-zinc-500 mb-1.5">
+                End
+              </label>
               <input
+                id="college-event-end"
                 type="time"
                 required
                 value={endTimeStr}
                 onChange={(e) => setEndTimeStr(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200"
+                className="w-full h-10 px-3 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 transition-colors tabular-nums"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
-              label="Closure Report Coordinator (Optional)"
+              label="Coordinator (optional)"
               value={coordinatorId}
               onChange={setCoordinatorId}
               options={[
@@ -197,52 +209,56 @@ export function PrincipalCollegeEventModal({
               ]}
             />
             <div>
-              <label className="block font-semibold text-zinc-900 mb-1">
-                Estimated Budget (INR)
+              <label htmlFor="college-event-budget" className="block text-xs font-medium text-zinc-500 mb-1.5">
+                Budget (INR)
               </label>
               <input
+                id="college-event-budget"
                 type="number"
                 min="0"
                 step="500"
                 value={estimatedBudget}
                 onChange={(e) => setEstimatedBudget(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200"
+                className="w-full h-10 px-3 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 focus:outline-none focus:border-zinc-900 transition-colors tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-zinc-900 mb-1">Description</label>
+            <label htmlFor="college-event-description" className="block text-xs font-medium text-zinc-500 mb-1.5">
+              Description
+            </label>
             <textarea
+              id="college-event-description"
               rows={3}
               required
               minLength={10}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Institutional event agenda, guests, and schedule details..."
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 focus:outline-none focus:border-zinc-900"
+              placeholder="Agenda, guests, and schedule details…"
+              className="w-full px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 transition-colors resize-none leading-relaxed"
             />
           </div>
 
           {needsLeadOverride && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-              <div className="font-bold text-amber-950">
-                Confirm 7-Day Advance Notice Override
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
+              <div className="font-semibold text-amber-950">
+                Confirm 7-day notice override
               </div>
               <input
                 type="text"
                 value={overrideReason}
                 onChange={(e) => setOverrideReason(e.target.value)}
-                placeholder="Reason for urgent scheduling override..."
-                className="w-full px-3 py-1.5 rounded-lg border border-amber-300 bg-white"
+                placeholder="Reason for urgent scheduling override…"
+                className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-sm text-zinc-900 focus:outline-none focus:border-amber-500"
               />
             </div>
           )}
 
           {pendingCollisions.length > 0 && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-              <div className="font-bold text-rose-950">
-                Colliding Bookings to Bump ({pendingCollisions.length})
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2 text-xs">
+              <div className="font-semibold text-rose-950">
+                Colliding bookings to bump ({pendingCollisions.length})
               </div>
               <ul className="list-disc pl-4 space-y-0.5 text-rose-900">
                 {pendingCollisions.map((col) => (
@@ -255,8 +271,8 @@ export function PrincipalCollegeEventModal({
                 type="text"
                 value={rescheduleReason}
                 onChange={(e) => setRescheduleReason(e.target.value)}
-                placeholder="Notice sent to bumped organizers (optional)..."
-                className="w-full px-3 py-1.5 rounded-lg border border-rose-300 bg-white"
+                placeholder="Notice sent to bumped organizers (optional)…"
+                className="w-full px-3 py-2 rounded-lg border border-rose-300 bg-white text-sm text-zinc-900 focus:outline-none focus:border-rose-500"
               />
             </div>
           )}
@@ -266,20 +282,20 @@ export function PrincipalCollegeEventModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-xl border border-zinc-200 bg-white text-xs font-medium text-zinc-700 cursor-pointer"
+            className="h-9 px-4 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-sm font-medium text-zinc-700 cursor-pointer whitespace-nowrap transition-colors active:scale-[0.98]"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-black text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            className="h-9 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-sm font-semibold text-white cursor-pointer whitespace-nowrap disabled:opacity-50 transition-colors active:scale-[0.98]"
           >
             {submitting
-              ? "Publishing..."
+              ? "Publishing…"
               : pendingCollisions.length > 0 || needsLeadOverride
-              ? "Confirm Override & Publish"
-              : "Publish College Event"}
+              ? "Override & Publish"
+              : "Publish Event"}
           </button>
         </div>
       </form>
