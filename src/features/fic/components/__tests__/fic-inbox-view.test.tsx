@@ -183,9 +183,9 @@ describe("FicCommunitiesView", () => {
     );
 
     expect(html).toContain("Robotics Club");
-    expect(html).toContain("ROBO");
+    expect(html).toContain("internal · Tech");
     expect(html).toContain("Asha Nair");
-    expect(html).toMatch(/1(?:<!-- -->)? assigned/);
+    expect(html).toContain(">1</span>");
     expect(html).toContain(">1<");
     expect(html).toContain(">2<");
   });

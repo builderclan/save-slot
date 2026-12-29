@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { RefreshCw, Users } from "lucide-react";
 import type { CampusEvent, Community } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
 
 interface FicCommunitiesViewProps {
   communities: Community[];
@@ -72,9 +71,9 @@ export function FicCommunitiesView({
           <span
             role="status"
             aria-atomic="true"
-            className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60 shrink-0"
+            className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60 shrink-0"
           >
-            {communities.length} assigned
+            {communities.length}
           </span>
         </div>
 
@@ -116,22 +115,14 @@ export function FicCommunitiesView({
                 key={comm.id}
                 className="px-4 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-zinc-50/70 transition-colors"
               >
-                <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[11px] font-bold">
-                      {comm.code}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/80 text-[10px] font-semibold capitalize">
-                      {comm.scope}
-                    </span>
-                    {comm.category && (
-                      <CategoryBadge category={comm.category} size="sm" />
-                    )}
-                  </div>
-
-                  <h2 className="text-sm font-semibold text-zinc-900 truncate">
+                <div className="space-y-0.5 min-w-0 flex-1">
+                  <h2 className="text-sm font-medium text-zinc-900 truncate">
                     {comm.name}
                   </h2>
+
+                  <p className="text-xs text-zinc-500 capitalize truncate">
+                    {[comm.scope, comm.category].filter(Boolean).join(" · ")}
+                  </p>
 
                   {(comm.lead_name || comm.lead_email) && (
                     <p className="text-xs text-zinc-500 truncate">
@@ -148,7 +139,7 @@ export function FicCommunitiesView({
 
                 <div className="flex items-center gap-4 shrink-0 text-xs">
                   <div className="text-left sm:text-right">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">
+                    <div className="text-xs uppercase tracking-wider text-zinc-400 font-medium">
                       Pending
                     </div>
                     <div
@@ -161,7 +152,7 @@ export function FicCommunitiesView({
                   </div>
                   <div className="w-px h-7 bg-zinc-200/80" aria-hidden="true" />
                   <div className="text-left sm:text-right">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">
+                    <div className="text-xs uppercase tracking-wider text-zinc-400 font-medium">
                       Events
                     </div>
                     <div className="text-sm font-semibold tabular-nums text-zinc-800">
