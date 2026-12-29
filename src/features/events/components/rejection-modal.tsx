@@ -2,7 +2,7 @@
 
 import { type FormEvent } from "react";
 import { Modal } from "@/components/ui/modal";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Check, Plus } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 
 export const DEFAULT_REJECTION_PRESETS = [
@@ -13,6 +13,15 @@ export const DEFAULT_REJECTION_PRESETS = [
   "Facility is scheduled for maintenance on requested date",
   "Please coordinate with Student Affairs for facility clearance",
 ];
+
+const DEFAULT_PRESET_LABELS: Record<string, string> = {
+  "Venue capacity insufficient for expected turnout": "Venue too small",
+  "Schedule overlap with institutional event / exams": "Schedule overlap",
+  "Missing faculty advisor endorsement": "Missing advisor sign-off",
+  "Proposal details incomplete — please clarify agenda": "Needs more details",
+  "Facility is scheduled for maintenance on requested date": "Venue maintenance",
+  "Please coordinate with Student Affairs for facility clearance": "Needs Student Affairs",
+};
 
 export interface RejectionModalProps {
   rejectingEvent: CampusEvent | null;
@@ -25,8 +34,25 @@ export interface RejectionModalProps {
   title?: string;
   description?: string;
   presets?: string[];
+  presetLabels?: Record<string, string>;
   submitLabel?: string;
   submittingLabel?: string;
+}
+
+function appendPresetNote(current: string, preset: string): string {
+  const trimmed = current.trim();
+  if (!trimmed) return preset;
+  const separator = /[.!?]$/.test(trimmed) ? " " : ". ";
+  return `${trimmed}${separator}${preset}`;
+}
+
+function removePresetNote(current: string, preset: string): string {
+  return current
+    .replace(preset, "")
+    .replace(/\s*\.\s*\./g, ".")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[.\s]+|[.\s]+$/g, (match) => (match.includes(".") && current.trim().endsWith(".") ? "." : ""))
+    .trim();
 }
 
 export function RejectionModal({
@@ -40,22 +66,25 @@ export function RejectionModal({
   title = "Reject Event Proposal",
   description,
   presets = DEFAULT_REJECTION_PRESETS,
+  presetLabels = DEFAULT_PRESET_LABELS,
   submitLabel = "Submit Rejection",
   submittingLabel = "Rejecting...",
 }: RejectionModalProps) {
   if (!rejectingEvent) return null;
 
+  const noteInputId = `rejection-note-${rejectingEvent.id}`;
+
   const resolvedDescription =
     description ??
-    `Provide actionable guidance for ${
-      rejectingEvent.community?.name || "the community lead"
-    } regarding "${rejectingEvent.title}".`;
+    `Tell ${
+      rejectingEvent.community?.name || "the organizer"
+    } why you're declining "${rejectingEvent.title}".`;
 
-  const handlePresetClick = (preset: string) => {
-    if (!rejectionNote.trim()) {
-      onRejectionNoteChange(preset);
-    } else if (!rejectionNote.includes(preset)) {
-      onRejectionNoteChange(`${rejectionNote}. ${preset}`);
+  const handlePresetToggle = (preset: string) => {
+    if (rejectionNote.includes(preset)) {
+      onRejectionNoteChange(removePresetNote(rejectionNote, preset));
+    } else {
+      onRejectionNoteChange(appendPresetNote(rejectionNote, preset));
     }
   };
 
@@ -71,7 +100,7 @@ export function RejectionModal({
       <form onSubmit={onSubmit} className="space-y-4">
         {errorMessage && (
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1">
               <span className="font-semibold block">Action failed</span>
               <span className="text-rose-700">{errorMessage}</span>
@@ -81,35 +110,54 @@ export function RejectionModal({
 
         {presets.length > 0 && (
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-              Quick Preset Guidance
-            </label>
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {presets.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => handlePresetClick(preset)}
-                  className="px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-amber-50/70 hover:border-amber-200 text-[11px] text-zinc-600 hover:text-amber-900 transition-colors cursor-pointer text-left active:scale-[0.98]"
-                >
-                  + {preset}
-                </button>
-              ))}
+            <span className="block text-xs font-medium text-zinc-500 mb-2">
+              Quick reasons
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {presets.map((preset) => {
+                const isSelected = rejectionNote.includes(preset);
+                const chipLabel = presetLabels[preset] ?? preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={isSelected}
+                    title={preset}
+                    onClick={() => handlePresetToggle(preset)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap active:scale-[0.98] ${
+                      isSelected
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300"
+                    }`}
+                  >
+                    {isSelected ? (
+                      <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Plus className="w-3 h-3 shrink-0 text-zinc-400" aria-hidden="true" />
+                    )}
+                    <span>{chipLabel}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-            Administrative Reason / Feedback Guidance *
+          <label
+            htmlFor={noteInputId}
+            className="block text-xs font-medium text-zinc-500 mb-1.5"
+          >
+            Note to organizer *
           </label>
           <textarea
+            id={noteInputId}
             required
             rows={3}
             value={rejectionNote}
             onChange={(e) => onRejectionNoteChange(e.target.value)}
-            placeholder="e.g. The Main Auditorium is undergoing stage maintenance. Please re-submit your proposal for Seminar Hall A or select next Tuesday."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200/90 bg-zinc-50/50 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:bg-white focus:border-zinc-400 resize-none transition-colors shadow-2xs"
+            placeholder="e.g. Main Auditorium is under maintenance. Please resubmit for Seminar Hall A or next Tuesday."
+            className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50/50 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:bg-white focus:border-zinc-400 resize-none transition-colors leading-relaxed"
           />
         </div>
 
@@ -117,14 +165,14 @@ export function RejectionModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer active:scale-95 shadow-2xs"
+            className="h-9 px-4 rounded-lg border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting || !rejectionNote.trim()}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
+            className="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
             {isSubmitting ? submittingLabel : submitLabel}
           </button>

@@ -11,6 +11,14 @@ export const DEFAULT_REJECTION_PRESETS = [
   "High likelihood of student turnout overlap with another major campus event.",
 ];
 
+const PRINCIPAL_PRESET_LABELS: Record<string, string> = {
+  "Venue is reserved for an official institutional assembly / examination.": "Venue reserved",
+  "Event proposal violates campus quiet hours or academic schedule.": "Quiet hours conflict",
+  "Please coordinate with Student Affairs for security and facility clearance.": "Needs Student Affairs",
+  "Auditorium audio/visual equipment undergoing scheduled maintenance.": "A/V maintenance",
+  "High likelihood of student turnout overlap with another major campus event.": "Event overlap",
+};
+
 export interface PrincipalRejectionModalProps {
   rejectingEvent: CampusEvent | null;
   rejectionNote: string;
@@ -20,11 +28,13 @@ export interface PrincipalRejectionModalProps {
   isSubmitting: boolean;
   errorMessage?: string | null;
   presets?: string[];
+  presetLabels?: Record<string, string>;
 }
 
 export function PrincipalRejectionModal({
   onConfirm,
   presets = DEFAULT_REJECTION_PRESETS,
+  presetLabels = PRINCIPAL_PRESET_LABELS,
   ...props
 }: PrincipalRejectionModalProps) {
   return (
@@ -32,6 +42,7 @@ export function PrincipalRejectionModal({
       {...props}
       onSubmit={onConfirm}
       presets={presets}
+      presetLabels={presetLabels}
       title="Decline Event Proposal"
       submitLabel="Confirm Decline"
       submittingLabel="Declining..."
