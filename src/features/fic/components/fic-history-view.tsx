@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import {
   Calendar,
@@ -29,7 +29,10 @@ interface FicHistoryViewProps {
 
 type HistoryStatusFilter = "all" | "active" | "completed" | "declined";
 
-function formatEventStatusLabel(status: string): string {
+function formatEventStatusLabel(status: string, isEnded = false): string {
+  if (status === "published" && isEnded) {
+    return "Ended";
+  }
   switch (status) {
     case "pending_executive":
       return "Pending Executive";
@@ -52,7 +55,10 @@ function formatEventStatusLabel(status: string): string {
   }
 }
 
-function getEventStatusClass(status: string): string {
+function getEventStatusClass(status: string, isEnded = false): string {
+  if (status === "published" && isEnded) {
+    return "bg-zinc-100 border-zinc-200/80 text-zinc-600";
+  }
   if (status === "published" || status === "completed") {
     return "bg-emerald-50 border-emerald-200/80 text-emerald-700";
   }
@@ -70,6 +76,11 @@ export function FicHistoryView({
 }: FicHistoryViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<HistoryStatusFilter>("all");
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -121,9 +132,9 @@ export function FicHistoryView({
           <span
             role="status"
             aria-atomic="true"
-            className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
+            className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
           >
-            {filteredEvents.length} {filteredEvents.length === 1 ? "record" : "records"}
+            {filteredEvents.length}
           </span>
         </div>
 
@@ -139,7 +150,7 @@ export function FicHistoryView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search title, ref, community..."
+              placeholder="Search events..."
               className="w-full h-8 pl-8 pr-7 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
             />
             {searchQuery && (
@@ -160,7 +171,7 @@ export function FicHistoryView({
                 value={statusFilter}
                 onChange={(val) => setStatusFilter(val as HistoryStatusFilter)}
                 options={[
-                  { value: "all", label: `All Records (${historyEvents.length})` },
+                  { value: "all", label: "All Statuses" },
                   { value: "active", label: "Active & Published" },
                   { value: "completed", label: "Completed & Filed" },
                   { value: "declined", label: "Declined / Cancelled" },
@@ -209,36 +220,37 @@ export function FicHistoryView({
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-zinc-200/80 bg-zinc-50/70 text-[11px] font-semibold text-zinc-500">
-                  <th className="py-2.5 pl-6 pr-3">Event &amp; Community</th>
-                  <th className="py-2.5 px-3">Schedule &amp; Venue</th>
-                  <th className="py-2.5 px-3">Stage 2 Sign-Off</th>
+                <tr className="border-b border-zinc-200/80 bg-zinc-50/70 text-xs font-medium text-zinc-500">
+                  <th className="py-2.5 pl-6 pr-3">Event</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3">Decision</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 pl-3 pr-6 text-right"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-xs">
-                {filteredEvents.map((ev) => (
+                {filteredEvents.map((ev) => {
+                  const isEnded =
+                    nowMs !== null &&
+                    new Date(ev.end_time || ev.start_time).getTime() < nowMs;
+                  const s2List = ev.stage2_approvals || [];
+                  return (
                   <tr
                     key={ev.id}
                     onClick={() => onSelectEvent(ev)}
                     className="hover:bg-zinc-50/80 transition-colors cursor-pointer group"
                   >
                     <td className="py-3.5 pl-6 pr-3 max-w-sm">
-                      <div className="font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors truncate">
+                      <div className="text-sm font-medium text-zinc-900 group-hover:text-indigo-600 transition-colors truncate">
                         {ev.title}
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <CategoryBadge category={ev.category} size="sm" />
+                      <div className="flex items-center gap-1.5 mt-0.5 text-xs text-zinc-500">
+                        <span>{ev.category}</span>
                         {ev.community && (
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold capitalize">
-                            {ev.community.code} · {ev.community.scope}
-                          </span>
-                        )}
-                        {ev.reference_number && (
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 font-mono text-[10px] font-medium text-zinc-600">
-                            {ev.reference_number}
-                          </span>
+                          <>
+                            <span className="text-zinc-300">·</span>
+                            <span>{ev.community.code}</span>
+                          </>
                         )}
                       </div>
                     </td>
@@ -247,19 +259,29 @@ export function FicHistoryView({
                       <div className="font-medium text-zinc-800">
                         {format(parseISO(ev.start_time), "EEE, MMM d, yyyy")}
                       </div>
-                      <div className="text-[11px] text-zinc-500 mt-0.5">
+                      <div className="text-xs text-zinc-500 mt-0.5">
                         {format(parseISO(ev.start_time), "h:mm a")} ·{" "}
                         {ev.venue?.name || ev.location_name}
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-3">
-                      {ev.stage2_approvals && ev.stage2_approvals.length > 0 ? (
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      {s2List.length === 0 ? (
+                        <span className="text-zinc-400">—</span>
+                      ) : s2List.every((s2) => s2.approval_status === s2List[0].approval_status) ? (
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium ${getStage2BadgeClass(
+                            s2List[0].approval_status
+                          )}`}
+                        >
+                          {formatStage2StatusLabel(s2List[0].approval_status)}
+                        </span>
+                      ) : (
                         <div className="flex flex-wrap gap-1">
-                          {ev.stage2_approvals.map((s2) => (
+                          {s2List.map((s2) => (
                             <span
                               key={s2.id}
-                              className={`px-2 py-0.5 rounded-md border text-[10px] font-medium ${getStage2BadgeClass(
+                              className={`px-2 py-0.5 rounded-full border text-xs font-medium ${getStage2BadgeClass(
                                 s2.approval_status
                               )}`}
                             >
@@ -268,18 +290,17 @@ export function FicHistoryView({
                             </span>
                           ))}
                         </div>
-                      ) : (
-                        <span className="text-zinc-400">None</span>
                       )}
                     </td>
 
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${getEventStatusClass(
-                          ev.status
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium ${getEventStatusClass(
+                          ev.status,
+                          isEnded
                         )}`}
                       >
-                        {formatEventStatusLabel(ev.status)}
+                        {formatEventStatusLabel(ev.status, isEnded)}
                       </span>
                     </td>
 
@@ -290,14 +311,20 @@ export function FicHistoryView({
                       />
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
           {/* Mobile Edge-to-Edge List */}
           <div className="md:hidden divide-y divide-zinc-100">
-            {filteredEvents.map((ev) => (
+            {filteredEvents.map((ev) => {
+              const isEnded =
+                nowMs !== null &&
+                new Date(ev.end_time || ev.start_time).getTime() < nowMs;
+              const s2List = ev.stage2_approvals || [];
+              return (
               <button
                 key={ev.id}
                 type="button"
@@ -308,24 +335,25 @@ export function FicHistoryView({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <CategoryBadge category={ev.category} size="sm" />
                     {ev.community && (
-                      <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">
+                      <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-medium">
                         {ev.community.code}
                       </span>
                     )}
                     <span
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${getEventStatusClass(
-                        ev.status
+                      className={`px-2 py-0.5 rounded-full border text-xs font-medium ${getEventStatusClass(
+                        ev.status,
+                        isEnded
                       )}`}
                     >
-                      {formatEventStatusLabel(ev.status)}
+                      {formatEventStatusLabel(ev.status, isEnded)}
                     </span>
                   </div>
 
-                  <p className="text-sm font-semibold text-zinc-900 truncate">
+                  <p className="text-sm font-medium text-zinc-900 truncate">
                     {ev.title}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-500">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="w-3 h-3 text-zinc-400" aria-hidden="true" />
                       {format(parseISO(ev.start_time), "MMM d, yyyy")}
@@ -342,17 +370,18 @@ export function FicHistoryView({
                     )}
                   </div>
 
-                  {ev.stage2_approvals && ev.stage2_approvals.length > 0 && (
+                  {s2List.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-0.5">
-                      {ev.stage2_approvals.map((s2) => (
+                      {s2List.map((s2) => (
                         <span
                           key={s2.id}
-                          className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${getStage2BadgeClass(
+                          className={`px-2 py-0.5 rounded-full border text-xs font-medium ${getStage2BadgeClass(
                             s2.approval_status
                           )}`}
                         >
-                          {s2.entity_code || s2.entity_name || s2.entity_type}:{" "}
-                          {formatStage2StatusLabel(s2.approval_status)}
+                          {s2List.length > 1
+                            ? `${s2.entity_code || s2.entity_name || s2.entity_type}: ${formatStage2StatusLabel(s2.approval_status)}`
+                            : formatStage2StatusLabel(s2.approval_status)}
                         </span>
                       ))}
                     </div>
@@ -364,7 +393,8 @@ export function FicHistoryView({
                   aria-hidden="true"
                 />
               </button>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
