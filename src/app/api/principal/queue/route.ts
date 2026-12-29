@@ -109,7 +109,22 @@ export async function GET() {
               actingHod: { columns: { id: true, fullName: true, email: true } },
             },
           }),
-          client.select().from(communities).orderBy(asc(communities.name)),
+          client.query.communities.findMany({
+            orderBy: [asc(communities.name)],
+            with: {
+              members: {
+                where: and(
+                  inArray(communityMembers.role, ["lead", "fic"]),
+                  eq(communityMembers.status, "active"),
+                ),
+                with: {
+                  user: {
+                    columns: { id: true, fullName: true, email: true },
+                  },
+                },
+              },
+            },
+          }),
           client
             .select()
             .from(venues)

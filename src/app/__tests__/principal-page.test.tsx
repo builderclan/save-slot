@@ -63,6 +63,9 @@ vi.mock("@/lib/db", () => ({
         departments: {
           findMany: vi.fn(() => Promise.resolve([])),
         },
+        communities: {
+          findMany: vi.fn(() => Promise.resolve([])),
+        },
       },
       select: vi.fn(() => ({
         from: vi.fn(() => ({

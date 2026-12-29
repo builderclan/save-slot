@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatCampusEvent, type DrizzleEventRow } from "../adapters";
+import { formatCampusEvent, formatCommunity, type DrizzleEventRow } from "../adapters";
 
 describe("formatCampusEvent adapter", () => {
   it("maps creator and community lead_name accurately", () => {
@@ -135,5 +135,27 @@ describe("formatCampusEvent adapter", () => {
       staff: true,
     });
     expect(formatted.target_audience).toEqual(["All Campus"]);
+  });
+});
+
+describe("formatCommunity adapter", () => {
+  it("extracts lead and active fic_names from community members", () => {
+    const formatted = formatCommunity({
+      id: "comm-3",
+      name: "Coding Club",
+      slug: "coding-club",
+      code: "CC",
+      scope: "internal",
+      category: "Tech",
+      members: [
+        { role: "lead", user: { fullName: "Alex Chen", email: "alex@aisat.ac.in" } },
+        { role: "fic", user: { fullName: "Prof. Arun Kumar", email: "arun@aisat.ac.in" } },
+        { role: "fic", user: { fullName: "Prof. Deepa George", email: "deepa@aisat.ac.in" } },
+      ],
+    } as Parameters<typeof formatCommunity>[0]);
+
+    expect(formatted.lead_name).toBe("Alex Chen");
+    expect(formatted.lead_email).toBe("alex@aisat.ac.in");
+    expect(formatted.fic_names).toEqual(["Prof. Arun Kumar", "Prof. Deepa George"]);
   });
 });
