@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import {
-  FileCheck2,
   IndianRupee,
   Plus,
   Trash2,
@@ -10,6 +9,7 @@ import {
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import type { CampusEvent } from "@/types/database";
 
 interface MentorDraft {
@@ -100,6 +100,8 @@ export function ClosureReportModal({
     setMentors((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  const isNoCost = fundingSource === "No Cost";
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -134,9 +136,9 @@ export function ClosureReportModal({
       const res = await apiClient.post<{ success: boolean; status: string }>(
         `/api/workspace/events/${event.id}/report`,
         {
-          actualFundUsed: Number(actualFundUsed) || 0,
+          actualFundUsed: isNoCost ? 0 : Number(actualFundUsed) || 0,
           fundingSource,
-          fundNotes: fundNotes.trim() || null,
+          fundNotes: isNoCost ? null : fundNotes.trim() || null,
           studentCount: Math.max(0, Math.trunc(Number(studentCount) || 0)),
           facultyCount: Math.max(0, Math.trunc(Number(facultyCount) || 0)),
           externalCount: Math.max(0, Math.trunc(Number(externalCount) || 0)),
@@ -167,14 +169,10 @@ export function ClosureReportModal({
       maxWidth="2xl"
       disabled={submitting}
       className="max-h-[92vh] flex flex-col"
-      icon={
-        <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
-          <FileCheck2 className="w-4 h-4" aria-hidden="true" />
-        </div>
-      }
     >
         {/* Form */}
-        <form onSubmit={handleSubmit} className="max-h-[68vh] overflow-y-auto pr-1 space-y-5">
+        <form onSubmit={handleSubmit} className="flex flex-col max-h-[75vh] min-h-0">
+          <div className="flex-1 overflow-y-auto pr-3 -mr-2 pt-4 pb-4 border-t border-zinc-100 space-y-5 min-h-0 [scrollbar-width:thin] [scrollbar-color:#e4e4e7_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-200 hover:[&::-webkit-scrollbar-thumb]:bg-zinc-300">
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
               {error}
@@ -188,42 +186,42 @@ export function ClosureReportModal({
                 <Users className="w-3.5 h-3.5 text-zinc-500" />
                 <span>Attendance Breakdown</span>
               </label>
-              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 font-semibold">
+              <span className="text-xs tabular-nums px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 font-medium">
                 Total: {totalParticipants}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label htmlFor="closure-student-count" className="block text-[11px] text-zinc-500 mb-1">Students</label>
+                <label htmlFor="closure-student-count" className="block text-xs text-zinc-500 mb-1">Students</label>
                 <input
                   id="closure-student-count"
                   type="number"
                   min={0}
                   value={studentCount}
                   onChange={(e) => setStudentCount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label htmlFor="closure-faculty-count" className="block text-[11px] text-zinc-500 mb-1">Faculty</label>
+                <label htmlFor="closure-faculty-count" className="block text-xs text-zinc-500 mb-1">Faculty</label>
                 <input
                   id="closure-faculty-count"
                   type="number"
                   min={0}
                   value={facultyCount}
                   onChange={(e) => setFacultyCount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label htmlFor="closure-external-count" className="block text-[11px] text-zinc-500 mb-1">External</label>
+                <label htmlFor="closure-external-count" className="block text-xs text-zinc-500 mb-1">External</label>
                 <input
                   id="closure-external-count"
                   type="number"
                   min={0}
                   value={externalCount}
                   onChange={(e) => setExternalCount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
             </div>
@@ -231,48 +229,59 @@ export function ClosureReportModal({
 
           {/* Financials */}
           <div className="space-y-2.5">
-            <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
-              <IndianRupee className="w-3.5 h-3.5 text-zinc-500" />
-              <span>Actual Funds Used (Estimated: ₹{Number(event.estimated_budget || 0).toLocaleString("en-IN")})</span>
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
+                <IndianRupee className="w-3.5 h-3.5 text-zinc-500" />
+                <span>Budget &amp; Spending</span>
+              </span>
+              {Number(event.estimated_budget || 0) > 0 && (
+                <span className="text-xs text-zinc-500 tabular-nums">
+                  Estimated: ₹{Number(event.estimated_budget || 0).toLocaleString("en-IN")}
+                </span>
+              )}
+            </div>
+            <div className={`grid grid-cols-1 ${isNoCost ? "" : "sm:grid-cols-2"} gap-2.5`}>
               <div>
-                <label htmlFor="closure-actual-fund" className="block text-[11px] text-zinc-500 mb-1">Total Fund Used (INR)</label>
+                <label htmlFor="closure-funding-source" className="block text-xs text-zinc-500 mb-1">Funding Source</label>
+                <Select
+                  id="closure-funding-source"
+                  ariaLabel="Funding Source"
+                  value={fundingSource}
+                  onChange={setFundingSource}
+                  options={FUNDING_SOURCES.map((src) => ({ value: src, label: src }))}
+                  className="w-full"
+                />
+              </div>
+              {!isNoCost && (
+                <div>
+                  <label htmlFor="closure-actual-fund" className="block text-xs text-zinc-500 mb-1">Amount Spent (INR)</label>
+                  <input
+                    id="closure-actual-fund"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={actualFundUsed}
+                    onChange={(e) => setActualFundUsed(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                </div>
+              )}
+            </div>
+            {!isNoCost && (
+              <div>
+                <label htmlFor="closure-fund-notes" className="block text-xs text-zinc-500 mb-1">
+                  Spending notes (optional)
+                </label>
                 <input
-                  id="closure-actual-fund"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={actualFundUsed}
-                  onChange={(e) => setActualFundUsed(e.target.value)}
+                  id="closure-fund-notes"
+                  type="text"
+                  value={fundNotes}
+                  onChange={(e) => setFundNotes(e.target.value)}
+                  placeholder="e.g. hospitality, speaker honorarium"
                   className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
-              <div>
-                <label htmlFor="closure-funding-source" className="block text-[11px] text-zinc-500 mb-1">Funding Source</label>
-                <select
-                  id="closure-funding-source"
-                  value={fundingSource}
-                  onChange={(e) => setFundingSource(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                >
-                  {FUNDING_SOURCES.map((src) => (
-                    <option key={src} value={src}>
-                      {src}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <input
-              id="closure-fund-notes"
-              aria-label="Optional spending notes"
-              type="text"
-              value={fundNotes}
-              onChange={(e) => setFundNotes(e.target.value)}
-              placeholder="Optional spending notes (e.g. hospitality, speaker honorarium)"
-              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            />
+            )}
           </div>
 
           {/* Confirmed Mentors / Resource Persons */}
@@ -284,7 +293,7 @@ export function ClosureReportModal({
               <button
                 type="button"
                 onClick={addMentorRow}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-[11px] font-medium text-zinc-700 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>Add Mentor</span>
@@ -325,19 +334,24 @@ export function ClosureReportModal({
                       aria-label={`Mentor ${idx + 1} organization`}
                       className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs"
                     />
-                    <select
-                      value={mentor.mentorType}
-                      aria-label={`Mentor ${idx + 1} type`}
-                      onChange={(e) =>
-                        updateMentor(idx, {
-                          mentorType: e.target.value === "internal" ? "internal" : "external",
-                        })
-                      }
-                      className="sm:col-span-2 px-2 py-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-900 text-xs"
-                    >
-                      <option value="external">External</option>
-                      <option value="internal">Internal</option>
-                    </select>
+                    <div className="sm:col-span-2">
+                      <Select
+                        id={`closure-mentor-type-${idx}`}
+                        size="sm"
+                        ariaLabel={`Mentor ${idx + 1} type`}
+                        value={mentor.mentorType}
+                        onChange={(val) =>
+                          updateMentor(idx, {
+                            mentorType: val === "internal" ? "internal" : "external",
+                          })
+                        }
+                        options={[
+                          { value: "external", label: "External" },
+                          { value: "internal", label: "Internal" },
+                        ]}
+                        className="w-full"
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={() => removeMentor(idx)}
@@ -355,31 +369,41 @@ export function ClosureReportModal({
           {/* NAAC/NBA Summary & Outcomes */}
           <div className="space-y-3">
             <div>
-              <label htmlFor="closure-summary" className="block text-xs font-semibold text-zinc-800 mb-1">
-                NAAC / NBA Event Summary *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="closure-summary" className="text-xs font-semibold text-zinc-800">
+                  Event Summary <span className="text-rose-500">*</span>
+                </label>
+                <span className={`text-xs tabular-nums ${summary.trim().length >= 20 ? "text-zinc-400" : "text-zinc-500"}`}>
+                  {summary.trim().length} / 20 min
+                </span>
+              </div>
               <textarea
                 id="closure-summary"
                 rows={3}
                 required
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Summarize session flow, topics covered, and key highlights (min 20 chars)…"
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                placeholder="Summarize session flow, topics covered, and key highlights…"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
             <div>
-              <label htmlFor="closure-outcomes" className="block text-xs font-semibold text-zinc-800 mb-1">
-                Key Outcomes & Learning Impact *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="closure-outcomes" className="text-xs font-semibold text-zinc-800">
+                  Key Outcomes <span className="text-rose-500">*</span>
+                </label>
+                <span className={`text-xs tabular-nums ${outcomes.trim().length >= 10 ? "text-zinc-400" : "text-zinc-500"}`}>
+                  {outcomes.trim().length} / 10 min
+                </span>
+              </div>
               <textarea
                 id="closure-outcomes"
                 rows={2}
                 required
                 value={outcomes}
                 onChange={(e) => setOutcomes(e.target.value)}
-                placeholder="Describe measurable student/faculty outcomes (min 10 chars)…"
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                placeholder="Describe measurable student or faculty outcomes…"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
             <div>
@@ -392,13 +416,15 @@ export function ClosureReportModal({
                 value={evidenceUrl}
                 onChange={(e) => setEvidenceUrl(e.target.value)}
                 placeholder="https://drive.google.com/…"
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="pt-3 border-t border-zinc-100 flex items-center justify-end gap-2">
+          </div>
+
+          {/* Pinned Footer */}
+          <div className="shrink-0 pt-3 border-t border-zinc-100 bg-white flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}

@@ -446,7 +446,7 @@ function LeadWorkspaceContent() {
 
           {canPropose && (
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               onClick={openProposeModal}
               leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -462,39 +462,37 @@ function LeadWorkspaceContent() {
           <div
             role="region"
             aria-label="Overdue closure reports"
-            className="px-4 py-3 sm:px-6 border-b border-amber-200/80 bg-amber-50/70 text-amber-950 shrink-0 space-y-2"
+            className="px-4 py-2.5 sm:px-6 border-b border-amber-200/80 bg-amber-50/70 text-amber-950 shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
           >
-            <div className="flex items-start gap-2.5 text-xs">
+            <div className="flex items-start gap-2.5 text-xs min-w-0">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0">
                 <span className="font-semibold text-amber-950">
                   {overdueReports.length} overdue closure report{overdueReports.length === 1 ? "" : "s"} — new submissions paused.
                 </span>{" "}
                 <span className="text-amber-800">
-                  Drafts are still allowed. File overdue reports to resume submissions.
+                  Drafts are still allowed until overdue reports are filed.
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 pl-6">
-              {visibleOverdue.map((item) => (
+            <div className="flex items-center gap-2 pl-6 sm:pl-0 shrink-0">
+              {visibleOverdue.length === 1 && remainingOverdueCount === 0 ? (
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => handleOpenOverdueReport(item.id)}
-                  className="px-2.5 py-1 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-[0.98]"
+                  onClick={() => handleOpenOverdueReport(visibleOverdue[0].id)}
+                  className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/70 text-amber-950 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-[0.98]"
                 >
-                  <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="truncate max-w-[180px]">File: {item.title}</span>
+                  <FileCheck2 className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                  <span>File report</span>
                 </button>
-              ))}
-              {remainingOverdueCount > 0 && (
+              ) : (
                 <button
                   type="button"
                   onClick={() => handleStatusFilterChange("action")}
-                  className="text-xs font-medium text-amber-900 underline underline-offset-2 hover:text-amber-950 cursor-pointer px-1"
+                  className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/70 text-amber-950 text-xs font-medium whitespace-nowrap cursor-pointer active:scale-[0.98]"
                 >
-                  +{remainingOverdueCount} more
+                  View {overdueReports.length} overdue
                 </button>
               )}
             </div>

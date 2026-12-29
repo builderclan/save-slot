@@ -181,7 +181,7 @@ describe("LeadEventsList Component", () => {
     expect(html).toContain('href="/events/ev-1"');
     expect(html).toContain("Intro to Rust Workshop");
     expect(html).toContain("Career Hackathon Proposal");
-    expect(html).toContain("Waiting on: CSE");
+    expect(html).toContain("Waiting on: CSE HOD");
     expect(html).toContain("Gaming Night");
     expect(html).toContain("Needs your action");
     expect(html).toContain("Upcoming &amp; in review");

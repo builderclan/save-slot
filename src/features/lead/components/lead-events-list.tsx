@@ -96,8 +96,19 @@ function getStatusKeyAndLabel(
   switch (ev.status) {
     case "published":
       return { status: "published", label: "Live" };
-    case "pending_stage2":
-      return { status: "pending_stage2", label: "Stage 2 review" };
+    case "pending_stage2": {
+      const pending = (ev.stage2_approvals || []).filter(
+        (s) => s.approval_status === "pending",
+      );
+      const types = new Set(pending.map((s) => s.entity_type));
+      const label =
+        types.size === 1 && types.has("community")
+          ? "FIC review"
+          : types.size === 1 && types.has("department")
+          ? "HOD review"
+          : "Host review";
+      return { status: "pending_stage2", label };
+    }
     case "pending_executive":
       return { status: "pending_executive", label: "Executive review" };
     case "needs_reschedule":
@@ -120,7 +131,17 @@ function getBlockerText(ev: CampusEvent): string | null {
   if (ev.status === "pending_stage2") {
     const pendingApprovers = (ev.stage2_approvals || [])
       .filter((s) => s.approval_status === "pending")
-      .map((s) => s.entity_code || s.entity_name || s.entity_type);
+      .map((s) => {
+        const name = s.entity_code || s.entity_name;
+        const role =
+          s.entity_type === "community"
+            ? "FIC"
+            : s.entity_type === "department"
+            ? "HOD"
+            : null;
+        if (name && role) return `${name} ${role}`;
+        return name || role || s.entity_type;
+      });
     if (pendingApprovers.length > 0) {
       return `Waiting on: ${pendingApprovers.join(", ")}`;
     }
