@@ -88,6 +88,15 @@ export default async function PrincipalDeskPage() {
           capacity: true,
         },
       },
+      department: {
+        columns: {
+          id: true,
+          name: true,
+          code: true,
+          isActingHodActive: true,
+          isActive: true,
+        },
+      },
       creator: {
         columns: {
           id: true,
