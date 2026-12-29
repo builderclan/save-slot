@@ -4,13 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X, ChevronDown, Plus, RotateCcw } from "lucide-react";
 import { Department, EventCategory } from "@/types/database";
 import { Select } from "@/components/ui/select";
-import { CATEGORY_STYLES } from "./category-badge";
 import { SidebarCategoryFilter } from "./sidebar-category-filter";
 import { SubscribeCalendarButton } from "./subscribe-calendar-button";
 import type { NoticeBoardOriginFilter } from "./sidebar-origin-filter";
 
 const ORIGIN_OPTIONS: Array<{ value: NoticeBoardOriginFilter; label: string }> = [
-  { value: "all", label: "All Origins" },
+  { value: "all", label: "All Hosts" },
   { value: "college", label: "College" },
   { value: "department", label: "Department" },
   { value: "community_internal", label: "Community · Internal" },
@@ -44,6 +43,8 @@ interface DesktopFilterBarProps {
   hasActiveFilters: boolean;
   onResetFilters: () => void;
   filteredCount: number;
+  countLabel?: string;
+  showHorizonFilter?: boolean;
   isPrivileged: boolean;
   onCreateEventClick: () => void;
 }
@@ -68,6 +69,8 @@ export function DesktopFilterBar({
   hasActiveFilters,
   onResetFilters,
   filteredCount,
+  countLabel,
+  showHorizonFilter = true,
   isPrivileged,
   onCreateEventClick,
 }: DesktopFilterBarProps) {
@@ -124,10 +127,10 @@ export function DesktopFilterBar({
             id="desktop-calendar-search"
             name="search"
             type="text"
-            aria-label="Search events by club or venue"
+            aria-label="Search events"
             value={search}
             onChange={(e) => onChangeSearch(e.target.value)}
-            placeholder="Search club or venue..."
+            placeholder="Search events..."
             className="w-full h-8 pl-8 pr-7 rounded-lg bg-white border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 transition-colors"
           />
           {search && (
@@ -155,21 +158,6 @@ export function DesktopFilterBar({
                 : "border-zinc-200/90 bg-white text-zinc-700 hover:bg-zinc-50"
             }`}
           >
-            <span className="flex items-center -space-x-1" aria-hidden="true">
-              {selectedCategories.length > 0 ? (
-                selectedCategories.slice(0, 4).map((cat) => {
-                  const dot = CATEGORY_STYLES[cat]?.dot || "bg-indigo-500";
-                  return (
-                    <span
-                      key={cat}
-                      className={`w-2 h-2 rounded-full ring-1 ring-white ${dot}`}
-                    />
-                  );
-                })
-              ) : (
-                <span className="w-2 h-2 rounded-full bg-zinc-300" />
-              )}
-            </span>
             <span>{categoryButtonLabel}</span>
             <ChevronDown
               className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-150 ${
@@ -198,11 +186,11 @@ export function DesktopFilterBar({
         </div>
 
         {/* Host Origin */}
-        <div className="w-36 shrink-0">
+        <div className="w-32 shrink-0">
           <Select
             id="desktop-origin-filter"
             size="sm"
-            ariaLabel="Host Origin"
+            ariaLabel="Host type"
             value={selectedOrigin}
             onChange={onChangeOrigin}
             options={ORIGIN_OPTIONS}
@@ -224,16 +212,18 @@ export function DesktopFilterBar({
         )}
 
         {/* Time Horizon */}
-        <div className="w-28 shrink-0">
-          <Select
-            id="desktop-horizon-filter"
-            size="sm"
-            ariaLabel="Time Horizon"
-            value={selectedHorizon}
-            onChange={onChangeHorizon}
-            options={HORIZON_OPTIONS}
-          />
-        </div>
+        {showHorizonFilter && (
+          <div className="w-28 shrink-0">
+            <Select
+              id="desktop-horizon-filter"
+              size="sm"
+              ariaLabel="Time Horizon"
+              value={selectedHorizon}
+              onChange={onChangeHorizon}
+              options={HORIZON_OPTIONS}
+            />
+          </div>
+        )}
 
         {/* Reset */}
         {hasActiveFilters && (
@@ -257,7 +247,7 @@ export function DesktopFilterBar({
         />
 
         <span className="text-xs font-medium text-zinc-500 tabular-nums hidden xl:inline">
-          {filteredCount} {filteredCount === 1 ? "event" : "events"}
+          {countLabel ?? `${filteredCount} ${filteredCount === 1 ? "event" : "events"}`}
         </span>
 
         {isPrivileged && (

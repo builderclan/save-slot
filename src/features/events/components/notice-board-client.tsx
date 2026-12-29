@@ -1,5 +1,6 @@
 "use client";
 
+import { format, isSameMonth, parseISO } from "date-fns";
 import { useEffect, useMemo, useRef, Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -268,10 +269,10 @@ export function NoticeBoardClient({
               id="mobile-calendar-search"
               name="search"
               type="text"
-              aria-label="Search events by club or venue"
+              aria-label="Search events"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search club or venue..."
+              placeholder="Search events..."
               className="w-full pl-8.5 pr-7 py-1.5 rounded-xl bg-zinc-50/70 border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-500 focus:bg-white focus:outline-none focus:border-zinc-400 shadow-2xs"
             />
             {search && (
@@ -341,6 +342,12 @@ export function NoticeBoardClient({
         hasActiveFilters={hasActiveFilters}
         onResetFilters={handleResetFilters}
         filteredCount={filteredEvents.length}
+        countLabel={
+          viewMode === "month"
+            ? `${filteredEvents.filter((ev) => ev.start_time && isSameMonth(typeof ev.start_time === "string" ? parseISO(ev.start_time) : new Date(ev.start_time), activeDate)).length} in ${format(activeDate, "MMM")}`
+            : undefined
+        }
+        showHorizonFilter={viewMode !== "month"}
         isPrivileged={isPrivileged}
         onCreateEventClick={handleCreateEventClick}
       />

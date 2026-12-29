@@ -397,9 +397,9 @@ export function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="hidden sm:flex h-8 px-2.5 lg:px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition-all items-center gap-1.5 shadow-2xs hover:shadow-xs cursor-pointer shrink-0 active:scale-[0.98] whitespace-nowrap"
+              className="hidden sm:flex h-8 px-2.5 lg:px-3 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-900 text-xs font-medium transition-colors items-center gap-1.5 cursor-pointer shrink-0 active:scale-[0.98] whitespace-nowrap"
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <LogIn className="w-3.5 h-3.5 text-zinc-500" />
               <span>Staff Login</span>
             </Link>
           )}

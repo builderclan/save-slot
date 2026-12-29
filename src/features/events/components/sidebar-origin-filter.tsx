@@ -11,7 +11,7 @@ export type NoticeBoardOriginFilter =
   | "community_external";
 
 const ORIGIN_OPTIONS: Array<{ value: NoticeBoardOriginFilter; label: string }> = [
-  { value: "all", label: "All Origins" },
+  { value: "all", label: "All Hosts" },
   { value: "college", label: "College" },
   { value: "department", label: "Department" },
   { value: "community_internal", label: "Community · Internal" },
