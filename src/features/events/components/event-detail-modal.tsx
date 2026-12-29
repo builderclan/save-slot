@@ -11,16 +11,13 @@ import {
   ExternalLink,
   Download,
   Calendar as CalendarIcon,
-  CheckCircle2,
   Share2,
   Check,
-  ShieldCheck,
   Users,
-  UserCheck,
 } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "./category-badge";
-import { EventOriginBadge, getEventHostLabel } from "./event-origin-badge";
+import { getEventHostLabel } from "./event-origin-badge";
 import { getGoogleCalendarUrl, downloadIcsFile } from "@/lib/calendar-export";
 import { formatDisplayName, toSafeExternalUrl } from "@/lib/utils";
 import { useAuth } from "@/context/auth-context";
@@ -185,7 +182,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
         {/* Editorial Top Navigation Bar */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between gap-3 bg-white shrink-0 sticky top-0 z-20">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <span className="text-[11px] font-medium text-zinc-600 flex items-center gap-1.5 truncate">
+            <span className="text-xs font-medium text-zinc-600 flex items-center gap-1.5 truncate">
               <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
               <span className="truncate">{getEventHostLabel(event)}</span>
               {leadName && (
@@ -194,13 +191,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
                 </span>
               )}
             </span>
-            <EventOriginBadge event={event} />
             <CategoryBadge category={event.category} size="sm" showDot />
-            {event.reference_number && (
-              <span className="px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 font-mono text-[10px] font-semibold text-zinc-700">
-                {event.reference_number}
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
@@ -240,7 +231,7 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
           {/* Framed Cover Media */}
           {safeCoverImageUrl && !imageError && (
             <div className="p-0 sm:p-5 sm:pb-0">
-              <div className="relative h-52 sm:h-56 w-full rounded-none sm:rounded-xl overflow-hidden border-b sm:border border-zinc-200/80 bg-zinc-100 shadow-inner">
+              <div className="relative h-52 sm:h-56 w-full rounded-none sm:rounded-xl overflow-hidden border-b sm:border border-zinc-200/80 bg-zinc-100">
                 <Image
                   src={safeCoverImageUrl}
                   alt={event.title}
@@ -250,27 +241,13 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
                   priority
                   onError={() => setImageError(true)}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/40 via-transparent to-transparent pointer-events-none" />
-
-                {/* Safe-Slot Conflict-Free Badge */}
-                <div className="absolute bottom-3 left-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-800 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-xs border border-zinc-200/90 shadow-2xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-                  <span>Safe-Slot Conflict-Free</span>
-                </div>
               </div>
             </div>
           )}
 
           {/* Main Content Info */}
           <div className="p-5 sm:p-7 space-y-6">
-            {/* Title & Safe Slot badge if no cover */}
             <div>
-              {(!safeCoverImageUrl || imageError) && (
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-800 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/70 mb-3">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Safe-Slot Conflict-Free</span>
-                </div>
-              )}
               <h2
                 id="event-title"
                 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 leading-snug font-sans"
@@ -299,13 +276,13 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
                         ? format(startDate, "EEEE, MMMM d, yyyy")
                         : `${format(startDate, "EEE, MMM d")} – ${format(endDate, "EEE, MMM d, yyyy")}`}
                     </div>
-                    <div className="text-xs text-zinc-600 mt-1 flex items-center gap-1.5 flex-wrap font-mono">
+                    <div className="text-xs text-zinc-600 mt-1 flex items-center gap-1.5 flex-wrap tabular-nums">
                       <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                       <span>
                         {format(startDate, "h:mm a")} – {format(endDate, "h:mm a")}
                       </span>
-                      <span className="text-zinc-300 font-sans">•</span>
-                      <span className="text-zinc-500 text-[11px] font-medium font-sans">{durationLabel}</span>
+                      <span className="text-zinc-300">·</span>
+                      <span className="text-zinc-500">{durationLabel}</span>
                     </div>
                   </div>
                 </div>
@@ -317,145 +294,86 @@ export function EventDetailModal({ event, onClose }: EventDetailModalProps) {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-zinc-900 flex items-center gap-1.5 flex-wrap">
-                      <span>{event.venue?.name || event.location_name}</span>
-                      {event.venue?.capacity && (
-                        <span className="text-[11px] font-normal text-zinc-500 bg-white border border-zinc-200/90 px-1.5 py-0.5 rounded-md">
-                          {event.venue.capacity} cap
-                        </span>
-                      )}
+                    <div className="text-sm font-semibold text-zinc-900">
+                      {event.venue?.name || event.location_name}
                     </div>
-                    {event.venue?.address && (
-                      <div className="text-xs text-zinc-600 mt-0.5">{event.venue.address}</div>
+                    {(event.venue?.address || event.venue?.capacity) && (
+                      <div className="text-xs text-zinc-500 mt-0.5">
+                        {[
+                          event.venue?.address,
+                          event.venue?.capacity ? `${event.venue.capacity} capacity` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
                     )}
                   </div>
                 </div>
               </div>
 
               {/* Bottom Strip: Target Audience */}
-              <div className="px-4 py-2.5 bg-zinc-100/50 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                  <Users className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span className="font-semibold text-zinc-700 shrink-0 text-[11px]">Audience:</span>
-                  <div className="flex flex-wrap gap-1">
-                    {(event.target_audience && event.target_audience.length > 0
-                      ? event.target_audience
-                      : ["All Students"]
-                    ).map((aud) => (
-                      <span
-                        key={aud}
-                        className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-white text-zinc-800 border border-zinc-200/80 shadow-2xs"
-                      >
-                        {aud}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+              <div className="px-4 py-2.5 bg-zinc-100/50 flex items-center gap-2 text-xs flex-wrap">
+                <Users className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                <span className="font-medium text-zinc-500 shrink-0">Audience:</span>
+                <span className="text-zinc-700">
+                  {(event.target_audience && event.target_audience.length > 0
+                    ? event.target_audience
+                    : ["All Students"]
+                  ).join(", ")}
+                </span>
               </div>
             </div>
-
-            {/* Governance & Leadership Grid (Campus Lead & Institutional Sign-Off) */}
-            {(leadName || event.reviewer) && (
-              <div className="rounded-xl border border-zinc-200/90 bg-zinc-50/60 overflow-hidden shadow-2xs">
-                <div
-                  className={`grid grid-cols-1 ${
-                    leadName && event.reviewer
-                      ? "sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200/70"
-                      : ""
-                  } p-3.5 sm:p-4 gap-3.5 sm:gap-4`}
-                >
-                  {/* Left Column: Campus Lead / Organizer */}
-                  {leadName && (
-                    <div className="flex items-center justify-between gap-2.5 min-w-0">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 border bg-indigo-50 border-indigo-200/70 text-indigo-700 shadow-2xs">
-                          {formatDisplayName(leadName).charAt(0) || "L"}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] text-zinc-500 font-medium leading-tight">
-                            Organized by
-                          </div>
-                          <div className="font-semibold text-zinc-900 truncate text-xs">
-                            {formatDisplayName(leadName)}
-                          </div>
-                          <div className="text-[10px] text-zinc-500 font-normal truncate">
-                            {event.community?.name || "Campus Community"} Lead
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold border bg-white border-zinc-200/90 text-indigo-700 flex items-center gap-1 shrink-0 shadow-2xs">
-                        <UserCheck className="w-3 h-3 text-indigo-600" />
-                        <span>Campus Lead</span>
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Right Column: Institutional Sign-Off */}
-                  {event.reviewer && (
-                    <div
-                      className={`flex items-center justify-between gap-2.5 min-w-0 ${
-                        leadName ? "pt-3 sm:pt-0 sm:pl-4" : ""
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 border shadow-2xs ${
-                            event.reviewer.role === "vice_principal"
-                              ? "bg-indigo-50 border-indigo-200/70 text-indigo-700"
-                              : event.reviewer.role === "principal"
-                              ? "bg-purple-50 border-purple-200/70 text-purple-700"
-                              : "bg-amber-50 border-amber-200/70 text-amber-800"
-                          }`}
-                        >
-                          {formatDisplayName(event.reviewer.full_name).charAt(0) || "U"}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] text-zinc-500 font-medium leading-tight">
-                            {event.status === "published" ? "Approved by" : "Reviewed by"}
-                          </div>
-                          <div className="font-semibold text-zinc-900 truncate text-xs">
-                            {formatDisplayName(event.reviewer.full_name)}
-                          </div>
-                          <div className="text-[10px] text-zinc-500 font-normal truncate">
-                            {event.reviewer.role === "vice_principal"
-                              ? "Office of the Vice Principal"
-                              : event.reviewer.role === "principal"
-                              ? "Executive Office of the Principal"
-                              : "Campus Administration"}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold border bg-white border-zinc-200/90 text-zinc-700 flex items-center gap-1 shrink-0 shadow-2xs">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                        <span>Sign-Off</span>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
 
             {/* Overview / Description */}
             <div>
               <h3 className="text-xs uppercase tracking-wider font-semibold text-zinc-500 mb-2">
                 Overview
               </h3>
-              <p className="text-sm text-zinc-600 leading-relaxed whitespace-pre-line font-normal">
+              <p className="text-sm text-zinc-700 leading-relaxed whitespace-pre-line font-normal">
                 {event.description}
               </p>
             </div>
 
             {/* Tags */}
             {event.tags && event.tags.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {event.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="text-[11px] px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/60 font-medium"
+                    className="text-xs px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-medium"
                   >
                     #{tag}
                   </span>
                 ))}
+              </div>
+            )}
+
+            {/* Quiet Meta Row: Organizer, Approver & Reference */}
+            {(leadName || event.reviewer || event.reference_number) && (
+              <div className="pt-4 border-t border-zinc-100 flex flex-col gap-2 text-xs text-zinc-500">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-x-5 sm:flex-wrap">
+                  {leadName && (
+                    <span>
+                      Organized by{" "}
+                      <span className="font-medium text-zinc-700">
+                        {formatDisplayName(leadName)}
+                      </span>
+                    </span>
+                  )}
+                  {event.reviewer && (
+                    <span>
+                      {event.status === "published" ? "Approved by" : "Reviewed by"}{" "}
+                      <span className="font-medium text-zinc-700">
+                        {formatDisplayName(event.reviewer.full_name)}
+                      </span>
+                    </span>
+                  )}
+                </div>
+                {event.reference_number && (
+                  <div className="font-mono text-xs text-zinc-400">
+                    Ref: {event.reference_number}
+                  </div>
+                )}
               </div>
             )}
           </div>
