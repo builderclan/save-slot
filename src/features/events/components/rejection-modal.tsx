@@ -47,12 +47,24 @@ function appendPresetNote(current: string, preset: string): string {
 }
 
 function removePresetNote(current: string, preset: string): string {
-  return current
-    .replace(preset, "")
-    .replace(/\s*\.\s*\./g, ".")
-    .replace(/\s{2,}/g, " ")
-    .replace(/^[.\s]+|[.\s]+$/g, (match) => (match.includes(".") && current.trim().endsWith(".") ? "." : ""))
-    .trim();
+  const index = current.indexOf(preset);
+  if (index === -1) return current;
+
+  const before = current.slice(0, index);
+  const after = current.slice(index + preset.length);
+
+  if (!before.trim()) {
+    return after.replace(/^[.\s]+/, "");
+  }
+  if (!after.trim()) {
+    return before.replace(/[.\s]+$/, (match) => (match.includes(".") ? "." : ""));
+  }
+
+  const trimmedBefore = before.replace(/[ \t]+$/, "");
+  const trimmedAfter = after.replace(/^[ \t]+/, "");
+  const separator =
+    trimmedBefore.endsWith("\n") || trimmedAfter.startsWith("\n") ? "" : " ";
+  return `${trimmedBefore}${separator}${trimmedAfter}`;
 }
 
 export function RejectionModal({
