@@ -157,6 +157,7 @@ export interface Community {
   rejection_reason?: string;
   lead_name?: string | null;
   lead_email?: string | null;
+  fic_names?: string[];
   reviewed_at?: string;
   reviewed_by?: string;
   created_at?: string;

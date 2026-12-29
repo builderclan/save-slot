@@ -401,6 +401,11 @@ export function formatCommunity(row: DrizzleCommunityRow): Community {
   const leadMember = Array.isArray(members)
     ? members.find((m) => m.role === "lead")
     : undefined;
+  const ficNames = Array.isArray(members)
+    ? members
+        .filter((m) => m.role === "fic" && m.user?.fullName)
+        .map((m) => m.user!.fullName!)
+    : undefined;
 
   return {
     id: row.id,
@@ -431,6 +436,7 @@ export function formatCommunity(row: DrizzleCommunityRow): Community {
       (commAny.lead_email as string) ||
       leadMember?.user?.email ||
       undefined,
+    fic_names: ficNames && ficNames.length > 0 ? ficNames : undefined,
     reviewed_at: toIsoString(row.reviewedAt),
     reviewed_by: row.reviewedBy ?? undefined,
     created_at: toIsoString(row.createdAt ?? (commAny.created_at as string | undefined)),
