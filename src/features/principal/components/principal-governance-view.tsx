@@ -181,19 +181,17 @@ export function PrincipalGovernanceView({
             {departments.map((dept) => (
               <div key={dept.id} className="px-4 py-3.5 flex items-center justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span className="text-sm font-semibold text-zinc-900 truncate">{dept.name}</span>
-                  </div>
-                  <p className="text-xs text-zinc-500 truncate flex items-center gap-1.5">
-                    <span>
-                      HOD: {dept.hod?.full_name || "Not assigned"} · Cover:{" "}
-                      {dept.acting_hod?.full_name || "Not assigned"}
-                    </span>
                     {dept.is_acting_hod_active && (
                       <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-medium shrink-0">
                         Active
                       </span>
                     )}
+                  </div>
+                  <p className="text-xs text-zinc-500 truncate">
+                    HOD: {dept.hod?.full_name || "Not assigned"} · Cover:{" "}
+                    {dept.acting_hod?.full_name || "Not assigned"}
                   </p>
                 </div>
                 {dept.acting_hod_user_id ? (
