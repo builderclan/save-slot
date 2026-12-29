@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import {
   Calendar,
@@ -23,7 +23,10 @@ interface HodHistoryViewProps {
 
 type HistoryStatusFilter = "all" | "active" | "completed" | "declined";
 
-function formatEventStatusLabel(status: string): string {
+function formatEventStatusLabel(status: string, isEnded = false): string {
+  if (status === "published" && isEnded) {
+    return "Ended";
+  }
   switch (status) {
     case "pending_executive":
       return "Pending Executive";
@@ -46,7 +49,10 @@ function formatEventStatusLabel(status: string): string {
   }
 }
 
-function getEventStatusClass(status: string): string {
+function getEventStatusClass(status: string, isEnded = false): string {
+  if (status === "published" && isEnded) {
+    return "bg-zinc-100 border-zinc-200/80 text-zinc-600";
+  }
   if (status === "published" || status === "completed") {
     return "bg-emerald-50 border-emerald-200/80 text-emerald-700";
   }
@@ -62,6 +68,11 @@ export function HodHistoryView({
 }: HodHistoryViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<HistoryStatusFilter>("all");
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -111,9 +122,9 @@ export function HodHistoryView({
           <span
             role="status"
             aria-atomic="true"
-            className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
+            className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
           >
-            {filteredEvents.length} {filteredEvents.length === 1 ? "record" : "records"}
+            {filteredEvents.length}
           </span>
         </div>
 
@@ -149,7 +160,7 @@ export function HodHistoryView({
               value={statusFilter}
               onChange={(val) => setStatusFilter(val as HistoryStatusFilter)}
               options={[
-                { value: "all", label: `All Records (${historyEvents.length})` },
+                { value: "all", label: "All Statuses" },
                 { value: "active", label: "Active & Published" },
                 { value: "completed", label: "Completed & Filed" },
                 { value: "declined", label: "Declined / Cancelled" },
@@ -183,29 +194,34 @@ export function HodHistoryView({
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-zinc-200/80 bg-zinc-50/70 text-[11px] font-semibold text-zinc-500">
-                  <th className="py-2.5 pl-6 pr-3">Event &amp; Category</th>
-                  <th className="py-2.5 px-3">Schedule &amp; Venue</th>
-                  <th className="py-2.5 px-3">Stage 2 Sign-Off</th>
+                <tr className="border-b border-zinc-200/80 bg-zinc-50/70 text-xs font-medium text-zinc-500">
+                  <th className="py-2.5 pl-6 pr-3">Event</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3">Decision</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 pl-3 pr-6 text-right"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-xs">
-                {filteredEvents.map((ev) => (
+                {filteredEvents.map((ev) => {
+                  const isEnded =
+                    nowMs !== null &&
+                    new Date(ev.end_time || ev.start_time).getTime() < nowMs;
+                  const s2List = ev.stage2_approvals || [];
+                  return (
                   <tr
                     key={ev.id}
                     onClick={() => onSelectEvent(ev)}
                     className="hover:bg-zinc-50/80 transition-colors cursor-pointer group"
                   >
                     <td className="py-3.5 pl-6 pr-3 max-w-sm">
-                      <div className="font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors truncate">
+                      <div className="text-sm font-medium text-zinc-900 group-hover:text-indigo-600 transition-colors truncate">
                         {ev.title}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <CategoryBadge category={ev.category} size="sm" />
                         {ev.reference_number && (
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 font-mono text-[10px] font-medium text-zinc-600">
+                          <span className="font-mono text-xs text-zinc-500">
                             {ev.reference_number}
                           </span>
                         )}
@@ -216,24 +232,25 @@ export function HodHistoryView({
                       <div className="font-medium text-zinc-800">
                         {format(parseISO(ev.start_time), "EEE, MMM d, yyyy")}
                       </div>
-                      <div className="text-[11px] text-zinc-500 mt-0.5">
+                      <div className="text-xs text-zinc-500 mt-0.5">
                         {format(parseISO(ev.start_time), "h:mm a")} ·{" "}
                         {ev.venue?.name || ev.location_name}
                       </div>
                     </td>
 
                     <td className="py-3.5 px-3">
-                      {ev.stage2_approvals && ev.stage2_approvals.length > 0 ? (
+                      {s2List.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
-                          {ev.stage2_approvals.map((s2) => (
+                          {s2List.map((s2) => (
                             <span
                               key={s2.id}
-                              className={`px-2 py-0.5 rounded-md border text-[10px] font-medium ${getStage2BadgeClass(
+                              className={`px-2 py-0.5 rounded-full border text-xs font-medium ${getStage2BadgeClass(
                                 s2.approval_status
                               )}`}
                             >
-                              {s2.entity_code || s2.entity_name || s2.entity_type}:{" "}
-                              {formatStage2StatusLabel(s2.approval_status)}
+                              {s2List.length > 1
+                                ? `${s2.entity_code || s2.entity_name || s2.entity_type}: ${formatStage2StatusLabel(s2.approval_status)}`
+                                : formatStage2StatusLabel(s2.approval_status)}
                             </span>
                           ))}
                         </div>
@@ -244,11 +261,12 @@ export function HodHistoryView({
 
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${getEventStatusClass(
-                          ev.status
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium ${getEventStatusClass(
+                          ev.status,
+                          isEnded
                         )}`}
                       >
-                        {formatEventStatusLabel(ev.status)}
+                        {formatEventStatusLabel(ev.status, isEnded)}
                       </span>
                     </td>
 
@@ -259,29 +277,35 @@ export function HodHistoryView({
                       />
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
           {/* Mobile Edge-to-Edge List */}
           <div className="md:hidden divide-y divide-zinc-100">
-            {filteredEvents.map((ev) => (
+            {filteredEvents.map((ev) => {
+              const isEnded =
+                nowMs !== null &&
+                new Date(ev.end_time || ev.start_time).getTime() < nowMs;
+              return (
               <button
                 key={ev.id}
                 type="button"
                 onClick={() => onSelectEvent(ev)}
-                className="w-full text-left px-4 py-3.5 flex items-start justify-between gap-3 active:bg-slate-100/70 transition-colors cursor-pointer"
+                className="w-full text-left px-4 py-3.5 flex items-start justify-between gap-3 active:bg-zinc-100/70 transition-colors cursor-pointer"
               >
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <CategoryBadge category={ev.category} size="sm" />
                     <span
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${getEventStatusClass(
-                        ev.status
+                      className={`px-2 py-0.5 rounded-full border text-xs font-medium ${getEventStatusClass(
+                        ev.status,
+                        isEnded
                       )}`}
                     >
-                      {formatEventStatusLabel(ev.status)}
+                      {formatEventStatusLabel(ev.status, isEnded)}
                     </span>
                   </div>
 
@@ -311,12 +335,13 @@ export function HodHistoryView({
                       {ev.stage2_approvals.map((s2) => (
                         <span
                           key={s2.id}
-                          className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${getStage2BadgeClass(
+                          className={`px-2 py-0.5 rounded-full border text-xs font-medium ${getStage2BadgeClass(
                             s2.approval_status
                           )}`}
                         >
-                          {s2.entity_code || s2.entity_name || s2.entity_type}:{" "}
-                          {formatStage2StatusLabel(s2.approval_status)}
+                          {ev.stage2_approvals && ev.stage2_approvals.length > 1
+                            ? `${s2.entity_code || s2.entity_name || s2.entity_type}: ${formatStage2StatusLabel(s2.approval_status)}`
+                            : formatStage2StatusLabel(s2.approval_status)}
                         </span>
                       ))}
                     </div>
@@ -325,7 +350,8 @@ export function HodHistoryView({
 
                 <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0 mt-1" aria-hidden="true" />
               </button>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
