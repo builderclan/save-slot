@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ShieldAlert } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Community, Department, EventCategory } from "@/types/database";
 import { Select } from "@/components/ui/select";
 import { CATEGORIES } from "@/features/lead/components/propose-event-modal/types";
@@ -181,14 +181,17 @@ export function PrincipalGovernanceView({
             {departments.map((dept) => (
               <div key={dept.id} className="px-4 py-3.5 flex items-center justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-200/80 font-mono text-xs font-medium whitespace-nowrap shrink-0">
-                      {dept.code}
-                    </span>
+                  <div className="flex items-center gap-2 min-w-0">
                     <span className="text-sm font-semibold text-zinc-900 truncate">{dept.name}</span>
+                    {dept.is_acting_hod_active && (
+                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-medium shrink-0">
+                        Active
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-zinc-500 truncate">
-                    HOD: {dept.hod?.full_name || "Not assigned"} · Cover: {dept.acting_hod?.full_name || "Not assigned"}
+                    HOD: {dept.hod?.full_name || "Not assigned"} · Cover:{" "}
+                    {dept.acting_hod?.full_name || "Not assigned"}
                   </p>
                 </div>
                 {dept.acting_hod_user_id ? (
@@ -196,20 +199,15 @@ export function PrincipalGovernanceView({
                     type="button"
                     disabled={togglingDeptId === dept.id}
                     onClick={() => handleToggleActingHod(dept)}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium shrink-0 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors ${
                       dept.is_acting_hod_active
-                        ? "bg-amber-50 border-amber-300 text-amber-900"
+                        ? "bg-white border-amber-300 text-amber-900 hover:bg-amber-50"
                         : "bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50"
                     }`}
                   >
-                    {dept.is_acting_hod_active ? "Acting Active" : "Activate Cover"}
+                    {dept.is_acting_hod_active ? "Deactivate" : "Activate"}
                   </button>
-                ) : (
-                  <span className="text-xs text-zinc-400 inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                    <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-                    No cover
-                  </span>
-                )}
+                ) : null}
               </div>
             ))}
           </div>
@@ -222,19 +220,14 @@ export function PrincipalGovernanceView({
                   <th className="py-3 px-4 first:pl-6 lg:first:pl-10 w-[36%]">Department</th>
                   <th className="py-3 px-4 w-[22%]">Primary HOD</th>
                   <th className="py-3 px-4 w-[22%]">Acting Cover</th>
-                  <th className="py-3 px-4 last:pr-6 lg:last:pr-10 text-right">Leave Cover</th>
+                  <th className="py-3 px-4 last:pr-6 lg:last:pr-10 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-sm">
                 {departments.map((dept) => (
                   <tr key={dept.id} className="hover:bg-zinc-50/80 transition-colors">
                     <td className="py-4 px-4 first:pl-6 lg:first:pl-10">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="min-w-14 text-center px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-200/80 font-mono text-xs font-medium whitespace-nowrap shrink-0">
-                          {dept.code}
-                        </span>
-                        <span className="font-semibold text-zinc-900 truncate">{dept.name}</span>
-                      </div>
+                      <span className="font-semibold text-zinc-900 truncate block">{dept.name}</span>
                     </td>
                     <td className="py-4 px-4 truncate">
                       {dept.hod?.full_name ? (
@@ -243,9 +236,16 @@ export function PrincipalGovernanceView({
                         <span className="text-zinc-400">Not assigned</span>
                       )}
                     </td>
-                    <td className="py-4 px-4 truncate">
+                    <td className="py-4 px-4">
                       {dept.acting_hod?.full_name ? (
-                        <span className="text-zinc-500">{dept.acting_hod.full_name}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-zinc-700 truncate">{dept.acting_hod.full_name}</span>
+                          {dept.is_acting_hod_active && (
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-medium whitespace-nowrap shrink-0">
+                              Active
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-zinc-400">Not assigned</span>
                       )}
@@ -256,20 +256,15 @@ export function PrincipalGovernanceView({
                           type="button"
                           disabled={togglingDeptId === dept.id}
                           onClick={() => handleToggleActingHod(dept)}
-                          className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+                          className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors ${
                             dept.is_acting_hod_active
-                              ? "bg-amber-50 border-amber-300 text-amber-900 font-semibold"
+                              ? "bg-white border-amber-300 text-amber-900 hover:bg-amber-50"
                               : "bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50"
                           }`}
                         >
-                          {dept.is_acting_hod_active ? "Acting Active" : "Activate Cover"}
+                          {dept.is_acting_hod_active ? "Deactivate Cover" : "Activate Cover"}
                         </button>
-                      ) : (
-                        <span className="text-xs text-zinc-400 inline-flex items-center gap-1 whitespace-nowrap">
-                          <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-                          No cover
-                        </span>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 ))}
