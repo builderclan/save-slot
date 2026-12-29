@@ -15,7 +15,6 @@ import {
   XCircle,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
 import {
   formatStage2StatusLabel,
   getStage2BadgeClass,
@@ -59,9 +58,9 @@ export function FicInboxView({
           <span
             role="status"
             aria-atomic="true"
-            className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60 shrink-0"
+            className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60 shrink-0"
           >
-            {pendingEvents.length} pending
+            {pendingEvents.length}
           </span>
         </div>
 
@@ -118,33 +117,40 @@ export function FicInboxView({
                 key={ev.id}
                 className="px-4 py-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 hover:bg-zinc-50/70 active:bg-zinc-100/70 transition-colors"
               >
-                <div className="space-y-2 min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <CategoryBadge category={ev.category} size="sm" />
-                    {ev.origin_type === "community" && ev.community && (
-                      <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold capitalize">
-                        {ev.community.code} · {ev.community.scope}
-                      </span>
-                    )}
-                    {ev.origin_type === "department" && ev.department && (
-                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-semibold">
-                        Dept · {ev.department.code}
-                      </span>
-                    )}
-                    {ev.reference_number && (
-                      <span className="px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 font-mono text-[10px] font-semibold text-zinc-700">
-                        {ev.reference_number}
-                      </span>
-                    )}
-                  </div>
-
+                <div className="space-y-1.5 min-w-0 flex-1">
                   <button
                     type="button"
                     onClick={() => onSelectEvent(ev)}
-                    className="block text-left text-sm font-semibold text-zinc-900 hover:text-indigo-600 transition-colors cursor-pointer truncate max-w-full"
+                    className="block text-left text-sm font-medium text-zinc-900 hover:text-indigo-600 transition-colors cursor-pointer truncate max-w-full"
                   >
                     {ev.title}
                   </button>
+
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500">
+                    <span>{ev.category}</span>
+                    {ev.origin_type === "community" && ev.community && (
+                      <>
+                        <span className="text-zinc-300">·</span>
+                        <span className="capitalize">
+                          {ev.community.code} · {ev.community.scope}
+                        </span>
+                      </>
+                    )}
+                    {ev.origin_type === "department" && ev.department && (
+                      <>
+                        <span className="text-zinc-300">·</span>
+                        <span>Dept · {ev.department.code}</span>
+                      </>
+                    )}
+                    {ev.reference_number && (
+                      <>
+                        <span className="text-zinc-300">·</span>
+                        <span className="font-mono text-zinc-400">
+                          {ev.reference_number}
+                        </span>
+                      </>
+                    )}
+                  </div>
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
                     <span className="inline-flex items-center gap-1">
