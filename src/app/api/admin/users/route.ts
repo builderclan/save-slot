@@ -7,9 +7,15 @@ import { withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
 import { formatUser, formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
 import { CreateUserSchema } from "@/lib/validations";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, and, or, ilike, lt, type SQL } from "drizzle-orm";
+import { escapeLikePattern } from "@/lib/utils";
+import {
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+  parsePageLimit,
+} from "@/server/admin/cursor";
 
-export async function GET() {
+export async function GET(request?: Request) {
   try {
     const session = await getCurrentUser();
     if (!session) {
@@ -17,6 +23,56 @@ export async function GET() {
     }
     if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+    }
+
+    const searchParams = request ? new URL(request.url).searchParams : null;
+    const isPaginated = Boolean(
+      searchParams &&
+        (searchParams.has("limit") ||
+          searchParams.has("cursor") ||
+          searchParams.has("search") ||
+          searchParams.has("role")),
+    );
+    const limit = isPaginated
+      ? parsePageLimit(searchParams?.get("limit") ?? null, 20, 100)
+      : 500;
+    const cursorParam = searchParams?.get("cursor") ?? null;
+    const roleFilter = searchParams?.get("role") ?? "all";
+    const search = (searchParams?.get("search") ?? "").trim();
+
+    let cursorDate: Date | null = null;
+    let cursorId: string | null = null;
+    if (cursorParam) {
+      const decoded = decodeKeysetCursor(cursorParam);
+      const parsedDate = decoded ? new Date(decoded.v) : null;
+      if (!decoded || !parsedDate || Number.isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ error: "Invalid cursor" }, { status: 400 });
+      }
+      cursorDate = parsedDate;
+      cursorId = decoded.id;
+    }
+
+    const conditions: SQL[] = [];
+    if (roleFilter && roleFilter !== "all") {
+      conditions.push(eq(users.role, roleFilter));
+    }
+    if (search) {
+      const pattern = `%${escapeLikePattern(search)}%`;
+      const searchOr = or(
+        ilike(users.fullName, pattern),
+        ilike(users.email, pattern),
+        ilike(users.designation, pattern),
+        ilike(departments.code, pattern),
+        ilike(departments.name, pattern),
+      );
+      if (searchOr) conditions.push(searchOr);
+    }
+    if (cursorDate && cursorId) {
+      const cursorClause = or(
+        lt(users.createdAt, cursorDate),
+        and(eq(users.createdAt, cursorDate), lt(users.id, cursorId)),
+      );
+      if (cursorClause) conditions.push(cursorClause);
     }
 
     const rows = await withDbRetry((client) => {
@@ -34,7 +90,7 @@ export async function GET() {
         .groupBy(communityMembers.userId)
         .as("user_memberships");
 
-      return client
+      const baseQuery = client
         .select({
           id: users.id,
           email: users.email,
@@ -54,13 +110,36 @@ export async function GET() {
         })
         .from(users)
         .leftJoin(departments, eq(departments.id, users.departmentId))
-        .leftJoin(memberSubquery, eq(memberSubquery.userId, users.id))
-        .orderBy(desc(users.createdAt))
-        .limit(500);
+        .leftJoin(memberSubquery, eq(memberSubquery.userId, users.id));
+
+      if (conditions.length > 0) {
+        return baseQuery
+          .where(and(...conditions))
+          .orderBy(desc(users.createdAt), desc(users.id))
+          .limit(isPaginated ? limit + 1 : limit);
+      }
+
+      return baseQuery
+        .orderBy(desc(users.createdAt), desc(users.id))
+        .limit(isPaginated ? limit + 1 : limit);
     });
 
+    const hasMore = isPaginated && rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const lastRow = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && lastRow && lastRow.createdAt
+        ? encodeKeysetCursor({
+            v:
+              lastRow.createdAt instanceof Date
+                ? lastRow.createdAt.toISOString()
+                : String(lastRow.createdAt),
+            id: lastRow.id,
+          })
+        : null;
+
     return NextResponse.json(
-      { users: rows.map(formatAdminUser) },
+      { users: pageRows.map(formatAdminUser), nextCursor, hasMore },
       { headers: PRIVATE_NO_STORE_HEADERS }
     );
   } catch (err: unknown) {

@@ -16,21 +16,26 @@ import {
 import type {
   AdminCommunityRow,
   AdminUserRow,
-  CampusEvent,
   CollegeSettings,
   Department,
   Venue,
 } from "@/types/database";
 import type { AdminTab } from "./admin-metrics-row";
 import { AdminRefreshButton } from "./admin-refresh-button";
+import type {
+  AdminEventSummary,
+  AdminSystemSummary,
+} from "../utils/event-archive";
 
 interface AdminOverviewViewProps {
   departments: Department[];
   communities: AdminCommunityRow[];
   users: AdminUserRow[];
   venues: Venue[];
-  allEvents: CampusEvent[];
+  systemSummary?: AdminSystemSummary | null;
+  eventSummary?: AdminEventSummary | null;
   publishedCount: number;
+  activePublishedCount?: number;
   archivedCount: number;
   settings: CollegeSettings | null;
   onNavigateTab: (
@@ -47,20 +52,15 @@ interface AdminOverviewViewProps {
   isRefreshing?: boolean;
 }
 
-const ATTENTION_EVENT_STATUSES = new Set([
-  "needs_reschedule",
-  "pending_stage2",
-  "pending_executive",
-  "pending_report_verification",
-]);
-
 export function AdminOverviewView({
   departments,
   communities,
   users,
   venues,
-  allEvents,
+  systemSummary = null,
+  eventSummary = null,
   publishedCount,
+  activePublishedCount,
   archivedCount,
   settings,
   onNavigateTab,
@@ -92,41 +92,58 @@ export function AdminOverviewView({
     [communities],
   );
 
-  const rescheduleCount = useMemo(
-    () => allEvents.filter((e) => e.status === "needs_reschedule").length,
-    [allEvents],
-  );
+  const rescheduleCount = eventSummary ? eventSummary.needsReschedule : 0;
 
-  const pendingCount = useMemo(
-    () =>
-      allEvents.filter(
-        (e) =>
-          e.status !== "needs_reschedule" &&
-          ATTENTION_EVENT_STATUSES.has(e.status),
-      ).length,
-    [allEvents],
-  );
+  const pendingCount = eventSummary
+    ? Math.max(0, eventSummary.pending - eventSummary.needsReschedule)
+    : 0;
 
+  const activeDeptsCount = systemSummary
+    ? systemSummary.departments.active
+    : departments.filter((d) => d.is_active !== false).length;
+  const unassignedDeptsCount = systemSummary
+    ? systemSummary.departments.unassigned
+    : unassignedDepts.length;
+  const totalCommsCount = systemSummary
+    ? systemSummary.communities.total
+    : communities.length;
+  const incompleteCommsCount = systemSummary
+    ? systemSummary.communities.incomplete
+    : incompleteComms.length;
   const inactiveVenuesCount = useMemo(
-    () => venues.filter((v) => v.is_active === false).length,
-    [venues],
+    () =>
+      systemSummary
+        ? systemSummary.venues.inactive
+        : venues.filter((v) => v.is_active === false).length,
+    [venues, systemSummary],
   );
 
   const attentionCount =
-    (unassignedDepts.length > 0 ? 1 : 0) +
-    (incompleteComms.length > 0 ? 1 : 0) +
+    (unassignedDeptsCount > 0 ? 1 : 0) +
+    (incompleteCommsCount > 0 ? 1 : 0) +
     (rescheduleCount > 0 || pendingCount > 0 ? 1 : 0) +
     (inactiveVenuesCount > 0 ? 1 : 0);
 
   const activeVenuesCount = useMemo(
-    () => venues.filter((v) => v.is_active !== false).length,
-    [venues],
+    () =>
+      systemSummary
+        ? systemSummary.venues.active
+        : venues.filter((v) => v.is_active !== false).length,
+    [venues, systemSummary],
   );
   const activeUsersCount = useMemo(
-    () => users.filter((u) => u.is_active !== false).length,
-    [users],
+    () =>
+      systemSummary
+        ? systemSummary.users.active
+        : users.filter((u) => u.is_active !== false).length,
+    [users, systemSummary],
   );
-  const activeUpcomingPublished = Math.max(0, publishedCount - archivedCount);
+  const openTimeLabel =
+    systemSummary?.settings.campusOpenTime ?? settings?.campus_open_time ?? null;
+  const closeTimeLabel =
+    systemSummary?.settings.campusCloseTime ?? settings?.campus_close_time ?? null;
+  const activeUpcomingPublished =
+    activePublishedCount ?? Math.max(0, publishedCount - archivedCount);
 
   const quickActions = [
     {
@@ -161,14 +178,14 @@ export function AdminOverviewView({
     {
       id: "departments",
       label: "Departments",
-      detail: `${departments.filter((d) => d.is_active !== false).length} active`,
+      detail: `${activeDeptsCount} active`,
       icon: Building2,
       iconClass: "text-teal-600",
     },
     {
       id: "communities",
       label: "Communities",
-      detail: `${communities.length} total`,
+      detail: `${totalCommsCount} total`,
       icon: Compass,
       iconClass: "text-indigo-600",
     },
@@ -197,8 +214,8 @@ export function AdminOverviewView({
       id: "settings",
       label: "College Settings",
       detail:
-        settings?.campus_open_time && settings?.campus_close_time
-          ? `${settings.campus_open_time}–${settings.campus_close_time}`
+        openTimeLabel && closeTimeLabel
+          ? `${openTimeLabel}–${closeTimeLabel}`
           : "Letterhead & hours",
       icon: Settings,
       iconClass: "text-amber-600",
@@ -255,7 +272,7 @@ export function AdminOverviewView({
             </div>
           ) : (
             <div className="rounded-xl border border-zinc-200/80 bg-white divide-y divide-zinc-100 overflow-hidden">
-              {unassignedDepts.length > 0 && (
+              {unassignedDeptsCount > 0 && (
                 <div className="px-4 py-3.5 flex flex-col gap-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
@@ -265,8 +282,8 @@ export function AdminOverviewView({
                       />
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-zinc-900">
-                          {unassignedDepts.length}{" "}
-                          {unassignedDepts.length === 1
+                          {unassignedDeptsCount}{" "}
+                          {unassignedDeptsCount === 1
                             ? "department"
                             : "departments"}{" "}
                           missing an HOD
@@ -285,23 +302,25 @@ export function AdminOverviewView({
                       <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 pl-7">
-                    {unassignedDepts.slice(0, 6).map((dept) => (
-                      <button
-                        key={dept.id}
-                        type="button"
-                        onClick={() => onSelectDepartment(dept.id)}
-                        className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                      >
-                        <span>{dept.code || dept.name}</span>
-                        <ChevronRight className="w-3 h-3 text-zinc-400" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
+                  {unassignedDepts.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pl-7">
+                      {unassignedDepts.slice(0, 6).map((dept) => (
+                        <button
+                          key={dept.id}
+                          type="button"
+                          onClick={() => onSelectDepartment(dept.id)}
+                          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                        >
+                          <span>{dept.code || dept.name}</span>
+                          <ChevronRight className="w-3 h-3 text-zinc-400" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
-              {incompleteComms.length > 0 && (
+              {incompleteCommsCount > 0 && (
                 <div className="px-4 py-3.5 flex flex-col gap-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
@@ -311,8 +330,8 @@ export function AdminOverviewView({
                       />
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-zinc-900">
-                          {incompleteComms.length}{" "}
-                          {incompleteComms.length === 1
+                          {incompleteCommsCount}{" "}
+                          {incompleteCommsCount === 1
                             ? "community"
                             : "communities"}{" "}
                           missing a Lead or FIC
@@ -331,19 +350,21 @@ export function AdminOverviewView({
                       <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 pl-7">
-                    {incompleteComms.slice(0, 6).map((comm) => (
-                      <button
-                        key={comm.id}
-                        type="button"
-                        onClick={() => onSelectCommunity(comm.id)}
-                        className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                      >
-                        <span>{comm.name}</span>
-                        <ChevronRight className="w-3 h-3 text-zinc-400" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
+                  {incompleteComms.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pl-7">
+                      {incompleteComms.slice(0, 6).map((comm) => (
+                        <button
+                          key={comm.id}
+                          type="button"
+                          onClick={() => onSelectCommunity(comm.id)}
+                          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-lg border border-zinc-200/90 bg-zinc-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 hover:text-indigo-700 text-xs font-medium text-zinc-700 transition-colors active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                        >
+                          <span>{comm.name}</span>
+                          <ChevronRight className="w-3 h-3 text-zinc-400" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

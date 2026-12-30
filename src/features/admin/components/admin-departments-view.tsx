@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,9 +15,15 @@ import {
 } from "lucide-react";
 import type { Department } from "@/types/database";
 import { AdminRefreshButton } from "./admin-refresh-button";
+import { AdminPaginationFooter } from "./admin-pagination-footer";
 
 interface AdminDepartmentsViewProps {
   departments: Department[];
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
+  onFiltersChange?: (query: { search: string }) => void;
   onAddDepartmentClick: () => void;
   onSelectDepartment?: (departmentId: string) => void;
   onEditDepartmentClick?: (department: Department) => void;
@@ -67,6 +73,11 @@ function AuthorityCell({ dept }: { dept: Department }) {
 
 export function AdminDepartmentsView({
   departments,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
+  onFiltersChange,
   onAddDepartmentClick,
   onSelectDepartment,
   onRefresh,
@@ -74,6 +85,24 @@ export function AdminDepartmentsView({
 }: AdminDepartmentsViewProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
+  const didMountFiltersRef = useRef(false);
+  const onFiltersChangeRef = useRef(onFiltersChange);
+  useEffect(() => {
+    onFiltersChangeRef.current = onFiltersChange;
+  }, [onFiltersChange]);
+
+  useEffect(() => {
+    if (!didMountFiltersRef.current) {
+      didMountFiltersRef.current = true;
+      return;
+    }
+    const handler = onFiltersChangeRef.current;
+    if (!handler) return;
+    const timer = setTimeout(() => {
+      handler({ search: searchQuery.trim() });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const openDepartment = (departmentId: string) => {
     if (onSelectDepartment) {
@@ -89,6 +118,7 @@ export function AdminDepartmentsView({
   const trimmedQuery = searchQuery.trim();
 
   const filteredDepartments = useMemo(() => {
+    if (onFiltersChange) return departments;
     if (!trimmedQuery) return departments;
     const q = trimmedQuery.toLowerCase();
     return departments.filter(
@@ -98,7 +128,7 @@ export function AdminDepartmentsView({
         (d.hod?.full_name || "").toLowerCase().includes(q) ||
         (d.acting_hod?.full_name || "").toLowerCase().includes(q)
     );
-  }, [departments, trimmedQuery]);
+  }, [departments, trimmedQuery, onFiltersChange]);
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white relative">
@@ -368,6 +398,13 @@ export function AdminDepartmentsView({
                   </tbody>
                 </table>
               </div>
+              <AdminPaginationFooter
+                loadedCount={filteredDepartments.length}
+                totalCount={!trimmedQuery ? totalCount : null}
+                hasMore={hasMore}
+                isLoadingMore={isLoadingMore}
+                onLoadMore={onLoadMore}
+              />
             </>
           )}
         </div>

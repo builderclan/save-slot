@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,9 +18,18 @@ import {
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, CommunityScope } from "@/types/database";
 import { AdminRefreshButton } from "./admin-refresh-button";
+import { AdminPaginationFooter } from "./admin-pagination-footer";
 
 interface AdminCommunitiesViewProps {
   communities: AdminCommunityRow[];
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
+  onFiltersChange?: (query: {
+    search: string;
+    scope: "all" | "internal" | "external";
+  }) => void;
   onAddCommunityClick: () => void;
   onSelectCommunity?: (communityId: string) => void;
   onEditCommunityClick?: (community: AdminCommunityRow) => void;
@@ -52,6 +61,11 @@ function ScopeBadge({ scope }: { scope: CommunityScope }) {
 
 export function AdminCommunitiesView({
   communities,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
+  onFiltersChange,
   onAddCommunityClick,
   onSelectCommunity,
   onRefresh,
@@ -60,6 +74,24 @@ export function AdminCommunitiesView({
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [scopeFilter, setScopeFilter] = useState<"all" | CommunityScope>("all");
+  const didMountFiltersRef = useRef(false);
+  const onFiltersChangeRef = useRef(onFiltersChange);
+  useEffect(() => {
+    onFiltersChangeRef.current = onFiltersChange;
+  }, [onFiltersChange]);
+
+  useEffect(() => {
+    if (!didMountFiltersRef.current) {
+      didMountFiltersRef.current = true;
+      return;
+    }
+    const handler = onFiltersChangeRef.current;
+    if (!handler) return;
+    const timer = setTimeout(() => {
+      handler({ search: searchQuery.trim(), scope: scopeFilter });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery, scopeFilter]);
 
   const openCommunity = (communityId: string) => {
     if (onSelectCommunity) {
@@ -76,6 +108,7 @@ export function AdminCommunitiesView({
   const hasActiveFilters = Boolean(trimmedQuery) || scopeFilter !== "all";
 
   const filteredCommunities = useMemo(() => {
+    if (onFiltersChange) return communities;
     const q = trimmedQuery.toLowerCase();
     return communities.filter((c) => {
       if (scopeFilter !== "all" && c.scope !== scopeFilter) return false;
@@ -88,7 +121,7 @@ export function AdminCommunitiesView({
         (c.fic_names || []).some((n) => n.toLowerCase().includes(q))
       );
     });
-  }, [communities, trimmedQuery, scopeFilter]);
+  }, [communities, trimmedQuery, scopeFilter, onFiltersChange]);
 
   const scopeOptions = useMemo(() => {
     let internalCount = 0;
@@ -434,6 +467,13 @@ export function AdminCommunitiesView({
                   </tbody>
                 </table>
               </div>
+              <AdminPaginationFooter
+                loadedCount={filteredCommunities.length}
+                totalCount={!hasActiveFilters ? totalCount : null}
+                hasMore={hasMore}
+                isLoadingMore={isLoadingMore}
+                onLoadMore={onLoadMore}
+              />
             </>
           )}
         </div>

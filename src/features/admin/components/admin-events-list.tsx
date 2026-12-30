@@ -1,327 +1,365 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { Clock, ExternalLink, Eye, MapPin, Trash2 } from "lucide-react";
+import { AlertCircle, ExternalLink, Eye, MapPin, Trash2 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
-
-export type AdminEventSortField = "title" | "club" | "venue" | "time";
+import { StatusBadge, type StatusType } from "@/components/ui/status-badge";
+import { isAdminArchivedEvent } from "../utils/event-archive";
 
 export interface AdminEventsListProps {
   events: CampusEvent[];
-  onDeleteEvent: (eventId: string) => void;
+  onDeleteEvent: (event: CampusEvent) => void;
   onPreviewEvent?: (event: CampusEvent) => void;
   actionInProgress?: string | null;
-  sortField: AdminEventSortField;
-  sortDirection: "asc" | "desc";
-  onSort: (field: AdminEventSortField) => void;
-  renderSortIndicator: (field: AdminEventSortField) => ReactNode;
+  nowTimestamp?: number;
+  hideSectionHeader?: boolean;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  draft: "Draft",
-  pending_fic: "Pending FIC",
-  pending_stage2: "Pending HOD",
-  pending_executive: "Pending Executive",
-  needs_reschedule: "Needs Reschedule",
-  pending_report_verification: "Pending Report",
-  published: "Published",
-  completed: "Completed",
-  rejected: "Declined",
-  cancelled: "Cancelled",
-};
+type AdminEventGroup = "attention" | "upcoming" | "archive";
 
-function formatEventStatus(status: string): string {
-  return STATUS_LABELS[status] ?? status.replace(/_/g, " ");
+function getAdminStatusMeta(ev: CampusEvent): {
+  status: StatusType;
+  label: string;
+} {
+  switch (ev.status) {
+    case "published":
+      return { status: "published", label: "Live" };
+    case "pending_stage2":
+      return { status: "pending_stage2", label: "Stage 2 review" };
+    case "pending_executive":
+      return { status: "pending_executive", label: "Executive review" };
+    case "needs_reschedule":
+      return { status: "needs_reschedule", label: "Reschedule needed" };
+    case "pending_report_verification":
+      return { status: "pending_report_verification", label: "Report verifying" };
+    case "completed":
+      return { status: "completed", label: "Completed" };
+    case "rejected":
+      return { status: "rejected", label: "Declined" };
+    case "cancelled":
+      return { status: "cancelled", label: "Cancelled" };
+    case "draft":
+    default:
+      return { status: "draft", label: "Draft" };
+  }
 }
 
-function getStatusBadgeClass(status: string): string {
-  if (status === "published" || status === "completed") {
-    return "bg-emerald-50 border-emerald-200/80 text-emerald-800";
+function getAdminEventGroup(
+  ev: CampusEvent,
+  nowTimestamp: number,
+): AdminEventGroup {
+  if (isAdminArchivedEvent(ev, nowTimestamp)) {
+    return "archive";
   }
   if (
-    status === "pending_stage2" ||
-    status === "pending_executive" ||
-    status === "needs_reschedule" ||
-    status === "pending_report_verification"
+    ev.status === "needs_reschedule" ||
+    ev.status === "pending_report_verification"
   ) {
-    return "bg-amber-50 border-amber-200/80 text-amber-800";
+    return "attention";
   }
-  return "bg-rose-50 border-rose-200/80 text-rose-800";
+  return "upcoming";
 }
+
+function getHostName(ev: CampusEvent): string {
+  if (ev.origin_type === "department") {
+    return ev.department?.name || "Department";
+  }
+  if (ev.origin_type === "college") {
+    return "College-wide";
+  }
+  return ev.community?.name || "Campus Community";
+}
+
+function getBlockerHint(ev: CampusEvent): string | null {
+  if (ev.status === "pending_executive") {
+    return "Waiting on: Principal / VP";
+  }
+  if (ev.status === "pending_stage2") {
+    return "Waiting on: Host review";
+  }
+  if (ev.status === "pending_report_verification") {
+    return "Waiting on report verification";
+  }
+  if (ev.status === "needs_reschedule") {
+    return "Action needed: reschedule slot";
+  }
+  return null;
+}
+
+const SECTION_META: Record<
+  AdminEventGroup,
+  {
+    label: string;
+    dotClass: string;
+    titleClass: string;
+    countClass: string;
+    barClass: string;
+  }
+> = {
+  upcoming: {
+    label: "Live & upcoming",
+    dotClass: "bg-emerald-500",
+    titleClass: "text-zinc-800",
+    countClass: "bg-zinc-200/80 text-zinc-700",
+    barClass: "bg-zinc-100/90 border-y border-zinc-200/90",
+  },
+  attention: {
+    label: "Awaiting report / reschedule",
+    dotClass: "bg-amber-500",
+    titleClass: "text-amber-900",
+    countClass: "bg-amber-100/80 text-amber-800",
+    barClass: "bg-amber-50/60 border-y border-amber-200/70",
+  },
+  archive: {
+    label: "Past & archived",
+    dotClass: "bg-zinc-400",
+    titleClass: "text-zinc-600",
+    countClass: "bg-zinc-200/70 text-zinc-600",
+    barClass: "bg-zinc-100/70 border-y border-zinc-200/80",
+  },
+};
+
+const GROUP_ORDER: AdminEventGroup[] = ["upcoming", "attention", "archive"];
 
 export function AdminEventsList({
   events,
   onDeleteEvent,
   onPreviewEvent,
   actionInProgress,
-  sortField,
-  sortDirection,
-  onSort,
-  renderSortIndicator,
+  nowTimestamp = 0,
+  hideSectionHeader = false,
 }: AdminEventsListProps) {
-  return (
-    <>
-      {/* MOBILE FULL-SCREEN DATE-RAIL LIST (< lg) */}
-      <div className="lg:hidden divide-y divide-zinc-100 bg-white">
-        {events.map((ev) => {
-          const eventDate = parseISO(ev.start_time);
-          return (
-            <div
-              key={ev.id}
-              className="w-full text-left px-4 py-3.5 active:bg-slate-100/70 transition-colors flex items-center gap-3.5 group"
-            >
-              {/* Left Date Block */}
-              <div className="w-11 shrink-0 flex flex-col items-center justify-center rounded-xl bg-zinc-100/80 border border-zinc-200/70 py-1.5 group-hover:bg-indigo-50/70 group-hover:border-indigo-200/80 transition-colors">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 group-hover:text-indigo-600 transition-colors leading-none">
-                  {format(eventDate, "MMM")}
-                </span>
-                <span className="text-base font-bold text-zinc-900 group-hover:text-indigo-700 transition-colors tabular-nums leading-tight my-0.5">
-                  {format(eventDate, "d")}
-                </span>
-                <span className="text-[10px] font-medium text-zinc-400 leading-none">
-                  {format(eventDate, "EEE")}
-                </span>
-              </div>
+  const renderRow = (ev: CampusEvent) => {
+    const startDate = parseISO(ev.start_time);
+    const endDate = ev.end_time ? parseISO(ev.end_time) : null;
+    const venueName = ev.venue?.name || ev.location_name;
+    const venueCapacity = ev.venue?.capacity;
+    const hostName = getHostName(ev);
+    const statusMeta = getAdminStatusMeta(ev);
+    const blockerHint = getBlockerHint(ev);
+    const isUrgent =
+      ev.status === "needs_reschedule" ||
+      ev.status === "rejected" ||
+      ev.status === "pending_report_verification";
+    const canViewPublic =
+      ev.status === "published" || ev.status === "completed";
+    const canDelete = ev.status === "draft" || ev.status === "rejected";
 
-              {/* Center Event Details */}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                  <span className="text-[11px] font-medium text-zinc-500 truncate max-w-[130px]">
-                    {ev.community?.name || "Campus Community"}
-                  </span>
-                  <CategoryBadge category={ev.category} size="sm" showDot />
-                  <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getStatusBadgeClass(ev.status)}`}
-                  >
-                    {formatEventStatus(ev.status)}
-                  </span>
-                </div>
-                <h4 className="text-xs font-semibold text-zinc-900 leading-snug line-clamp-1">
-                  {onPreviewEvent ? (
-                    <button
-                      type="button"
-                      onClick={() => onPreviewEvent(ev)}
-                      className="text-left hover:text-indigo-600 group-hover:text-indigo-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
-                    >
-                      {ev.title}
-                    </button>
-                  ) : (
-                    ev.title
-                  )}
-                </h4>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500">
-                  <span className="inline-flex items-center gap-1 text-zinc-600 whitespace-nowrap tabular-nums">
-                    <Clock className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
-                    <span>{format(eventDate, "h:mm a")}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-zinc-500 truncate max-w-[140px]">
-                    <MapPin className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{ev.venue?.name || ev.location_name}</span>
-                  </span>
-                </div>
-              </div>
+    return (
+      <div
+        key={ev.id}
+        onClick={(e) => {
+          if (!onPreviewEvent) return;
+          const target = e.target as HTMLElement;
+          if (target.closest('button, a, [role="menu"], [role="menuitem"]')) {
+            return;
+          }
+          onPreviewEvent(ev);
+        }}
+        className={`px-4 py-3.5 sm:px-6 sm:py-4 flex items-start sm:items-center gap-3.5 sm:gap-4 hover:bg-zinc-50/70 active:bg-zinc-100/70 transition-colors ${
+          onPreviewEvent ? "cursor-pointer" : ""
+        }`}
+      >
+        {/* Left Date Rail (matches Lead workspace) */}
+        <div
+          className={`w-11 shrink-0 text-center rounded-lg py-1.5 border tabular-nums ${
+            isUrgent
+              ? "bg-rose-50/70 border-rose-200/80 text-rose-700"
+              : "bg-zinc-50 border-zinc-200/80 text-zinc-700"
+          }`}
+        >
+          <div
+            className={`text-[10px] font-semibold uppercase tracking-wide leading-none ${
+              isUrgent ? "text-rose-600" : "text-zinc-500"
+            }`}
+          >
+            {format(startDate, "MMM")}
+          </div>
+          <div className="text-base font-bold leading-tight mt-0.5">
+            {format(startDate, "d")}
+          </div>
+        </div>
 
-              {/* Actions */}
-              <div className="shrink-0 flex items-center gap-1.5">
-                {onPreviewEvent && (
-                  <button
-                    type="button"
-                    onClick={() => onPreviewEvent(ev)}
-                    aria-label={`Preview ${ev.title}`}
-                    className="w-11 h-11 flex items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-500 hover:text-indigo-600 hover:bg-zinc-50 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                  >
-                    <Eye className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                )}
-                {(ev.status === "draft" || ev.status === "rejected") && (
-                  <button
-                    type="button"
-                    disabled={actionInProgress === ev.id}
-                    onClick={() => onDeleteEvent(ev.id)}
-                    aria-label={`Delete ${ev.title}`}
-                    className="w-11 h-11 flex items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-[0.98] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
-                  >
-                    <Trash2 className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
+        {/* Center Details Stack */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0">
+            {onPreviewEvent ? (
+              <button
+                type="button"
+                onClick={() => onPreviewEvent(ev)}
+                className="text-left text-sm font-semibold text-zinc-900 hover:text-indigo-600 transition-colors truncate cursor-pointer focus-visible:outline-none focus-visible:underline"
+              >
+                {ev.title}
+              </button>
+            ) : (
+              <span className="text-sm font-semibold text-zinc-900 truncate">
+                {ev.title}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-zinc-500 tabular-nums">
+            <span className="whitespace-nowrap">
+              {format(startDate, "h:mm a")}
+              {endDate ? ` – ${format(endDate, "h:mm a")}` : ""}
+            </span>
+            <span className="inline-flex items-center gap-1 min-w-0 truncate max-w-[220px]">
+              <MapPin className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {venueName}
+                {venueCapacity ? ` (${venueCapacity})` : ""}
+              </span>
+            </span>
+            <span className="text-zinc-400">·</span>
+            <span className="truncate max-w-[180px] text-zinc-600">{hostName}</span>
+            <span className="text-zinc-400">{ev.category}</span>
+            {ev.reference_number && (
+              <span className="text-zinc-400 font-mono text-[11px]">
+                {ev.reference_number}
+              </span>
+            )}
+          </div>
+
+          {blockerHint && (
+            <p className="mt-1 text-[11px] font-medium text-amber-700">
+              {blockerHint}
+            </p>
+          )}
+
+          {ev.status === "rejected" && ev.rejection_reason && (
+            <div className="mt-1.5 inline-flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50/70 border border-rose-200/70 text-[11px] text-rose-700 max-w-xl">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="line-clamp-2">{ev.rejection_reason}</span>
             </div>
+          )}
+
+          {/* Mobile status dot row */}
+          <div className="mt-1.5 sm:hidden">
+            <StatusBadge
+              status={statusMeta.status}
+              label={statusMeta.label}
+              variant="dot"
+              size="xs"
+            />
+          </div>
+        </div>
+
+        {/* Right Status Dot + Quiet Actions */}
+        <div className="shrink-0 flex items-center gap-2 sm:gap-3">
+          <div className="hidden sm:block">
+            <StatusBadge
+              status={statusMeta.status}
+              label={statusMeta.label}
+              variant="dot"
+              size="sm"
+            />
+          </div>
+
+          <div className="flex items-center gap-1">
+            {onPreviewEvent && (
+              <button
+                type="button"
+                onClick={() => onPreviewEvent(ev)}
+                aria-label={`View ${ev.title}`}
+                title="View event"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+              >
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            {canViewPublic && (
+              <Link
+                href={`/events/${ev.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open public page for ${ev.title}`}
+                title="Open public page"
+                className="hidden sm:flex w-8 h-8 items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                disabled={actionInProgress === ev.id}
+                onClick={() => onDeleteEvent(ev)}
+                aria-label={`Delete ${ev.title}`}
+                title="Delete event"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 active:scale-[0.98] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Group rows cleanly when mixed groups are present
+  const grouped: Record<AdminEventGroup, CampusEvent[]> = {
+    attention: [],
+    upcoming: [],
+    archive: [],
+  };
+  for (const ev of events) {
+    grouped[getAdminEventGroup(ev, nowTimestamp)].push(ev);
+  }
+  const activeGroups = GROUP_ORDER.filter((g) => grouped[g].length > 0);
+
+  if (hideSectionHeader) {
+    return (
+      <div className="divide-y divide-zinc-100 bg-white">
+        {events.map(renderRow)}
+      </div>
+    );
+  }
+
+  if (activeGroups.length <= 1) {
+    return (
+      <div className="bg-white divide-y divide-zinc-100">
+        {events.map(renderRow)}
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white pb-4">
+      <div>
+        {activeGroups.map((group, idx) => {
+          const items = grouped[group];
+          const meta = SECTION_META[group];
+          return (
+            <section key={group} className={idx > 0 ? "mt-2" : ""}>
+              <div
+                className={`px-4 py-2.5 sm:px-6 flex items-center justify-between gap-2 ${meta.barClass}`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={`text-[11px] font-bold uppercase tracking-wider truncate ${meta.titleClass}`}
+                  >
+                    {meta.label}
+                  </span>
+                </div>
+                <span
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums shrink-0 ${meta.countClass}`}
+                >
+                  {items.length}
+                </span>
+              </div>
+              <div className="divide-y divide-zinc-100">
+                {items.map(renderRow)}
+              </div>
+            </section>
           );
         })}
       </div>
-
-      {/* DESKTOP TABLE VIEW (lg+) */}
-      <div className="hidden lg:block overflow-x-auto">
-        <table className="w-full table-fixed text-left text-xs text-zinc-700">
-          <thead className="text-zinc-500 text-[11px] font-semibold tracking-wide border-b border-zinc-200/80 select-none">
-            <tr>
-              <th
-                scope="col"
-                aria-sort={sortField === "title" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
-                className="w-[24%] lg:w-[26%] py-3.5 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 transition-colors group/th"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSort("title")}
-                  className="w-full flex items-center gap-1.5 text-left cursor-pointer hover:text-zinc-900 focus-visible:outline-none focus-visible:text-indigo-600"
-                >
-                  <span>Event</span>
-                  {renderSortIndicator("title")}
-                </button>
-              </th>
-              <th scope="col" className="w-24 lg:w-28 py-3.5 px-4 whitespace-nowrap">
-                Type
-              </th>
-              <th
-                scope="col"
-                aria-sort={sortField === "club" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
-                className="w-[16%] py-3.5 px-4 transition-colors group/th whitespace-nowrap"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSort("club")}
-                  className="w-full flex items-center gap-1.5 text-left cursor-pointer hover:text-zinc-900 focus-visible:outline-none focus-visible:text-indigo-600"
-                >
-                  <span>Host Club</span>
-                  {renderSortIndicator("club")}
-                </button>
-              </th>
-              <th
-                scope="col"
-                aria-sort={sortField === "venue" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
-                className="w-[15%] py-3.5 px-4 transition-colors group/th whitespace-nowrap"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSort("venue")}
-                  className="w-full flex items-center gap-1.5 text-left cursor-pointer hover:text-zinc-900 focus-visible:outline-none focus-visible:text-indigo-600"
-                >
-                  <span>Venue</span>
-                  {renderSortIndicator("venue")}
-                </button>
-              </th>
-              <th
-                scope="col"
-                aria-sort={sortField === "time" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
-                className="w-32 lg:w-36 py-3.5 px-4 transition-colors group/th whitespace-nowrap"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSort("time")}
-                  className="w-full flex items-center gap-1.5 text-left cursor-pointer hover:text-zinc-900 focus-visible:outline-none focus-visible:text-indigo-600"
-                >
-                  <span>Date &amp; Time</span>
-                  {renderSortIndicator("time")}
-                </button>
-              </th>
-              <th scope="col" className="w-32 lg:w-36 py-3.5 px-4 whitespace-nowrap">
-                Status
-              </th>
-              <th
-                scope="col"
-                className="w-40 py-3.5 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right whitespace-nowrap"
-              >
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {events.map((ev) => {
-              const eventDate = parseISO(ev.start_time);
-              return (
-                <tr key={ev.id} className="hover:bg-zinc-50/70 transition-colors group">
-                  <td className="py-4.5 px-4 first:pl-6 md:first:pl-10 lg:first:pl-12 min-w-0">
-                    {onPreviewEvent ? (
-                      <button
-                        type="button"
-                        onClick={() => onPreviewEvent(ev)}
-                        className="block w-full text-left font-semibold text-zinc-900 truncate group-hover:text-indigo-600 transition-colors cursor-pointer focus-visible:outline-none focus-visible:underline"
-                      >
-                        {ev.title}
-                      </button>
-                    ) : (
-                      <span className="block font-semibold text-zinc-900 truncate">
-                        {ev.title}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-4.5 px-4 whitespace-nowrap">
-                    <CategoryBadge category={ev.category} size="sm" showDot />
-                  </td>
-                  <td className="py-4.5 px-4 text-zinc-600 font-medium min-w-0">
-                    <span className="block truncate">
-                      {ev.community?.name || "Campus Community"}
-                    </span>
-                  </td>
-                  <td className="py-4.5 px-4 text-zinc-600 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{ev.venue?.name || ev.location_name}</span>
-                    </div>
-                  </td>
-                  <td className="py-4.5 px-4 text-zinc-600 whitespace-nowrap tabular-nums">
-                    <div className="flex flex-col">
-                      <span className="font-medium text-zinc-900">
-                        {format(eventDate, "MMM d, yyyy")}
-                      </span>
-                      <span className="text-[11px] text-zinc-400 mt-0.5">
-                        {format(eventDate, "h:mm a")}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-4.5 px-4 whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getStatusBadgeClass(ev.status)}`}
-                    >
-                      {formatEventStatus(ev.status)}
-                    </span>
-                  </td>
-                  <td className="py-4.5 px-4 last:pr-6 md:last:pr-10 lg:last:pr-12 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {onPreviewEvent && (
-                        <button
-                          type="button"
-                          onClick={() => onPreviewEvent(ev)}
-                          className="p-1.5 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-500 hover:text-indigo-600 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                          title="Preview Event"
-                          aria-label={`Preview ${ev.title}`}
-                        >
-                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                      {ev.status === "published" && (
-                        <Link
-                          href="/"
-                          className="p-1.5 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                          title="View on Notice Board"
-                          aria-label={`View ${ev.title} on Notice Board`}
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                        </Link>
-                      )}
-                      {(ev.status === "draft" || ev.status === "rejected") && (
-                        <button
-                          type="button"
-                          disabled={actionInProgress === ev.id}
-                          onClick={() => onDeleteEvent(ev.id)}
-                          className="p-1.5 rounded-lg border border-zinc-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
-                          title="Delete Event"
-                          aria-label={`Delete ${ev.title}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
+    </div>
   );
 }

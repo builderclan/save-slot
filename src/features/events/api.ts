@@ -17,6 +17,9 @@ export interface GetEventsParams {
   origin_type?: string;
   department_id?: string;
   search?: string;
+  startDate?: string;
+  endDate?: string;
+  sort?: "asc" | "desc";
   limit?: number;
   offset?: number;
 }

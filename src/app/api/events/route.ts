@@ -18,6 +18,7 @@ import {
   or,
   ilike,
   asc,
+  desc,
   gte,
   lte,
   getTableColumns,
@@ -41,6 +42,7 @@ export async function GET(request: Request) {
     const search = searchParams.get("search");
     const startDateParam = searchParams.get("startDate");
     const endDateParam = searchParams.get("endDate");
+    const sortParam = searchParams.get("sort");
     const requestedStatus = searchParams.get("status") || "published";
 
     // Access control: Only admins & principals can view non-published (pending, draft, rejected) events
@@ -180,7 +182,9 @@ export async function GET(request: Request) {
         .leftJoin(creators, eq(creators.id, events.createdBy))
         .leftJoin(reviewers, eq(reviewers.id, events.reviewedBy))
         .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .orderBy(asc(events.startTime))
+        .orderBy(
+          sortParam === "desc" ? desc(events.startTime) : asc(events.startTime),
+        )
         .limit(limit)
         .offset(offset),
     );
