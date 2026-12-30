@@ -28,9 +28,80 @@ export interface CollegeCollisionItem {
   end_time: string;
 }
 
+export interface PrincipalSummaryResponse {
+  inbox: number;
+  reports: number;
+  masterScheduleActive: number;
+  masterScheduleAll: number;
+  history: number;
+  departments: number;
+  communities: number;
+}
+
 export const principalApi = {
   getQueue(): Promise<PrincipalQueueResponse> {
     return apiClient.get<PrincipalQueueResponse>("/api/principal/queue");
+  },
+
+  getSummary(): Promise<PrincipalSummaryResponse> {
+    return apiClient.get<PrincipalSummaryResponse>("/api/principal/summary");
+  },
+
+  getEvents(params?: {
+    view?: "inbox" | "reports" | "schedule" | "history";
+    category?: string;
+    search?: string;
+    includeCompleted?: boolean;
+    sortDir?: "asc" | "desc";
+    limit?: number;
+    cursor?: string | null;
+  }): Promise<{
+    events: CampusEvent[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    return apiClient.get<{
+      events: CampusEvent[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>("/api/principal/events", {
+      params: params
+        ? { ...params, cursor: params.cursor || undefined }
+        : undefined,
+    });
+  },
+
+  getDepartments(params?: {
+    limit?: number;
+    cursor?: string | null;
+    search?: string;
+  }): Promise<{
+    departments: Department[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    return apiClient.get("/api/admin/departments", {
+      params: params
+        ? { ...params, cursor: params.cursor || undefined }
+        : undefined,
+    });
+  },
+
+  getCommunities(params?: {
+    limit?: number;
+    cursor?: string | null;
+    scope?: string;
+    search?: string;
+  }): Promise<{
+    communities: Community[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    return apiClient.get("/api/admin/communities", {
+      params: params
+        ? { ...params, cursor: params.cursor || undefined }
+        : undefined,
+    });
   },
 
   approveEvent(

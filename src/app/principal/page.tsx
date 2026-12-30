@@ -10,7 +10,7 @@ import {
   users,
   venues,
 } from "@/db/schema";
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import {
   formatCampusEvent,
   formatCommunity,
@@ -122,6 +122,7 @@ export default async function PrincipalDeskPage() {
     const [
       pendingEventRows,
       pendingReportRows,
+      publishedEventRows,
       recentEventRows,
       deptRows,
       commRows,
@@ -138,6 +139,15 @@ export default async function PrincipalDeskPage() {
           }),
           client.query.events.findMany({
             where: eq(events.status, "pending_report_verification"),
+            orderBy: [asc(events.startTime)],
+            limit: 200,
+            with: eventWith,
+          }),
+          client.query.events.findMany({
+            where: and(
+              eq(events.status, "published"),
+              gt(events.endTime, new Date()),
+            ),
             orderBy: [asc(events.startTime)],
             limit: 200,
             with: eventWith,
@@ -202,6 +212,7 @@ export default async function PrincipalDeskPage() {
     const mergedEventRows = [
       ...pendingEventRows,
       ...pendingReportRows,
+      ...publishedEventRows,
       ...recentEventRows,
     ].filter((row) => {
       if (seenEventIds.has(row.id)) return false;
