@@ -197,6 +197,11 @@ export function useAdminDashboard() {
     communities: 0,
     departments: 0,
   });
+  const loadMoreIdsRef = useRef({
+    users: 0,
+    communities: 0,
+    departments: 0,
+  });
   const sectionEpochsRef = useRef({
     events: 0,
     users: 0,
@@ -253,10 +258,17 @@ export function useAdminDashboard() {
       }
       inflightSectionsRef.current[key] = true;
       const startEpoch = sectionEpochsRef.current[key];
+      const reqId =
+        key === "users" || key === "communities" || key === "departments"
+          ? ++listRequestIdsRef.current[key]
+          : 0;
       try {
         if (key === "users") {
           const v = await adminApi.getUsers({ limit: 20 });
-          if (sectionEpochsRef.current.users === startEpoch) {
+          if (
+            sectionEpochsRef.current.users === startEpoch &&
+            listRequestIdsRef.current.users === reqId
+          ) {
             setUsers(v.users || []);
             setUsersPage({
               nextCursor: v.nextCursor || null,
@@ -273,7 +285,10 @@ export function useAdminDashboard() {
           }
         } else if (key === "communities") {
           const v = await adminApi.getCommunities({ limit: 20 });
-          if (sectionEpochsRef.current.communities === startEpoch) {
+          if (
+            sectionEpochsRef.current.communities === startEpoch &&
+            listRequestIdsRef.current.communities === reqId
+          ) {
             setCommunities(v.communities || []);
             setCommunitiesPage({
               nextCursor: v.nextCursor || null,
@@ -284,7 +299,10 @@ export function useAdminDashboard() {
           }
         } else if (key === "departments") {
           const v = await adminApi.getDepartments({ limit: 20 });
-          if (sectionEpochsRef.current.departments === startEpoch) {
+          if (
+            sectionEpochsRef.current.departments === startEpoch &&
+            listRequestIdsRef.current.departments === reqId
+          ) {
             setDepartments(v.departments || []);
             setDepartmentsPage({
               nextCursor: v.nextCursor || null,
@@ -357,6 +375,11 @@ export function useAdminDashboard() {
 
       const myGen = ++refreshGenerationRef.current;
       const startEpochs = { ...sectionEpochsRef.current };
+      loadedPickersRef.current = {
+        users: false,
+        communities: false,
+        departments: false,
+      };
       setNowTimestamp(Date.now());
 
       const currentTab = activeTabRef.current;
@@ -474,12 +497,14 @@ export function useAdminDashboard() {
           );
         }
         if (shouldFetchUsers) {
+          const usersQuery = { ...usersQueryRef.current };
+          const usersReqId = listRequestIdsRef.current.users;
           applyOrRetry(
             "users",
             "users",
             usersResult,
             (v) => {
-              if (!v) return;
+              if (!v || listRequestIdsRef.current.users !== usersReqId) return;
               setUsers(v.users || []);
               setUsersPage({
                 nextCursor: v.nextCursor || null,
@@ -488,7 +513,12 @@ export function useAdminDashboard() {
               });
               loadedSectionsRef.current.users = true;
             },
-            () => adminApi.getUsers({ limit: 20 }),
+            () =>
+              adminApi.getUsers({
+                limit: 20,
+                search: usersQuery.search || undefined,
+                role: usersQuery.role !== "all" ? usersQuery.role : undefined,
+              }),
           );
         }
         if (shouldFetchVenues) {
@@ -505,12 +535,14 @@ export function useAdminDashboard() {
           );
         }
         if (shouldFetchComms) {
+          const commsQuery = { ...communitiesQueryRef.current };
+          const commsReqId = listRequestIdsRef.current.communities;
           applyOrRetry(
             "communities",
             "communities",
             commsResult,
             (v) => {
-              if (!v) return;
+              if (!v || listRequestIdsRef.current.communities !== commsReqId) return;
               setCommunities(v.communities || []);
               setCommunitiesPage({
                 nextCursor: v.nextCursor || null,
@@ -519,16 +551,23 @@ export function useAdminDashboard() {
               });
               loadedSectionsRef.current.communities = true;
             },
-            () => adminApi.getCommunities({ limit: 20 }),
+            () =>
+              adminApi.getCommunities({
+                limit: 20,
+                search: commsQuery.search || undefined,
+                scope: commsQuery.scope !== "all" ? commsQuery.scope : undefined,
+              }),
           );
         }
         if (shouldFetchDepts) {
+          const deptsQuery = { ...departmentsQueryRef.current };
+          const deptsReqId = listRequestIdsRef.current.departments;
           applyOrRetry(
             "departments",
             "departments",
             deptsResult,
             (v) => {
-              if (!v) return;
+              if (!v || listRequestIdsRef.current.departments !== deptsReqId) return;
               setDepartments(v.departments || []);
               setDepartmentsPage({
                 nextCursor: v.nextCursor || null,
@@ -537,7 +576,11 @@ export function useAdminDashboard() {
               });
               loadedSectionsRef.current.departments = true;
             },
-            () => adminApi.getDepartments({ limit: 20 }),
+            () =>
+              adminApi.getDepartments({
+                limit: 20,
+                search: deptsQuery.search || undefined,
+              }),
           );
         }
         if (shouldFetchSettings) {
@@ -1260,6 +1303,7 @@ export function useAdminDashboard() {
   const loadMoreUsers = useCallback(async () => {
     if (!usersPage.nextCursor || usersPage.isLoadingMore) return;
     const reqId = listRequestIdsRef.current.users;
+    const loadMoreId = ++loadMoreIdsRef.current.users;
     const startEpoch = sectionEpochsRef.current.users;
     setUsersPage((prev) => ({ ...prev, isLoadingMore: true }));
     try {
@@ -1274,8 +1318,12 @@ export function useAdminDashboard() {
       });
       if (
         listRequestIdsRef.current.users !== reqId ||
-        sectionEpochsRef.current.users !== startEpoch
+        sectionEpochsRef.current.users !== startEpoch ||
+        loadMoreIdsRef.current.users !== loadMoreId
       ) {
+        if (loadMoreIdsRef.current.users === loadMoreId) {
+          setUsersPage((prev) => ({ ...prev, isLoadingMore: false }));
+        }
         return;
       }
       setUsers((prev) => {
@@ -1288,11 +1336,13 @@ export function useAdminDashboard() {
         isLoadingMore: false,
       });
     } catch {
-      if (
-        listRequestIdsRef.current.users === reqId &&
-        sectionEpochsRef.current.users === startEpoch
-      ) {
-        showNotice("Failed to load more users", "error");
+      if (loadMoreIdsRef.current.users === loadMoreId) {
+        if (
+          listRequestIdsRef.current.users === reqId &&
+          sectionEpochsRef.current.users === startEpoch
+        ) {
+          showNotice("Failed to load more users", "error");
+        }
         setUsersPage((prev) => ({ ...prev, isLoadingMore: false }));
       }
     }
@@ -1301,6 +1351,7 @@ export function useAdminDashboard() {
   const loadMoreCommunities = useCallback(async () => {
     if (!communitiesPage.nextCursor || communitiesPage.isLoadingMore) return;
     const reqId = listRequestIdsRef.current.communities;
+    const loadMoreId = ++loadMoreIdsRef.current.communities;
     const startEpoch = sectionEpochsRef.current.communities;
     setCommunitiesPage((prev) => ({ ...prev, isLoadingMore: true }));
     try {
@@ -1315,8 +1366,12 @@ export function useAdminDashboard() {
       });
       if (
         listRequestIdsRef.current.communities !== reqId ||
-        sectionEpochsRef.current.communities !== startEpoch
+        sectionEpochsRef.current.communities !== startEpoch ||
+        loadMoreIdsRef.current.communities !== loadMoreId
       ) {
+        if (loadMoreIdsRef.current.communities === loadMoreId) {
+          setCommunitiesPage((prev) => ({ ...prev, isLoadingMore: false }));
+        }
         return;
       }
       setCommunities((prev) => {
@@ -1332,11 +1387,13 @@ export function useAdminDashboard() {
         isLoadingMore: false,
       });
     } catch {
-      if (
-        listRequestIdsRef.current.communities === reqId &&
-        sectionEpochsRef.current.communities === startEpoch
-      ) {
-        showNotice("Failed to load more communities", "error");
+      if (loadMoreIdsRef.current.communities === loadMoreId) {
+        if (
+          listRequestIdsRef.current.communities === reqId &&
+          sectionEpochsRef.current.communities === startEpoch
+        ) {
+          showNotice("Failed to load more communities", "error");
+        }
         setCommunitiesPage((prev) => ({ ...prev, isLoadingMore: false }));
       }
     }
@@ -1345,6 +1402,7 @@ export function useAdminDashboard() {
   const loadMoreDepartments = useCallback(async () => {
     if (!departmentsPage.nextCursor || departmentsPage.isLoadingMore) return;
     const reqId = listRequestIdsRef.current.departments;
+    const loadMoreId = ++loadMoreIdsRef.current.departments;
     const startEpoch = sectionEpochsRef.current.departments;
     setDepartmentsPage((prev) => ({ ...prev, isLoadingMore: true }));
     try {
@@ -1355,8 +1413,12 @@ export function useAdminDashboard() {
       });
       if (
         listRequestIdsRef.current.departments !== reqId ||
-        sectionEpochsRef.current.departments !== startEpoch
+        sectionEpochsRef.current.departments !== startEpoch ||
+        loadMoreIdsRef.current.departments !== loadMoreId
       ) {
+        if (loadMoreIdsRef.current.departments === loadMoreId) {
+          setDepartmentsPage((prev) => ({ ...prev, isLoadingMore: false }));
+        }
         return;
       }
       setDepartments((prev) => {
@@ -1372,11 +1434,13 @@ export function useAdminDashboard() {
         isLoadingMore: false,
       });
     } catch {
-      if (
-        listRequestIdsRef.current.departments === reqId &&
-        sectionEpochsRef.current.departments === startEpoch
-      ) {
-        showNotice("Failed to load more departments", "error");
+      if (loadMoreIdsRef.current.departments === loadMoreId) {
+        if (
+          listRequestIdsRef.current.departments === reqId &&
+          sectionEpochsRef.current.departments === startEpoch
+        ) {
+          showNotice("Failed to load more departments", "error");
+        }
         setDepartmentsPage((prev) => ({ ...prev, isLoadingMore: false }));
       }
     }

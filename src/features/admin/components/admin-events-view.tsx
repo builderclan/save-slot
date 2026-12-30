@@ -145,6 +145,10 @@ export function AdminEventsView({
     const reqId = ++requestIdRef.current;
     setIsLoadingPage(true);
     setLoadError(null);
+    // Clear previous query's buckets so stale rows never display under new filters or on error
+    setAttentionBucket(EMPTY_BUCKET);
+    setUpcomingBucket(EMPTY_BUCKET);
+    setSingleBucket(EMPTY_BUCKET);
     try {
       if (isSplitActiveView) {
         const [attRes, upRes] = await Promise.all([
@@ -507,7 +511,7 @@ export function AdminEventsView({
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             <span>Loading events…</span>
           </div>
-        ) : totalLoaded === 0 ? (
+        ) : totalLoaded === 0 && !anyHasMore ? (
           <div className="text-center py-16 px-6">
             {scope === "archive" ? (
               <>
@@ -565,6 +569,42 @@ export function AdminEventsView({
           <div className="bg-white pb-6">
             {sortBar}
             <div>
+              {upcomingBucket.events.length === 0 && upcomingBucket.hasMore && (
+                <section>
+                  <div className="px-4 py-2.5 sm:px-6 bg-zinc-100/90 border-y border-zinc-200/90 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-800 truncate">
+                        Live &amp; upcoming
+                      </span>
+                    </div>
+                  </div>
+                  <div className="px-4 py-3 sm:px-6 border-t border-zinc-100 bg-white flex items-center justify-between gap-2">
+                    <span className="text-xs text-zinc-500">
+                      More events available in this section
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void loadMoreBucket("upcoming")}
+                      disabled={upcomingBucket.isLoadingMore}
+                      leftIcon={
+                        upcomingBucket.isLoadingMore ? (
+                          <Loader2
+                            className="w-3.5 h-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : undefined
+                      }
+                    >
+                      {upcomingBucket.isLoadingMore ? "Loading…" : "Load more"}
+                    </Button>
+                  </div>
+                </section>
+              )}
               {upcomingEvents.length > 0 && (
                 <section>
                   <div className="px-4 py-2.5 sm:px-6 bg-zinc-100/90 border-y border-zinc-200/90 flex items-center justify-between gap-2">
@@ -616,6 +656,42 @@ export function AdminEventsView({
                 </section>
               )}
 
+              {attentionBucket.events.length === 0 && attentionBucket.hasMore && (
+                <section>
+                  <div className="px-4 py-2.5 sm:px-6 bg-amber-50/60 border-y border-amber-200/70 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 truncate">
+                        Awaiting report / reschedule
+                      </span>
+                    </div>
+                  </div>
+                  <div className="px-4 py-3 sm:px-6 border-t border-zinc-100 bg-white flex items-center justify-between gap-2">
+                    <span className="text-xs text-zinc-500">
+                      More events available in this section
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void loadMoreBucket("attention")}
+                      disabled={attentionBucket.isLoadingMore}
+                      leftIcon={
+                        attentionBucket.isLoadingMore ? (
+                          <Loader2
+                            className="w-3.5 h-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : undefined
+                      }
+                    >
+                      {attentionBucket.isLoadingMore ? "Loading…" : "Load more"}
+                    </Button>
+                  </div>
+                </section>
+              )}
               {attentionEvents.length > 0 && (
                 <section className={upcomingEvents.length > 0 ? "mt-2" : ""}>
                   <div className="px-4 py-2.5 sm:px-6 bg-amber-50/60 border-y border-amber-200/70 flex items-center justify-between gap-2">
