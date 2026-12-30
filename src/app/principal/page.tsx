@@ -67,7 +67,10 @@ export default async function PrincipalDeskPage() {
         },
         with: {
           members: {
-            where: eq(communityMembers.role, "lead"),
+            where: and(
+              eq(communityMembers.role, "lead"),
+              eq(communityMembers.status, "active"),
+            ),
             with: {
               user: {
                 columns: {
@@ -116,12 +119,26 @@ export default async function PrincipalDeskPage() {
       report: true,
     } as const;
 
-    const [pendingEventRows, recentEventRows, deptRows, commRows, venueRows, staffRows] =
-      await withDbRetry((client) =>
+    const [
+      pendingEventRows,
+      pendingReportRows,
+      recentEventRows,
+      deptRows,
+      commRows,
+      venueRows,
+      staffRows,
+      settingsRows,
+    ] = await withDbRetry((client) =>
         Promise.all([
           client.query.events.findMany({
             where: eq(events.status, "pending_executive"),
-            orderBy: [desc(events.startTime)],
+            orderBy: [asc(events.startTime)],
+            limit: 200,
+            with: eventWith,
+          }),
+          client.query.events.findMany({
+            where: eq(events.status, "pending_report_verification"),
+            orderBy: [asc(events.startTime)],
             limit: 200,
             with: eventWith,
           }),
@@ -175,10 +192,18 @@ export default async function PrincipalDeskPage() {
             )
             .orderBy(asc(users.fullName))
             .limit(500),
+          client
+            .select({ timezone: collegeSettings.timezone })
+            .from(collegeSettings)
+            .limit(1),
         ])
       );
     const seenEventIds = new Set<string>();
-    const mergedEventRows = [...pendingEventRows, ...recentEventRows].filter((row) => {
+    const mergedEventRows = [
+      ...pendingEventRows,
+      ...pendingReportRows,
+      ...recentEventRows,
+    ].filter((row) => {
       if (seenEventIds.has(row.id)) return false;
       seenEventIds.add(row.id);
       return true;
@@ -188,12 +213,6 @@ export default async function PrincipalDeskPage() {
     initialCommunities = commRows.map(formatCommunity);
     initialVenues = venueRows.map(formatVenue);
     initialStaffUsers = staffRows.map(formatUser);
-    const settingsRows = await withDbRetry((client) =>
-      client
-        .select({ timezone: collegeSettings.timezone })
-        .from(collegeSettings)
-        .limit(1),
-    );
     if (settingsRows?.[0]?.timezone) {
       campusTimezone = settingsRows[0].timezone;
     }

@@ -36,119 +36,151 @@ export async function GET() {
       );
     }
 
-    const [eventRows, deptRows, commRows, venueRows, staffRows] =
-      await withDbRetry((client) =>
-        Promise.all([
-          client.query.events.findMany({
-            orderBy: [desc(events.startTime)],
-            limit: 200,
+    const eventWith = {
+      community: {
+        columns: {
+          id: true,
+          name: true,
+          slug: true,
+          code: true,
+          scope: true,
+          category: true,
+        },
+        with: {
+          members: {
+            where: and(
+              eq(communityMembers.role, "lead"),
+              eq(communityMembers.status, "active"),
+            ),
             with: {
-              community: {
-                columns: {
-                  id: true,
-                  name: true,
-                  slug: true,
-                  code: true,
-                  scope: true,
-                  category: true,
-                },
-                with: {
-                  members: {
-                    where: and(
-                      eq(communityMembers.role, "lead"),
-                      eq(communityMembers.status, "active"),
-                    ),
-                    with: {
-                      user: {
-                        columns: { id: true, fullName: true, email: true },
-                      },
-                    },
-                  },
-                },
-              },
-              department: {
-                columns: {
-                  id: true,
-                  name: true,
-                  code: true,
-                  isActingHodActive: true,
-                  isActive: true,
-                },
-              },
-              venue: {
-                columns: {
-                  id: true,
-                  name: true,
-                  building: true,
-                  capacity: true,
-                },
-              },
-              creator: {
-                columns: { id: true, fullName: true, email: true, role: true },
-              },
-              reviewer: {
-                columns: { id: true, fullName: true, email: true, role: true },
-              },
-              stage2Approvals: {
-                with: {
-                  department: { columns: { id: true, name: true, code: true } },
-                  community: { columns: { id: true, name: true, code: true } },
-                },
-              },
-              approvals: {
-                orderBy: [asc(eventApprovals.createdAt)],
-              },
-              mentors: true,
-              report: true,
-            },
-          }),
-          client.query.departments.findMany({
-            orderBy: [asc(departments.name)],
-            with: {
-              hod: { columns: { id: true, fullName: true, email: true } },
-              actingHod: { columns: { id: true, fullName: true, email: true } },
-            },
-          }),
-          client.query.communities.findMany({
-            orderBy: [asc(communities.name)],
-            with: {
-              members: {
-                where: and(
-                  inArray(communityMembers.role, ["lead", "fic"]),
-                  eq(communityMembers.status, "active"),
-                ),
-                with: {
-                  user: {
-                    columns: { id: true, fullName: true, email: true },
-                  },
-                },
+              user: {
+                columns: { id: true, fullName: true, email: true },
               },
             },
-          }),
-          client
-            .select()
-            .from(venues)
-            .where(eq(venues.isActive, true))
-            .orderBy(asc(venues.name)),
-          client
-            .select()
-            .from(users)
-            .where(
-              and(
-                inArray(users.role, [
-                  "staff",
-                  "hod",
-                  "fic",
-                  "principal",
-                  "vice_principal",
-                ]),
-                or(isNull(users.isActive), eq(users.isActive, true)),
+          },
+        },
+      },
+      department: {
+        columns: {
+          id: true,
+          name: true,
+          code: true,
+          isActingHodActive: true,
+          isActive: true,
+        },
+      },
+      venue: {
+        columns: {
+          id: true,
+          name: true,
+          building: true,
+          capacity: true,
+        },
+      },
+      creator: {
+        columns: { id: true, fullName: true, email: true, role: true },
+      },
+      reviewer: {
+        columns: { id: true, fullName: true, email: true, role: true },
+      },
+      stage2Approvals: {
+        with: {
+          department: { columns: { id: true, name: true, code: true } },
+          community: { columns: { id: true, name: true, code: true } },
+        },
+      },
+      approvals: {
+        orderBy: asc(eventApprovals.createdAt),
+      },
+      mentors: true,
+      report: true,
+    } as const;
+
+    const [
+      pendingEventRows,
+      pendingReportRows,
+      recentEventRows,
+      deptRows,
+      commRows,
+      venueRows,
+      staffRows,
+    ] = await withDbRetry((client) =>
+      Promise.all([
+        client.query.events.findMany({
+          where: eq(events.status, "pending_executive"),
+          orderBy: [asc(events.startTime)],
+          limit: 200,
+          with: eventWith,
+        }),
+        client.query.events.findMany({
+          where: eq(events.status, "pending_report_verification"),
+          orderBy: [asc(events.startTime)],
+          limit: 200,
+          with: eventWith,
+        }),
+        client.query.events.findMany({
+          orderBy: [desc(events.startTime)],
+          limit: 200,
+          with: eventWith,
+        }),
+        client.query.departments.findMany({
+          orderBy: [asc(departments.name)],
+          with: {
+            hod: { columns: { id: true, fullName: true, email: true } },
+            actingHod: { columns: { id: true, fullName: true, email: true } },
+          },
+        }),
+        client.query.communities.findMany({
+          orderBy: [asc(communities.name)],
+          with: {
+            members: {
+              where: and(
+                inArray(communityMembers.role, ["lead", "fic"]),
+                eq(communityMembers.status, "active"),
               ),
-            )
-            .orderBy(asc(users.fullName))
-            .limit(500),
-        ]),
-      );
+              with: {
+                user: {
+                  columns: { id: true, fullName: true, email: true },
+                },
+              },
+            },
+          },
+        }),
+        client
+          .select()
+          .from(venues)
+          .where(eq(venues.isActive, true))
+          .orderBy(asc(venues.name)),
+        client
+          .select()
+          .from(users)
+          .where(
+            and(
+              inArray(users.role, [
+                "staff",
+                "hod",
+                "fic",
+                "principal",
+                "vice_principal",
+              ]),
+              or(isNull(users.isActive), eq(users.isActive, true)),
+            ),
+          )
+          .orderBy(asc(users.fullName))
+          .limit(500),
+      ]),
+    );
+
+    const seenEventIds = new Set<string>();
+    const eventRows = [
+      ...pendingEventRows,
+      ...pendingReportRows,
+      ...recentEventRows,
+    ].filter((row) => {
+      if (seenEventIds.has(row.id)) return false;
+      seenEventIds.add(row.id);
+      return true;
+    });
 
     return NextResponse.json({
       events: eventRows.map(formatCampusEvent),
