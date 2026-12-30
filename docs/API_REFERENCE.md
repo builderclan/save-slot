@@ -124,7 +124,9 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 
 *Requires `principal` or `vice_principal`.*
 
-- `GET /api/principal/queue`: Pending executive approvals, decision history, College events, and master campus schedule.
+- `GET /api/principal/summary`: Returns compact executive desk counts (`inbox`, `reports`, `masterScheduleActive`, `masterScheduleAll`, `history`, `departments`, `communities`) with `Cache-Control: private, no-store`.
+- `GET /api/principal/events`: Keyset cursor-paginated executive events list (`(start_time, id)` cursor, `Cache-Control: private, no-store`). Supports `view` (`inbox | reports | schedule | history`, default `inbox`; `400` on invalid value), `category`, `search`, `includeCompleted` *(for `view=schedule`)*, `sortDir` (`asc | desc`; `history` defaults to `desc`), `limit` (default `20`, max `100`), and `cursor` (`400` on malformed cursor). Returns `{ events, nextCursor, hasMore }`.
+- `GET /api/principal/queue`: Pending executive approvals, decision history, College events, and master campus schedule (includes a dedicated upcoming `published` query so Master Calendar is populated even when the 200 latest-dated events are unpublished).
 - `POST /api/principal/events/[id]/approve`:
   - Runs inside `db.transaction` with `SELECT ... FOR UPDATE` on venue & colliding events.
   - Accepts `overrideLeadTime: true` + `overrideReason` if within 7 days.
