@@ -91,9 +91,9 @@ export function PrincipalGovernanceView({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-white">
       {/* Sticky 2nd Navbar */}
-      <div className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-10 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="shrink-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-10 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-zinc-900">
             {section === "departments" ? "Department Governance" : "Campus Communities"}
@@ -127,7 +127,7 @@ export function PrincipalGovernanceView({
       {section === "communities" && showAddCommunity && (
         <form
           onSubmit={handleCreateCommunity}
-          className="px-4 sm:px-6 lg:px-10 py-5 border-b border-zinc-200/80 bg-zinc-50/40 space-y-3"
+          className="shrink-0 max-h-[60vh] overflow-y-auto px-4 sm:px-6 lg:px-10 py-5 border-b border-zinc-200/80 bg-zinc-50/40 space-y-3"
         >
           <h4 className="text-sm font-semibold text-zinc-900">
             Register Campus Community / Chapter
@@ -194,7 +194,7 @@ export function PrincipalGovernanceView({
 
       {/* Emergency Acting HOD Panel */}
       {section === "departments" && (
-        <section aria-label="Department governance" className="bg-white">
+        <section aria-label="Department governance" className="flex-1 overflow-y-auto overflow-x-hidden bg-white">
           {/* Mobile List (< md) */}
           <div className="md:hidden divide-y divide-zinc-100">
             {departments.map((dept) => (
@@ -234,7 +234,7 @@ export function PrincipalGovernanceView({
           {/* Desktop Cardless Table (md+) */}
           <div className="hidden md:block">
             <table className="w-full table-fixed text-left border-collapse">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-white">
                 <tr className="border-b border-zinc-200/80 text-xs font-medium text-zinc-500">
                   <th className="py-3 px-4 first:pl-6 lg:first:pl-10 w-[36%]">Department</th>
                   <th className="py-3 px-4 w-[22%]">Primary HOD</th>
@@ -321,7 +321,7 @@ export function PrincipalGovernanceView({
 
       {/* Communities Overview */}
       {section === "communities" && (
-        <section aria-label="Campus communities" className="bg-white">
+        <section aria-label="Campus communities" className="flex-1 overflow-y-auto overflow-x-hidden bg-white">
           {/* Mobile List (< md) */}
           <div className="md:hidden divide-y divide-zinc-100">
             {communities.map((c) => (
@@ -345,7 +345,7 @@ export function PrincipalGovernanceView({
           {/* Desktop Cardless Table (md+) */}
           <div className="hidden md:block">
             <table className="w-full table-fixed text-left border-collapse">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-white">
                 <tr className="border-b border-zinc-200/80 text-xs font-medium text-zinc-500">
                   <th className="py-3 px-4 first:pl-6 lg:first:pl-10 w-[24%]">Name</th>
                   <th className="py-3 px-4 w-24">Type</th>

@@ -169,7 +169,12 @@ function PrincipalClientDeskInner({
 
   // Tab synchronization via URL query parameters
   const tabParam = searchParams.get("tab");
-  const resolvedTab = tabParam === "governance" ? "departments" : tabParam;
+  const resolvedTab =
+    tabParam === "governance"
+      ? "departments"
+      : tabParam === "calendar"
+      ? "master-schedule"
+      : tabParam;
   const activeTab: PrincipalDeskTab = isValidPrincipalTab(resolvedTab) ? resolvedTab : "inbox";
   const detailEventId = searchParams.get("event");
   const pendingParamsRef = useRef<URLSearchParams | null>(null);
@@ -275,6 +280,54 @@ function PrincipalClientDeskInner({
     }
   }, []);
 
+  // Search & Filter states for Calendar & History tabs (hoisted so server-side pagination can use them)
+  const [calendarSearch, setCalendarSearch] = useState("");
+  const [calendarCategoryFilter, setCalendarCategoryFilter] = useState("all");
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<"all" | "published" | "rejected">("all");
+  const [historyReviewerFilter, setHistoryReviewerFilter] = useState("all");
+  const [debouncedCalendarSearch, setDebouncedCalendarSearch] = useState("");
+  const [debouncedHistorySearch, setDebouncedHistorySearch] = useState("");
+  const scheduleFiltersMountedRef = useRef(false);
+  const historyFiltersMountedRef = useRef(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCalendarSearch(calendarSearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [calendarSearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedHistorySearch(historySearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [historySearch]);
+
+  const activeFiltersRef = useRef({
+    calendarSearch: "",
+    calendarCategoryFilter: "all",
+    historySearch: "",
+    historyStatusFilter: "all" as "all" | "published" | "rejected",
+    historyReviewerFilter: "all",
+  });
+  useEffect(() => {
+    activeFiltersRef.current = {
+      calendarSearch: debouncedCalendarSearch,
+      calendarCategoryFilter,
+      historySearch: debouncedHistorySearch,
+      historyStatusFilter,
+      historyReviewerFilter,
+    };
+  }, [
+    debouncedCalendarSearch,
+    calendarCategoryFilter,
+    debouncedHistorySearch,
+    historyStatusFilter,
+    historyReviewerFilter,
+  ]);
+
   const fetchPagedView = useCallback(
     async (view: PagedViewKey, opts: { append?: boolean } = {}) => {
       const append = Boolean(opts.append);
@@ -283,6 +336,7 @@ function PrincipalClientDeskInner({
       const current = pagedViewsRef.current[view];
       if (append && (!current.hasMore || !current.nextCursor)) return;
 
+      const filters = activeFiltersRef.current;
       const reqSeq = ++viewReqSeqRef.current[view];
       if (append) {
         inFlightAppendViewsRef.current.add(view);
@@ -290,11 +344,38 @@ function PrincipalClientDeskInner({
           ...prev,
           [view]: { ...prev[view], isLoadingMore: true },
         }));
+      } else {
+        setPagedViews((prev) => ({
+          ...prev,
+          [view]: { ...prev[view], nextCursor: null, hasMore: false, isLoadingMore: false },
+        }));
       }
 
       try {
         const data = await principalApi.getEvents({
           view,
+          category:
+            view === "schedule" && filters.calendarCategoryFilter !== "all"
+              ? filters.calendarCategoryFilter
+              : undefined,
+          search:
+            view === "schedule"
+              ? filters.calendarSearch || undefined
+              : view === "history"
+              ? filters.historySearch || undefined
+              : undefined,
+          outcome:
+            view === "history" && filters.historyStatusFilter !== "all"
+              ? filters.historyStatusFilter
+              : undefined,
+          reviewerId:
+            view === "history" &&
+            filters.historyReviewerFilter !== "all" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+              filters.historyReviewerFilter,
+            )
+              ? filters.historyReviewerFilter
+              : undefined,
           limit: DEFAULT_PAGE_LIMIT,
           cursor: append ? current.nextCursor : undefined,
         });
@@ -461,6 +542,32 @@ function PrincipalClientDeskInner({
     }
   }, [activeTab, fetchPagedCommunities, fetchPagedDepartments, fetchPagedView]);
 
+  useEffect(() => {
+    if (!scheduleFiltersMountedRef.current) {
+      scheduleFiltersMountedRef.current = true;
+      return;
+    }
+    if (activeTab === "master-schedule") {
+      void fetchPagedView("schedule", { append: false });
+    }
+  }, [activeTab, debouncedCalendarSearch, calendarCategoryFilter, fetchPagedView]);
+
+  useEffect(() => {
+    if (!historyFiltersMountedRef.current) {
+      historyFiltersMountedRef.current = true;
+      return;
+    }
+    if (activeTab === "history") {
+      void fetchPagedView("history", { append: false });
+    }
+  }, [
+    activeTab,
+    debouncedHistorySearch,
+    historyStatusFilter,
+    historyReviewerFilter,
+    fetchPagedView,
+  ]);
+
   // Selected event for split view
   const [selectedEventId, setSelectedEventId] = useState<string | null>(() => {
     const firstPending = initialEvents.find((e) => e.status === "pending_executive");
@@ -492,11 +599,7 @@ function PrincipalClientDeskInner({
     showToastRef.current = showToast;
   }, [showToast]);
 
-  // Search & Filter states for Calendar & History tabs
-  const [calendarSearch, setCalendarSearch] = useState("");
-  const [calendarCategoryFilter, setCalendarCategoryFilter] = useState("all");
-  const [historySearch, setHistorySearch] = useState("");
-  const [historyStatusFilter, setHistoryStatusFilter] = useState<"all" | "published" | "rejected">("all");
+  // (Calendar & History search/filter states are hoisted above fetchPagedView)
 
   // Combined event pool for detail lookups across SSR queue + loaded cursor pages
   const allKnownEvents = useMemo(() => {
@@ -932,12 +1035,14 @@ function PrincipalClientDeskInner({
         {activeTab === "history" && (
           <PrincipalHistoryView
             filteredHistoryEvents={filteredHistoryEvents}
-            allHistoryEvents={historyEvents}
+            allHistoryEvents={allKnownEvents.filter((e) => Boolean(e.reviewer?.full_name))}
             historyCounts={historyCounts}
             historyStatusFilter={historyStatusFilter}
             onStatusFilterChange={setHistoryStatusFilter}
             historySearch={historySearch}
             onSearchChange={setHistorySearch}
+            reviewerFilter={historyReviewerFilter}
+            onReviewerFilterChange={setHistoryReviewerFilter}
             onSelectEvent={handleOpenEventDetail}
             totalCount={summary?.history ?? null}
             hasMore={pagedViews.history.hasMore}

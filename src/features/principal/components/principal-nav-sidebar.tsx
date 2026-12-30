@@ -176,7 +176,7 @@ export function PrincipalNavSidebar({
           <nav
             role="tablist"
             aria-label="Principal desk view switcher"
-            className="flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-1 w-full pr-6 lg:pr-0 scrollbar-none no-scrollbar"
+            className="flex overflow-x-auto lg:flex-col lg:gap-4.5 gap-0.5 lg:gap-x-0 w-full pr-3 lg:pr-0 scrollbar-none no-scrollbar"
           >
           {navGroups.map((group, groupIdx) => (
             <div
@@ -266,7 +266,7 @@ export function PrincipalNavSidebar({
           </nav>
           <div
             aria-hidden="true"
-            className="pointer-events-none lg:hidden absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white via-white/85 to-transparent"
+            className="pointer-events-none lg:hidden absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-white via-white/80 to-transparent"
           />
         </div>
 

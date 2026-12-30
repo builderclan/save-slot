@@ -38,6 +38,8 @@ const principalEventsQuerySchema = z.object({
   view: z.enum(["inbox", "reports", "schedule", "history"]).default("inbox"),
   category: z.string().max(64).default("all"),
   search: z.string().max(200).default(""),
+  outcome: z.enum(["all", "published", "rejected"]).default("all"),
+  reviewerId: z.string().uuid().optional(),
   includeCompleted: z.enum(["true", "false"]).optional(),
   sortDir: z.enum(["asc", "desc"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -68,6 +70,8 @@ export async function GET(request: Request) {
       view: searchParams.get("view") ?? undefined,
       category: searchParams.get("category") ?? undefined,
       search: searchParams.get("search") ?? undefined,
+      outcome: searchParams.get("outcome") ?? undefined,
+      reviewerId: searchParams.get("reviewerId") ?? undefined,
       includeCompleted: searchParams.get("includeCompleted") ?? undefined,
       sortDir: searchParams.get("sortDir") ?? undefined,
       limit: searchParams.get("limit") ?? undefined,
@@ -84,6 +88,8 @@ export async function GET(request: Request) {
       view,
       category,
       search: rawSearch,
+      outcome,
+      reviewerId,
       includeCompleted: includeCompletedParam,
       sortDir: sortDirParam,
       limit,
@@ -118,10 +124,19 @@ export async function GET(request: Request) {
         conditions.push(sql`${events.endTime} > NOW()`);
       }
     } else if (view === "history") {
-      conditions.push(
-        inArray(events.status, ["published", "completed", "rejected"]),
-      );
+      if (outcome === "published") {
+        conditions.push(inArray(events.status, ["published", "completed"]));
+      } else if (outcome === "rejected") {
+        conditions.push(eq(events.status, "rejected"));
+      } else {
+        conditions.push(
+          inArray(events.status, ["published", "completed", "rejected"]),
+        );
+      }
       conditions.push(sql`${events.reviewedBy} IS NOT NULL`);
+      if (reviewerId) {
+        conditions.push(eq(events.reviewedBy, reviewerId));
+      }
     }
 
     if (category && category !== "all") {

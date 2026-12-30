@@ -114,6 +114,36 @@ describe("GET /api/principal/events", () => {
       new Request("http://localhost/api/principal/events?cursor=bad"),
     );
     expect(badCursor.status).toBe(400);
+
+    const badOutcome = await GET(
+      new Request("http://localhost/api/principal/events?view=history&outcome=maybe"),
+    );
+    expect(badOutcome.status).toBe(400);
+
+    const badReviewer = await GET(
+      new Request("http://localhost/api/principal/events?view=history&reviewerId=not-a-uuid"),
+    );
+    expect(badReviewer.status).toBe(400);
+  });
+
+  it("filters history by outcome and reviewerId when provided", async () => {
+    mockGetCurrentUser.mockResolvedValue(principalSession);
+    const reviewerId = "11111111-1111-4111-8111-111111111111";
+    mockLimit.mockResolvedValueOnce([makeEventRow(1)]);
+
+    const res = await GET(
+      new Request(
+        `http://localhost/api/principal/events?view=history&outcome=rejected&reviewerId=${reviewerId}`,
+      ),
+    );
+    expect(res.status).toBe(200);
+    const whereArg = mockWhere.mock.calls[0][0] as SQL;
+    const dialect = new PgDialect();
+    const compiled = dialect.sqlToQuery(whereArg);
+    expect(compiled.params).toContain("rejected");
+    expect(compiled.params).not.toContain("published");
+    expect(compiled.params).not.toContain("completed");
+    expect(compiled.params).toContain(reviewerId);
   });
 
   it("includes closure report data when view=reports returns joined report rows", async () => {
