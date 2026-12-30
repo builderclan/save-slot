@@ -5,7 +5,13 @@ import { withDbRetry } from "@/lib/db";
 import { communities, communityMembers, users, events } from "@/db/schema";
 import { formatCommunity, formatAdminCommunity } from "@/db/adapters";
 import { CreateCommunitySchema } from "@/lib/validations";
-import { and, eq, inArray, asc, sql } from "drizzle-orm";
+import { and, eq, inArray, asc, sql, or, ilike, gt, type SQL } from "drizzle-orm";
+import { escapeLikePattern } from "@/lib/utils";
+import {
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+  parsePageLimit,
+} from "@/server/admin/cursor";
 
 function generateSlug(name: string): string {
   return name
@@ -19,7 +25,7 @@ function generateCode(slug: string): string {
   return slug.replace(/[^a-z0-9]/gi, "").slice(0, 10).toUpperCase() || "COMM";
 }
 
-export async function GET() {
+export async function GET(request?: Request) {
   try {
     const session = await getCurrentUser();
     if (!session) {
@@ -27,6 +33,53 @@ export async function GET() {
     }
     if (!session.isAdmin && !session.isPrincipal) {
       return NextResponse.json({ error: "Unauthorized access" }, { status: 403 });
+    }
+
+    const searchParams = request ? new URL(request.url).searchParams : null;
+    const isPaginated = Boolean(
+      searchParams &&
+        (searchParams.has("limit") ||
+          searchParams.has("cursor") ||
+          searchParams.has("search") ||
+          searchParams.has("scope")),
+    );
+    const limit = isPaginated
+      ? parsePageLimit(searchParams?.get("limit") ?? null, 20, 100)
+      : 0;
+    const cursorParam = searchParams?.get("cursor") ?? null;
+    const scopeFilter = searchParams?.get("scope") ?? "all";
+    const search = (searchParams?.get("search") ?? "").trim();
+
+    let cursorName: string | null = null;
+    let cursorId: string | null = null;
+    if (cursorParam) {
+      const decoded = decodeKeysetCursor(cursorParam);
+      if (!decoded) {
+        return NextResponse.json({ error: "Invalid cursor" }, { status: 400 });
+      }
+      cursorName = decoded.v;
+      cursorId = decoded.id;
+    }
+
+    const conditions: SQL[] = [];
+    if (scopeFilter === "internal" || scopeFilter === "external") {
+      conditions.push(eq(communities.scope, scopeFilter));
+    }
+    if (search) {
+      const pattern = `%${escapeLikePattern(search)}%`;
+      const searchOr = or(
+        ilike(communities.name, pattern),
+        ilike(communities.code, pattern),
+        ilike(communities.category, pattern),
+      );
+      if (searchOr) conditions.push(searchOr);
+    }
+    if (cursorName !== null && cursorId) {
+      const cursorClause = or(
+        gt(communities.name, cursorName),
+        and(eq(communities.name, cursorName), gt(communities.id, cursorId)),
+      );
+      if (cursorClause) conditions.push(cursorClause);
     }
 
     const [rows, ficRows] = await withDbRetry(async (client) => {
@@ -40,32 +93,45 @@ export async function GET() {
         .orderBy(communityMembers.communityId, asc(communityMembers.createdAt))
         .as("cm_lead");
 
+      const baseCommunitiesQuery = client
+        .select({
+          id: communities.id,
+          name: communities.name,
+          slug: communities.slug,
+          code: communities.code,
+          scope: communities.scope,
+          category: communities.category,
+          description: communities.description,
+          logoUrl: communities.logoUrl,
+          bannerUrl: communities.bannerUrl,
+          website: communities.website,
+          instagram: communities.instagram,
+          status: communities.status,
+          createdAt: communities.createdAt,
+          leadId: users.id,
+          leadName: users.fullName,
+          leadEmail: users.email,
+          memberCount: sql<number>`COALESCE((SELECT COUNT(*)::int FROM ${communityMembers} WHERE ${communityMembers.communityId} = ${communities.id}), 0)`.mapWith(Number),
+          eventCount: sql<number>`COALESCE((SELECT COUNT(*)::int FROM ${events} WHERE ${events.communityId} = ${communities.id} AND ${events.status} IN ('pending_stage2', 'pending_executive', 'published', 'pending_report_verification')), 0)`.mapWith(Number),
+        })
+        .from(communities)
+        .leftJoin(leadSubquery, eq(leadSubquery.communityId, communities.id))
+        .leftJoin(users, eq(users.id, leadSubquery.userId));
+
+      const filteredCommunitiesQuery =
+        conditions.length > 0
+          ? baseCommunitiesQuery.where(and(...conditions))
+          : baseCommunitiesQuery;
+
+      const orderedCommunitiesQuery = filteredCommunitiesQuery.orderBy(
+        asc(communities.name),
+        asc(communities.id),
+      );
+
       return Promise.all([
-        client
-          .select({
-            id: communities.id,
-            name: communities.name,
-            slug: communities.slug,
-            code: communities.code,
-            scope: communities.scope,
-            category: communities.category,
-            description: communities.description,
-            logoUrl: communities.logoUrl,
-            bannerUrl: communities.bannerUrl,
-            website: communities.website,
-            instagram: communities.instagram,
-            status: communities.status,
-            createdAt: communities.createdAt,
-            leadId: users.id,
-            leadName: users.fullName,
-            leadEmail: users.email,
-            memberCount: sql<number>`COALESCE((SELECT COUNT(*)::int FROM ${communityMembers} WHERE ${communityMembers.communityId} = ${communities.id}), 0)`.mapWith(Number),
-            eventCount: sql<number>`COALESCE((SELECT COUNT(*)::int FROM ${events} WHERE ${events.communityId} = ${communities.id} AND ${events.status} IN ('pending_stage2', 'pending_executive', 'published', 'pending_report_verification')), 0)`.mapWith(Number),
-          })
-          .from(communities)
-          .leftJoin(leadSubquery, eq(leadSubquery.communityId, communities.id))
-          .leftJoin(users, eq(users.id, leadSubquery.userId))
-          .orderBy(asc(communities.name)),
+        isPaginated
+          ? orderedCommunitiesQuery.limit(limit + 1)
+          : orderedCommunitiesQuery,
         client
           .select({
             communityId: communityMembers.communityId,
@@ -78,6 +144,14 @@ export async function GET() {
       ]);
     });
 
+    const hasMore = isPaginated && rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const lastRow = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && lastRow
+        ? encodeKeysetCursor({ v: lastRow.name, id: lastRow.id })
+        : null;
+
     const ficsByCommunity = new Map<string, { ids: string[]; names: string[] }>();
     for (const row of ficRows) {
       const entry = ficsByCommunity.get(row.communityId) ?? { ids: [], names: [] };
@@ -86,7 +160,7 @@ export async function GET() {
       ficsByCommunity.set(row.communityId, entry);
     }
 
-    const formatted = rows.map((row) => {
+    const formatted = pageRows.map((row) => {
       const fics = ficsByCommunity.get(row.id);
       return formatAdminCommunity({
         ...row,
@@ -95,7 +169,10 @@ export async function GET() {
       });
     });
 
-    return NextResponse.json({ communities: formatted }, { headers: PRIVATE_NO_STORE_HEADERS });
+    return NextResponse.json(
+      { communities: formatted, nextCursor, hasMore },
+      { headers: PRIVATE_NO_STORE_HEADERS },
+    );
   } catch (err: unknown) {
     console.error("[GET /api/admin/communities] Error:", err);
     return NextResponse.json({ error: "Failed to load communities" }, { status: 500 });

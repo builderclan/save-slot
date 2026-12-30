@@ -320,4 +320,17 @@ describe("Events Public & Authenticated API (GET /api/events v1.0.0)", () => {
     const badEnd = await GET(new Request("http://localhost/api/events?endDate=invalid"));
     expect(badEnd.status).toBe(400);
   });
+
+  it("orders events descending when sort=desc is provided", async () => {
+    mockGetCurrentUser.mockResolvedValue(null);
+    mockOffset.mockResolvedValueOnce([]);
+
+    const req = new Request("http://localhost/api/events?sort=desc&limit=50");
+    const res = await GET(req);
+
+    expect(res.status).toBe(200);
+    expect(mockOrderBy).toHaveBeenCalledTimes(1);
+    const orderQuery = dialect.sqlToQuery(mockOrderBy.mock.calls[0][0] as SQL);
+    expect(orderQuery.sql).toContain("desc");
+  });
 });
