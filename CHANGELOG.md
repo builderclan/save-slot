@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Principal Queue Integrity & URL Sync (`/principal`)**: Added dedicated `pending_executive` and `pending_report_verification` queries (oldest first, limit 200 each) to `GET /api/principal/queue` and SSR so refreshing no longer hides pending approvals or closure reports, filtered SSR community leads to `status = 'active'`, folded the `college_settings` timezone query into the SSR `Promise.all`, guarded directory updates with `mutationVersionRef`, surfaced refresh errors as toasts, and buffered URL updates with `pendingParamsRef`.
 - **Admin Overview Counts & Drizzle Subquery Alias**: Fixed `/admin` System Summary showing `0 active` when historical events exceeded the client slice or included past non-published statuses, and explicitly qualified `"communities"."id"` in `GET /api/admin/summary` so Drizzle single-table prefix stripping no longer flags every community as missing a Lead or FIC.
 - **Transactional Submission Preconditions**: Moved `validateSubmissionPreconditions()` inside `client.transaction(...)` in `POST /api/workspace/events` and `PUT /api/workspace/events/[id]` (matching `submit/route.ts`) so concurrent proposals cannot slip past the overdue closure-report gate.
 - **Collision-Resistant Event Slugs**: Replaced the 4-digit `Date.now()` suffix in `slugifyTitle()` with a 6-character random hex suffix (`crypto.randomBytes(3)`).

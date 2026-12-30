@@ -108,38 +108,52 @@ function PrincipalClientDeskInner({
   const resolvedTab = tabParam === "governance" ? "departments" : tabParam;
   const activeTab: PrincipalDeskTab = isValidPrincipalTab(resolvedTab) ? resolvedTab : "inbox";
   const detailEventId = searchParams.get("event");
+  const pendingParamsRef = useRef<URLSearchParams | null>(null);
+  const searchParamsStr = searchParams.toString();
+
+  useEffect(() => {
+    pendingParamsRef.current = null;
+  }, [searchParamsStr]);
+
+  const getNextParams = useCallback(
+    () => new URLSearchParams((pendingParamsRef.current ?? searchParams).toString()),
+    [searchParams],
+  );
 
   const handleTabChange = useCallback(
     (tab: PrincipalDeskTab) => {
-      const params = new URLSearchParams(searchParams.toString());
+      const params = getNextParams();
       params.delete("event");
       if (tab === "inbox") {
         params.delete("tab");
       } else {
         params.set("tab", tab);
       }
+      pendingParamsRef.current = params;
       const qs = params.toString();
       router.replace(qs ? `/principal?${qs}` : "/principal", { scroll: false });
       setMobileDetailView(false);
     },
-    [router, searchParams]
+    [getNextParams, router]
   );
 
   const handleOpenEventDetail = useCallback(
     (ev: CampusEvent) => {
-      const params = new URLSearchParams(searchParams.toString());
+      const params = getNextParams();
       params.set("event", ev.id);
+      pendingParamsRef.current = params;
       router.push(`/principal?${params.toString()}`, { scroll: false });
     },
-    [router, searchParams]
+    [getNextParams, router]
   );
 
   const handleCloseEventDetail = useCallback(() => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = getNextParams();
     params.delete("event");
+    pendingParamsRef.current = params;
     const qs = params.toString();
     router.replace(qs ? `/principal?${qs}` : "/principal", { scroll: false });
-  }, [router, searchParams]);
+  }, [getNextParams, router]);
 
   const [events, setEvents] = useState<CampusEvent[]>(initialEvents);
   const [departments, setDepartments] = useState<Department[]>(initialDepartments);
@@ -148,11 +162,18 @@ function PrincipalClientDeskInner({
   const [staffUsers, setStaffUsers] = useState<UserProfile[]>(initialStaffUsers);
   const mutationVersionRef = useRef(0);
 
+  const showToastRef = useRef<(message: string, type?: NotificationType) => void>(
+    () => {},
+  );
+
   const loadExecutiveQueue = useCallback(async () => {
     const capturedVersion = mutationVersionRef.current;
     try {
       const data = await principalApi.getQueue();
-      if (data?.events && mutationVersionRef.current === capturedVersion) {
+      if (mutationVersionRef.current !== capturedVersion) {
+        return;
+      }
+      if (data?.events) {
         setEvents(data.events);
       }
       setDepartments(data.departments || []);
@@ -160,7 +181,9 @@ function PrincipalClientDeskInner({
       setVenues(data.venues || []);
       setStaffUsers(data.staffUsers || []);
     } catch {
-      // Initial SSR fallback remains usable if queue refresh fails silently
+      if (mutationVersionRef.current === capturedVersion) {
+        showToastRef.current("Failed to refresh Executive Desk data.", "error");
+      }
     }
   }, []);
 
@@ -197,6 +220,9 @@ function PrincipalClientDeskInner({
     setBannerNotice({ message, type });
     setTimeout(() => setBannerNotice(null), 5500);
   }, []);
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
 
   // Search & Filter states for Calendar & History tabs
   const [calendarSearch, setCalendarSearch] = useState("");
