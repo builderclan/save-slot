@@ -38,6 +38,8 @@ interface PrincipalHistoryViewProps {
   onStatusFilterChange: (status: "all" | "published" | "rejected") => void;
   historySearch: string;
   onSearchChange: (query: string) => void;
+  reviewerFilter?: string;
+  onReviewerFilterChange?: (reviewerId: string) => void;
   onSelectEvent: (event: CampusEvent) => void;
   totalCount?: number | null;
   hasMore?: boolean;
@@ -53,6 +55,8 @@ export function PrincipalHistoryView({
   onStatusFilterChange,
   historySearch,
   onSearchChange,
+  reviewerFilter,
+  onReviewerFilterChange,
   onSelectEvent,
   totalCount = null,
   hasMore = false,
@@ -63,8 +67,13 @@ export function PrincipalHistoryView({
   const [sortField, setSortField] = useState<SortField>("decision_date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 
-  // Reviewer filter state & custom dropdown UI
-  const [authorFilter, setAuthorFilter] = useState<string>("all");
+  // Reviewer filter state (controlled by parent when server-side pagination is wired)
+  const [internalAuthorFilter, setInternalAuthorFilter] = useState<string>("all");
+  const authorFilter = reviewerFilter ?? internalAuthorFilter;
+  const setAuthorFilter = (next: string) => {
+    if (onReviewerFilterChange) onReviewerFilterChange(next);
+    else setInternalAuthorFilter(next);
+  };
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 

@@ -285,6 +285,7 @@ function PrincipalClientDeskInner({
   const [calendarCategoryFilter, setCalendarCategoryFilter] = useState("all");
   const [historySearch, setHistorySearch] = useState("");
   const [historyStatusFilter, setHistoryStatusFilter] = useState<"all" | "published" | "rejected">("all");
+  const [historyReviewerFilter, setHistoryReviewerFilter] = useState("all");
   const [debouncedCalendarSearch, setDebouncedCalendarSearch] = useState("");
   const [debouncedHistorySearch, setDebouncedHistorySearch] = useState("");
   const scheduleFiltersMountedRef = useRef(false);
@@ -308,14 +309,24 @@ function PrincipalClientDeskInner({
     calendarSearch: "",
     calendarCategoryFilter: "all",
     historySearch: "",
+    historyStatusFilter: "all" as "all" | "published" | "rejected",
+    historyReviewerFilter: "all",
   });
   useEffect(() => {
     activeFiltersRef.current = {
       calendarSearch: debouncedCalendarSearch,
       calendarCategoryFilter,
       historySearch: debouncedHistorySearch,
+      historyStatusFilter,
+      historyReviewerFilter,
     };
-  }, [debouncedCalendarSearch, calendarCategoryFilter, debouncedHistorySearch]);
+  }, [
+    debouncedCalendarSearch,
+    calendarCategoryFilter,
+    debouncedHistorySearch,
+    historyStatusFilter,
+    historyReviewerFilter,
+  ]);
 
   const fetchPagedView = useCallback(
     async (view: PagedViewKey, opts: { append?: boolean } = {}) => {
@@ -352,6 +363,18 @@ function PrincipalClientDeskInner({
               ? filters.calendarSearch || undefined
               : view === "history"
               ? filters.historySearch || undefined
+              : undefined,
+          outcome:
+            view === "history" && filters.historyStatusFilter !== "all"
+              ? filters.historyStatusFilter
+              : undefined,
+          reviewerId:
+            view === "history" &&
+            filters.historyReviewerFilter !== "all" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+              filters.historyReviewerFilter,
+            )
+              ? filters.historyReviewerFilter
               : undefined,
           limit: DEFAULT_PAGE_LIMIT,
           cursor: append ? current.nextCursor : undefined,
@@ -537,7 +560,13 @@ function PrincipalClientDeskInner({
     if (activeTab === "history") {
       void fetchPagedView("history", { append: false });
     }
-  }, [activeTab, debouncedHistorySearch, fetchPagedView]);
+  }, [
+    activeTab,
+    debouncedHistorySearch,
+    historyStatusFilter,
+    historyReviewerFilter,
+    fetchPagedView,
+  ]);
 
   // Selected event for split view
   const [selectedEventId, setSelectedEventId] = useState<string | null>(() => {
@@ -1006,12 +1035,14 @@ function PrincipalClientDeskInner({
         {activeTab === "history" && (
           <PrincipalHistoryView
             filteredHistoryEvents={filteredHistoryEvents}
-            allHistoryEvents={historyEvents}
+            allHistoryEvents={allKnownEvents.filter((e) => Boolean(e.reviewer?.full_name))}
             historyCounts={historyCounts}
             historyStatusFilter={historyStatusFilter}
             onStatusFilterChange={setHistoryStatusFilter}
             historySearch={historySearch}
             onSearchChange={setHistorySearch}
+            reviewerFilter={historyReviewerFilter}
+            onReviewerFilterChange={setHistoryReviewerFilter}
             onSelectEvent={handleOpenEventDetail}
             totalCount={summary?.history ?? null}
             hasMore={pagedViews.history.hasMore}

@@ -51,6 +51,8 @@ export const principalApi = {
     view?: "inbox" | "reports" | "schedule" | "history";
     category?: string;
     search?: string;
+    outcome?: "all" | "published" | "rejected";
+    reviewerId?: string;
     includeCompleted?: boolean;
     sortDir?: "asc" | "desc";
     limit?: number;
