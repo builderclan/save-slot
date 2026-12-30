@@ -105,7 +105,6 @@ function AdminConsoleContent() {
     handleTabChange,
     handleSelectDepartment,
     handleSelectCommunity,
-    allEvents,
     users,
     venues,
     communities,
@@ -136,7 +135,22 @@ function AdminConsoleContent() {
     deleteTarget,
     setDeleteTarget,
     publishedCount,
+    activePublishedCount,
     archivedCount,
+    systemSummary,
+    eventSummary,
+    lastDeletedEvent,
+    usersPage,
+    communitiesPage,
+    departmentsPage,
+    loadMoreUsers,
+    loadMoreCommunities,
+    loadMoreDepartments,
+    updateUsersQuery,
+    updateCommunitiesQuery,
+    updateDepartmentsQuery,
+    pickerCommunities,
+    pickerDepartments,
     nowTimestamp,
     eligibleUsers,
     loadData,
@@ -187,10 +201,18 @@ function AdminConsoleContent() {
             setSelectedEvent(null);
             handleTabChange(tab);
           }}
-          departmentsCount={departments.length}
-          communitiesCount={communities.length}
-          usersCount={users.length}
-          venuesCount={venues.length}
+          departmentsCount={
+            systemSummary ? systemSummary.departments.active : departments.length
+          }
+          communitiesCount={
+            systemSummary ? systemSummary.communities.total : communities.length
+          }
+          usersCount={
+            systemSummary ? systemSummary.users.active : users.length
+          }
+          venuesCount={
+            systemSummary ? systemSummary.venues.active : venues.length
+          }
           publishedCount={publishedCount}
         />
 
@@ -233,8 +255,10 @@ function AdminConsoleContent() {
               communities={communities}
               users={users}
               venues={venues}
-              allEvents={allEvents}
+              systemSummary={systemSummary}
+              eventSummary={eventSummary}
               publishedCount={publishedCount}
+              activePublishedCount={activePublishedCount}
               archivedCount={archivedCount}
               settings={settings}
               onNavigateTab={handleTabChange}
@@ -267,6 +291,11 @@ function AdminConsoleContent() {
             ) : (
               <AdminDepartmentsView
                 departments={departments}
+                totalCount={systemSummary?.departments.total ?? null}
+                hasMore={departmentsPage.hasMore}
+                isLoadingMore={departmentsPage.isLoadingMore}
+                onLoadMore={() => void loadMoreDepartments()}
+                onFiltersChange={(q) => void updateDepartmentsQuery(q)}
                 onAddDepartmentClick={handleOpenCreateDepartment}
                 onSelectDepartment={handleSelectDepartment}
                 onEditDepartmentClick={handleOpenEditDepartment}
@@ -294,6 +323,11 @@ function AdminConsoleContent() {
             ) : (
               <AdminCommunitiesView
                 communities={communities}
+                totalCount={systemSummary?.communities.total ?? null}
+                hasMore={communitiesPage.hasMore}
+                isLoadingMore={communitiesPage.isLoadingMore}
+                onLoadMore={() => void loadMoreCommunities()}
+                onFiltersChange={(q) => void updateCommunitiesQuery(q)}
                 onAddCommunityClick={() => setShowAddCommunityModal(true)}
                 onSelectCommunity={handleSelectCommunity}
                 onDeleteCommunityClick={requestDeleteCommunity}
@@ -306,6 +340,11 @@ function AdminConsoleContent() {
           {activeTab === "users" && (
             <AdminUsersView
               users={users}
+              totalCount={systemSummary?.users.total ?? null}
+              hasMore={usersPage.hasMore}
+              isLoadingMore={usersPage.isLoadingMore}
+              onLoadMore={() => void loadMoreUsers()}
+              onFiltersChange={(q) => void updateUsersQuery(q)}
               currentUserId={user?.id}
               onAddUserClick={() => setShowAddUserModal(true)}
               onEditUserClick={setEditingUser}
@@ -349,7 +388,8 @@ function AdminConsoleContent() {
               />
             ) : (
               <AdminEventsView
-                allEvents={allEvents}
+                eventSummary={eventSummary}
+                lastDeletedEvent={lastDeletedEvent}
                 onDeleteEvent={requestDeleteEvent}
                 onPreviewEvent={setSelectedEvent}
                 initialScope={initialEventsScope}
@@ -419,8 +459,8 @@ function AdminConsoleContent() {
             );
           }
         }}
-        communities={communities}
-        departments={departments}
+        communities={pickerCommunities}
+        departments={pickerDepartments}
         defaultRole={quickProvision?.defaultRole}
         defaultDepartmentId={quickProvision?.defaultDepartmentId}
         isSubmitting={isSubmittingModal}
@@ -431,8 +471,8 @@ function AdminConsoleContent() {
         onClose={() => setEditingUser(null)}
         onSubmit={handleUpdateUser}
         user={editingUser}
-        communities={communities}
-        departments={departments}
+        communities={pickerCommunities}
+        departments={pickerDepartments}
         isSubmitting={isSubmittingModal}
       />
 

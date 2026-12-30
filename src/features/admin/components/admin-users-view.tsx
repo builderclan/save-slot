@@ -1,14 +1,20 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Users, Plus, Search, Edit2, Trash2, X, Mail, ShieldCheck, Building2 } from "lucide-react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Select } from "@/components/ui/select";
 import type { AdminUserRow, UserRole } from "@/types/database";
 import { AdminRefreshButton } from "./admin-refresh-button";
+import { AdminPaginationFooter } from "./admin-pagination-footer";
 
 interface AdminUsersViewProps {
   users: AdminUserRow[];
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
+  onFiltersChange?: (query: { search: string; role: string }) => void;
   currentUserId?: string;
   onAddUserClick: () => void;
   onEditUserClick: (user: AdminUserRow) => void;
@@ -40,6 +46,11 @@ const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
 
 export function AdminUsersView({
   users,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
+  onFiltersChange,
   currentUserId,
   onAddUserClick,
   onEditUserClick,
@@ -50,8 +61,27 @@ export function AdminUsersView({
 }: AdminUsersViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
+  const didMountFiltersRef = useRef(false);
+  const onFiltersChangeRef = useRef(onFiltersChange);
+  useEffect(() => {
+    onFiltersChangeRef.current = onFiltersChange;
+  }, [onFiltersChange]);
+
+  useEffect(() => {
+    if (!didMountFiltersRef.current) {
+      didMountFiltersRef.current = true;
+      return;
+    }
+    const handler = onFiltersChangeRef.current;
+    if (!handler) return;
+    const timer = setTimeout(() => {
+      handler({ search: searchQuery.trim(), role: roleFilter });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery, roleFilter]);
 
   const filteredUsers = useMemo(() => {
+    if (onFiltersChange) return users;
     return users.filter((u) => {
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
       if (!searchQuery.trim()) return true;
@@ -67,7 +97,7 @@ export function AdminUsersView({
         (u.community_name || "").toLowerCase().includes(q)
       );
     });
-  }, [users, searchQuery, roleFilter]);
+  }, [users, searchQuery, roleFilter, onFiltersChange]);
 
   const roleOptions = useMemo(() => {
     const counts = new Map<UserRole, number>();
@@ -416,6 +446,13 @@ export function AdminUsersView({
                 </tbody>
               </table>
             </div>
+            <AdminPaginationFooter
+              loadedCount={filteredUsers.length}
+              totalCount={!hasActiveFilters ? totalCount : null}
+              hasMore={hasMore}
+              isLoadingMore={isLoadingMore}
+              onLoadMore={onLoadMore}
+            />
           </>
         )}
       </div>

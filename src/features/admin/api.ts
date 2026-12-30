@@ -2,11 +2,16 @@ import { apiClient } from "@/lib/api-client";
 import type {
   AdminCommunityRow,
   AdminUserRow,
+  CampusEvent,
   CollegeSettings,
   CommunityDetailResponse,
   Department,
   DepartmentDetailResponse,
 } from "@/types/database";
+import type {
+  AdminEventSummary,
+  AdminSystemSummary,
+} from "@/features/admin/utils/event-archive";
 import type {
   CreateCommunityInput,
   CreateDepartmentInput,
@@ -33,8 +38,24 @@ export const adminApi = {
   },
 
   // Departments
-  getDepartments(): Promise<{ departments: Department[] }> {
-    return apiClient.get<{ departments: Department[] }>("/api/admin/departments");
+  getDepartments(params?: {
+    limit?: number;
+    cursor?: string | null;
+    search?: string;
+  }): Promise<{
+    departments: Department[];
+    nextCursor?: string | null;
+    hasMore?: boolean;
+  }> {
+    return apiClient.get<{
+      departments: Department[];
+      nextCursor?: string | null;
+      hasMore?: boolean;
+    }>("/api/admin/departments", {
+      params: params
+        ? { ...params, cursor: params.cursor || undefined }
+        : undefined,
+    });
   },
 
   getDepartment(id: string): Promise<DepartmentDetailResponse> {
@@ -69,9 +90,60 @@ export const adminApi = {
     return apiClient.delete<{ success: boolean }>(`/api/admin/events/${eventId}`);
   },
 
+  getEvents(params?: {
+    scope?: "active" | "archive" | "all";
+    group?: "attention" | "upcoming";
+    status?: "all" | "published" | "pending" | "rejected";
+    category?: string;
+    search?: string;
+    sortDir?: "asc" | "desc";
+    limit?: number;
+    cursor?: string | null;
+  }): Promise<{
+    events: CampusEvent[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    return apiClient.get<{
+      events: CampusEvent[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>("/api/admin/events", {
+      params: {
+        ...params,
+        cursor: params?.cursor || undefined,
+      },
+    });
+  },
+
+  getSummary(): Promise<AdminSystemSummary> {
+    return apiClient.get<AdminSystemSummary>("/api/admin/summary");
+  },
+
+  getEventSummary(): Promise<AdminEventSummary> {
+    return apiClient.get<AdminEventSummary>("/api/admin/events/summary");
+  },
+
   // User Management
-  getUsers(): Promise<{ users: AdminUserRow[] }> {
-    return apiClient.get<{ users: AdminUserRow[] }>("/api/admin/users");
+  getUsers(params?: {
+    limit?: number;
+    cursor?: string | null;
+    search?: string;
+    role?: string;
+  }): Promise<{
+    users: AdminUserRow[];
+    nextCursor?: string | null;
+    hasMore?: boolean;
+  }> {
+    return apiClient.get<{
+      users: AdminUserRow[];
+      nextCursor?: string | null;
+      hasMore?: boolean;
+    }>("/api/admin/users", {
+      params: params
+        ? { ...params, cursor: params.cursor || undefined }
+        : undefined,
+    });
   },
 
   createUser(data: CreateUserInput): Promise<{ user: AdminUserRow }> {
@@ -87,8 +159,25 @@ export const adminApi = {
   },
 
   // Community Management
-  getCommunities(): Promise<{ communities: AdminCommunityRow[] }> {
-    return apiClient.get<{ communities: AdminCommunityRow[] }>("/api/admin/communities");
+  getCommunities(params?: {
+    limit?: number;
+    cursor?: string | null;
+    search?: string;
+    scope?: "all" | "internal" | "external";
+  }): Promise<{
+    communities: AdminCommunityRow[];
+    nextCursor?: string | null;
+    hasMore?: boolean;
+  }> {
+    return apiClient.get<{
+      communities: AdminCommunityRow[];
+      nextCursor?: string | null;
+      hasMore?: boolean;
+    }>("/api/admin/communities", {
+      params: params
+        ? { ...params, cursor: params.cursor || undefined }
+        : undefined,
+    });
   },
 
   getCommunity(id: string): Promise<CommunityDetailResponse> {
