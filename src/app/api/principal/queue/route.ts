@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
 import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
@@ -99,6 +99,7 @@ export async function GET() {
     const [
       pendingEventRows,
       pendingReportRows,
+      publishedEventRows,
       recentEventRows,
       deptRows,
       commRows,
@@ -114,6 +115,15 @@ export async function GET() {
         }),
         client.query.events.findMany({
           where: eq(events.status, "pending_report_verification"),
+          orderBy: [asc(events.startTime)],
+          limit: 200,
+          with: eventWith,
+        }),
+        client.query.events.findMany({
+          where: and(
+            eq(events.status, "published"),
+            gt(events.endTime, new Date()),
+          ),
           orderBy: [asc(events.startTime)],
           limit: 200,
           with: eventWith,
@@ -175,6 +185,7 @@ export async function GET() {
     const eventRows = [
       ...pendingEventRows,
       ...pendingReportRows,
+      ...publishedEventRows,
       ...recentEventRows,
     ].filter((row) => {
       if (seenEventIds.has(row.id)) return false;

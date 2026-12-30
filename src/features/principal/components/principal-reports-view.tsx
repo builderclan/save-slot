@@ -10,10 +10,12 @@ import {
   Printer,
   Users,
   XCircle,
+  Loader2,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
 import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
+import { Button } from "@/components/ui/button";
 import { principalApi } from "../api";
 
 interface PrincipalReportsViewProps {
@@ -22,6 +24,10 @@ interface PrincipalReportsViewProps {
   onRefresh: () => Promise<void> | void;
   onNotify: (msg: string, type?: "success" | "error") => void;
   onSelectEvent: (ev: CampusEvent) => void;
+  totalPendingCount?: number | null;
+  hasMorePending?: boolean;
+  isLoadingMorePending?: boolean;
+  onLoadMorePending?: () => void;
 }
 
 export function PrincipalReportsView({
@@ -30,6 +36,10 @@ export function PrincipalReportsView({
   onRefresh,
   onNotify,
   onSelectEvent,
+  totalPendingCount = null,
+  hasMorePending = false,
+  isLoadingMorePending = false,
+  onLoadMorePending,
 }: PrincipalReportsViewProps) {
   const [reportFilter, setReportFilter] = useState<"pending" | "completed">(() =>
     reportEvents.length === 0 && completedReportEvents.length > 0
@@ -112,7 +122,9 @@ export function PrincipalReportsView({
             aria-atomic="true"
             className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
           >
-            {visibleEvents.length} {reportFilter === "pending" ? "pending" : "completed"}
+            {reportFilter === "pending"
+              ? `${totalPendingCount ?? visibleEvents.length} pending`
+              : `${visibleEvents.length} completed`}
           </span>
         </div>
 
@@ -126,7 +138,7 @@ export function PrincipalReportsView({
                 : "text-zinc-500 hover:text-zinc-800"
             }`}
           >
-            Pending ({reportEvents.length})
+            Pending ({totalPendingCount ?? reportEvents.length})
           </button>
           <button
             type="button"
@@ -258,6 +270,32 @@ export function PrincipalReportsView({
           })}
         </div>
       )}
+
+      {reportFilter === "pending" &&
+        (hasMorePending || (totalPendingCount !== null && totalPendingCount > reportEvents.length)) && (
+          <div className="px-4 sm:px-6 md:px-10 lg:px-12 py-3.5 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <span className="text-xs text-zinc-500 tabular-nums">
+              {totalPendingCount !== null
+                ? `Showing ${reportEvents.length} of ${totalPendingCount}`
+                : `${reportEvents.length} loaded`}
+            </span>
+            {hasMorePending && onLoadMorePending && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={onLoadMorePending}
+                disabled={isLoadingMorePending}
+                leftIcon={
+                  isLoadingMorePending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : undefined
+                }
+              >
+                {isLoadingMorePending ? "Loading…" : "Load more"}
+              </Button>
+            )}
+          </div>
+        )}
 
       {/* Report Revision Remarks Modal */}
       <RevisionRemarksModal

@@ -61,7 +61,7 @@ export function PrincipalHistoryList({
       {/* MOBILE AUDIT LIST (< md) */}
       <div className="md:hidden divide-y divide-zinc-100 bg-white">
         {events.map((ev) => {
-          const isApproved = ev.status === "published";
+          const isApproved = ev.status === "published" || ev.status === "completed";
           const decisionDate = ev.updated_at || ev.created_at || ev.start_time;
           return (
             <button
@@ -212,7 +212,7 @@ export function PrincipalHistoryList({
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {events.map((ev) => {
-                const isApproved = ev.status === "published";
+                const isApproved = ev.status === "published" || ev.status === "completed";
                 const decisionTimestamp = ev.updated_at || ev.created_at || ev.start_time;
                 const hostLabel = getHostLabel(ev);
 
@@ -303,7 +303,9 @@ export function PrincipalHistoryList({
                             &ldquo;{ev.rejection_reason || "Declined without remarks"}&rdquo;
                           </p>
                         ) : (
-                          <span className="text-zinc-400">Published</span>
+                          <span className="text-zinc-400">
+                            {ev.status === "completed" ? "Completed" : "Published"}
+                          </span>
                         )}
                       </div>
                     </td>

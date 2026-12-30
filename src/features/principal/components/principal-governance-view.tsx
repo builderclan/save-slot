@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import type { Community, Department, EventCategory } from "@/types/database";
 import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { CATEGORIES } from "@/features/lead/components/propose-event-modal/types";
 import { principalApi } from "../api";
 
@@ -13,6 +14,14 @@ interface PrincipalGovernanceViewProps {
   communities: Community[];
   onRefresh: () => Promise<void>;
   onNotify: (message: string, type?: "success" | "error") => void;
+  totalDepartmentsCount?: number | null;
+  hasMoreDepartments?: boolean;
+  isLoadingMoreDepartments?: boolean;
+  onLoadMoreDepartments?: () => void;
+  totalCommunitiesCount?: number | null;
+  hasMoreCommunities?: boolean;
+  isLoadingMoreCommunities?: boolean;
+  onLoadMoreCommunities?: () => void;
 }
 
 export function PrincipalGovernanceView({
@@ -21,6 +30,14 @@ export function PrincipalGovernanceView({
   communities,
   onRefresh,
   onNotify,
+  totalDepartmentsCount = null,
+  hasMoreDepartments = false,
+  isLoadingMoreDepartments = false,
+  onLoadMoreDepartments,
+  totalCommunitiesCount = null,
+  hasMoreCommunities = false,
+  isLoadingMoreCommunities = false,
+  onLoadMoreCommunities,
 }: PrincipalGovernanceViewProps) {
   const [togglingDeptId, setTogglingDeptId] = useState<string | null>(null);
   const [showAddCommunity, setShowAddCommunity] = useState(false);
@@ -86,7 +103,9 @@ export function PrincipalGovernanceView({
             aria-atomic="true"
             className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
           >
-            {section === "departments" ? departments.length : communities.length}
+            {section === "departments"
+              ? (totalDepartmentsCount ?? departments.length)
+              : (totalCommunitiesCount ?? communities.length)}
           </span>
         </div>
 
@@ -271,6 +290,32 @@ export function PrincipalGovernanceView({
               </tbody>
             </table>
           </div>
+
+          {(hasMoreDepartments ||
+            (totalDepartmentsCount !== null && totalDepartmentsCount > departments.length)) && (
+            <div className="px-4 sm:px-6 lg:px-10 py-3.5 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <span className="text-xs text-zinc-500 tabular-nums">
+                {totalDepartmentsCount !== null
+                  ? `Showing ${departments.length} of ${totalDepartmentsCount}`
+                  : `Showing ${departments.length} loaded`}
+              </span>
+              {hasMoreDepartments && onLoadMoreDepartments && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onLoadMoreDepartments}
+                  disabled={isLoadingMoreDepartments}
+                  leftIcon={
+                    isLoadingMoreDepartments ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : undefined
+                  }
+                >
+                  {isLoadingMoreDepartments ? "Loading…" : "Load more"}
+                </Button>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -346,6 +391,32 @@ export function PrincipalGovernanceView({
               </tbody>
             </table>
           </div>
+
+          {(hasMoreCommunities ||
+            (totalCommunitiesCount !== null && totalCommunitiesCount > communities.length)) && (
+            <div className="px-4 sm:px-6 lg:px-10 py-3.5 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <span className="text-xs text-zinc-500 tabular-nums">
+                {totalCommunitiesCount !== null
+                  ? `Showing ${communities.length} of ${totalCommunitiesCount}`
+                  : `Showing ${communities.length} loaded`}
+              </span>
+              {hasMoreCommunities && onLoadMoreCommunities && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onLoadMoreCommunities}
+                  disabled={isLoadingMoreCommunities}
+                  leftIcon={
+                    isLoadingMoreCommunities ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : undefined
+                  }
+                >
+                  {isLoadingMoreCommunities ? "Loading…" : "Load more"}
+                </Button>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>
