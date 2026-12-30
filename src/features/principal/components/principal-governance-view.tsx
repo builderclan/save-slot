@@ -127,7 +127,7 @@ export function PrincipalGovernanceView({
       {section === "communities" && showAddCommunity && (
         <form
           onSubmit={handleCreateCommunity}
-          className="shrink-0 px-4 sm:px-6 lg:px-10 py-5 border-b border-zinc-200/80 bg-zinc-50/40 space-y-3"
+          className="shrink-0 max-h-[60vh] overflow-y-auto px-4 sm:px-6 lg:px-10 py-5 border-b border-zinc-200/80 bg-zinc-50/40 space-y-3"
         >
           <h4 className="text-sm font-semibold text-zinc-900">
             Register Campus Community / Chapter

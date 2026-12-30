@@ -333,6 +333,11 @@ function PrincipalClientDeskInner({
           ...prev,
           [view]: { ...prev[view], isLoadingMore: true },
         }));
+      } else {
+        setPagedViews((prev) => ({
+          ...prev,
+          [view]: { ...prev[view], nextCursor: null, hasMore: false, isLoadingMore: false },
+        }));
       }
 
       try {
