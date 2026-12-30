@@ -49,9 +49,73 @@ const PrincipalRejectionModal = dynamic(
 );
 import { formatDisplayName } from "@/lib/utils";
 import PrincipalLoading from "@/app/principal/loading";
-import { principalApi } from "../api";
+import { principalApi, type PrincipalSummaryResponse } from "../api";
 import { conflictsApi } from "@/features/conflicts/api";
 import { ApiException } from "@/lib/api-client";
+
+type PagedViewKey = "inbox" | "reports" | "schedule" | "history";
+
+interface PagedViewState {
+  events: CampusEvent[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  loaded: boolean;
+  isLoadingMore: boolean;
+}
+
+const DEFAULT_PAGE_LIMIT = 20;
+
+const INITIAL_PAGED_VIEW: PagedViewState = {
+  events: [],
+  nextCursor: null,
+  hasMore: false,
+  loaded: false,
+  isLoadingMore: false,
+};
+
+function tabToPagedView(tab: PrincipalDeskTab): PagedViewKey | null {
+  if (tab === "inbox") return "inbox";
+  if (tab === "reports") return "reports";
+  if (tab === "master-schedule") return "schedule";
+  if (tab === "history") return "history";
+  return null;
+}
+
+function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  const seen = new Set(existing.map((e) => e.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+interface PagedListState<T> {
+  items: T[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  loaded: boolean;
+  isLoadingMore: boolean;
+}
+
+const INITIAL_DEPT_PAGE: PagedListState<Department> = {
+  items: [],
+  nextCursor: null,
+  hasMore: false,
+  loaded: false,
+  isLoadingMore: false,
+};
+
+const INITIAL_COMM_PAGE: PagedListState<Community> = {
+  items: [],
+  nextCursor: null,
+  hasMore: false,
+  loaded: false,
+  isLoadingMore: false,
+};
 
 const VALID_TABS: PrincipalDeskTab[] = [
   "inbox",
@@ -160,16 +224,208 @@ function PrincipalClientDeskInner({
   const [communities, setCommunities] = useState<Community[]>(initialCommunities);
   const [venues, setVenues] = useState<Venue[]>(initialVenues);
   const [staffUsers, setStaffUsers] = useState<UserProfile[]>(initialStaffUsers);
+  const [summary, setSummary] = useState<PrincipalSummaryResponse | null>(null);
+  const [pagedViews, setPagedViews] = useState<Record<PagedViewKey, PagedViewState>>({
+    inbox: INITIAL_PAGED_VIEW,
+    reports: INITIAL_PAGED_VIEW,
+    schedule: INITIAL_PAGED_VIEW,
+    history: INITIAL_PAGED_VIEW,
+  });
+  const pagedViewsRef = useRef(pagedViews);
+  useEffect(() => {
+    pagedViewsRef.current = pagedViews;
+  }, [pagedViews]);
+  const viewReqSeqRef = useRef<Record<PagedViewKey, number>>({
+    inbox: 0,
+    reports: 0,
+    schedule: 0,
+    history: 0,
+  });
+  const inFlightAppendViewsRef = useRef<Set<PagedViewKey>>(new Set());
+  const [pagedDepts, setPagedDepts] = useState<PagedListState<Department>>(INITIAL_DEPT_PAGE);
+  const [pagedComms, setPagedComms] = useState<PagedListState<Community>>(INITIAL_COMM_PAGE);
+  const pagedDeptsRef = useRef(pagedDepts);
+  const pagedCommsRef = useRef(pagedComms);
+  useEffect(() => {
+    pagedDeptsRef.current = pagedDepts;
+  }, [pagedDepts]);
+  useEffect(() => {
+    pagedCommsRef.current = pagedComms;
+  }, [pagedComms]);
+  const dirReqSeqRef = useRef<Record<"departments" | "communities", number>>({
+    departments: 0,
+    communities: 0,
+  });
+  const inFlightAppendDirRef = useRef<Set<"departments" | "communities">>(new Set());
   const mutationVersionRef = useRef(0);
 
   const showToastRef = useRef<(message: string, type?: NotificationType) => void>(
     () => {},
   );
 
-  const loadExecutiveQueue = useCallback(async () => {
+  const loadSummary = useCallback(async () => {
     const capturedVersion = mutationVersionRef.current;
     try {
-      const data = await principalApi.getQueue();
+      const data = await principalApi.getSummary();
+      if (mutationVersionRef.current === capturedVersion) {
+        setSummary(data);
+      }
+    } catch {
+      // Keep fallback window counts silently when summary fetch fails
+    }
+  }, []);
+
+  const fetchPagedView = useCallback(
+    async (view: PagedViewKey, opts: { append?: boolean } = {}) => {
+      const append = Boolean(opts.append);
+      if (append && inFlightAppendViewsRef.current.has(view)) return;
+
+      const current = pagedViewsRef.current[view];
+      if (append && (!current.hasMore || !current.nextCursor)) return;
+
+      const reqSeq = ++viewReqSeqRef.current[view];
+      if (append) {
+        inFlightAppendViewsRef.current.add(view);
+        setPagedViews((prev) => ({
+          ...prev,
+          [view]: { ...prev[view], isLoadingMore: true },
+        }));
+      }
+
+      try {
+        const data = await principalApi.getEvents({
+          view,
+          limit: DEFAULT_PAGE_LIMIT,
+          cursor: append ? current.nextCursor : undefined,
+        });
+        if (viewReqSeqRef.current[view] !== reqSeq) {
+          return;
+        }
+        setPagedViews((prev) => ({
+          ...prev,
+          [view]: {
+            events: append ? mergeById(prev[view].events, data.events) : data.events,
+            nextCursor: data.nextCursor,
+            hasMore: data.hasMore,
+            loaded: true,
+            isLoadingMore: false,
+          },
+        }));
+      } catch {
+        if (viewReqSeqRef.current[view] === reqSeq) {
+          setPagedViews((prev) => ({
+            ...prev,
+            [view]: { ...prev[view], isLoadingMore: false },
+          }));
+          showToastRef.current(
+            append ? "Failed to load more events." : "Failed to load paged events.",
+            "error",
+          );
+        }
+      } finally {
+        if (append) {
+          inFlightAppendViewsRef.current.delete(view);
+        }
+      }
+    },
+    []
+  );
+
+  const fetchPagedDepartments = useCallback(async (opts: { append?: boolean } = {}) => {
+    const append = Boolean(opts.append);
+    if (append && inFlightAppendDirRef.current.has("departments")) return;
+    const current = pagedDeptsRef.current;
+    if (append && (!current.hasMore || !current.nextCursor)) return;
+
+    const reqSeq = ++dirReqSeqRef.current.departments;
+    if (append) {
+      inFlightAppendDirRef.current.add("departments");
+      setPagedDepts((prev) => ({ ...prev, isLoadingMore: true }));
+    }
+    try {
+      const data = await principalApi.getDepartments({
+        limit: DEFAULT_PAGE_LIMIT,
+        cursor: append ? current.nextCursor : undefined,
+      });
+      if (dirReqSeqRef.current.departments !== reqSeq) return;
+      setPagedDepts((prev) => ({
+        items: append ? mergeById(prev.items, data.departments) : data.departments,
+        nextCursor: data.nextCursor,
+        hasMore: data.hasMore,
+        loaded: true,
+        isLoadingMore: false,
+      }));
+    } catch {
+      if (dirReqSeqRef.current.departments === reqSeq) {
+        setPagedDepts((prev) => ({ ...prev, isLoadingMore: false }));
+        showToastRef.current(
+          append
+            ? "Failed to load more departments."
+            : "Failed to load paged departments.",
+          "error",
+        );
+      }
+    } finally {
+      if (append) {
+        inFlightAppendDirRef.current.delete("departments");
+      }
+    }
+  }, []);
+
+  const fetchPagedCommunities = useCallback(async (opts: { append?: boolean } = {}) => {
+    const append = Boolean(opts.append);
+    if (append && inFlightAppendDirRef.current.has("communities")) return;
+    const current = pagedCommsRef.current;
+    if (append && (!current.hasMore || !current.nextCursor)) return;
+
+    const reqSeq = ++dirReqSeqRef.current.communities;
+    if (append) {
+      inFlightAppendDirRef.current.add("communities");
+      setPagedComms((prev) => ({ ...prev, isLoadingMore: true }));
+    }
+    try {
+      const data = await principalApi.getCommunities({
+        limit: DEFAULT_PAGE_LIMIT,
+        cursor: append ? current.nextCursor : undefined,
+      });
+      if (dirReqSeqRef.current.communities !== reqSeq) return;
+      setPagedComms((prev) => ({
+        items: append ? mergeById(prev.items, data.communities) : data.communities,
+        nextCursor: data.nextCursor,
+        hasMore: data.hasMore,
+        loaded: true,
+        isLoadingMore: false,
+      }));
+    } catch {
+      if (dirReqSeqRef.current.communities === reqSeq) {
+        setPagedComms((prev) => ({ ...prev, isLoadingMore: false }));
+        showToastRef.current(
+          append
+            ? "Failed to load more communities."
+            : "Failed to load paged communities.",
+          "error",
+        );
+      }
+    } finally {
+      if (append) {
+        inFlightAppendDirRef.current.delete("communities");
+      }
+    }
+  }, []);
+
+  const loadExecutiveQueue = useCallback(async () => {
+    const capturedVersion = mutationVersionRef.current;
+    const loadedViews = (Object.keys(pagedViewsRef.current) as PagedViewKey[]).filter(
+      (k) => pagedViewsRef.current[k].loaded
+    );
+    try {
+      const [data] = await Promise.all([
+        principalApi.getQueue(),
+        loadSummary(),
+        ...loadedViews.map((v) => fetchPagedView(v, { append: false })),
+        ...(pagedDeptsRef.current.loaded ? [fetchPagedDepartments({ append: false })] : []),
+        ...(pagedCommsRef.current.loaded ? [fetchPagedCommunities({ append: false })] : []),
+      ]);
       if (mutationVersionRef.current !== capturedVersion) {
         return;
       }
@@ -185,13 +441,25 @@ function PrincipalClientDeskInner({
         showToastRef.current("Failed to refresh Executive Desk data.", "error");
       }
     }
-  }, []);
+  }, [fetchPagedCommunities, fetchPagedDepartments, fetchPagedView, loadSummary]);
 
   useEffect(() => {
+    void loadSummary();
     if (!hasInitialQueueData) {
-      loadExecutiveQueue();
+      void loadExecutiveQueue();
     }
-  }, [hasInitialQueueData, loadExecutiveQueue]);
+  }, [hasInitialQueueData, loadExecutiveQueue, loadSummary]);
+
+  useEffect(() => {
+    const view = tabToPagedView(activeTab);
+    if (view && !pagedViewsRef.current[view].loaded) {
+      void fetchPagedView(view, { append: false });
+    } else if (activeTab === "departments" && !pagedDeptsRef.current.loaded) {
+      void fetchPagedDepartments({ append: false });
+    } else if (activeTab === "communities" && !pagedCommsRef.current.loaded) {
+      void fetchPagedCommunities({ append: false });
+    }
+  }, [activeTab, fetchPagedCommunities, fetchPagedDepartments, fetchPagedView]);
 
   // Selected event for split view
   const [selectedEventId, setSelectedEventId] = useState<string | null>(() => {
@@ -230,14 +498,27 @@ function PrincipalClientDeskInner({
   const [historySearch, setHistorySearch] = useState("");
   const [historyStatusFilter, setHistoryStatusFilter] = useState<"all" | "published" | "rejected">("all");
 
+  // Combined event pool for detail lookups across SSR queue + loaded cursor pages
+  const allKnownEvents = useMemo(() => {
+    let combined = events;
+    for (const key of ["inbox", "reports", "schedule", "history"] as PagedViewKey[]) {
+      if (pagedViews[key].events.length > 0) {
+        combined = mergeById(combined, pagedViews[key].events);
+      }
+    }
+    return combined;
+  }, [events, pagedViews]);
+
   // Derived subsets
   const pendingEvents = useMemo(() => {
+    if (pagedViews.inbox.loaded) return pagedViews.inbox.events;
     return events.filter((e) => e.status === "pending_executive");
-  }, [events]);
+  }, [events, pagedViews.inbox]);
 
   const reportVerificationEvents = useMemo(() => {
+    if (pagedViews.reports.loaded) return pagedViews.reports.events;
     return events.filter((e) => e.status === "pending_report_verification");
-  }, [events]);
+  }, [events, pagedViews.reports]);
 
   const completedReportEvents = useMemo(() => {
     return events.filter((e) => e.status === "completed" && Boolean(e.report));
@@ -249,10 +530,11 @@ function PrincipalClientDeskInner({
   }, []);
 
   const approvedEvents = useMemo(() => {
+    if (pagedViews.schedule.loaded) return pagedViews.schedule.events;
     return [...events]
       .filter((e) => e.status === "published")
       .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-  }, [events]);
+  }, [events, pagedViews.schedule]);
 
   const activeApprovedEvents = useMemo(() => {
     return approvedEvents.filter((e) => {
@@ -263,31 +545,39 @@ function PrincipalClientDeskInner({
 
   const availableCategories = useMemo(() => {
     const cats = new Set<string>();
-    events.filter((e) => e.status === "published").forEach((e) => {
-      if (e.category) cats.add(e.category);
+    allKnownEvents.forEach((e) => {
+      if (e.status === "published" && e.category) cats.add(e.category);
     });
     return ["all", ...Array.from(cats)];
-  }, [events]);
+  }, [allKnownEvents]);
 
   const historyEvents = useMemo(() => {
+    if (pagedViews.history.loaded) return pagedViews.history.events;
     return [...events]
-      .filter((e) => e.status === "published" || e.status === "rejected")
+      .filter(
+        (e) =>
+          e.status === "published" ||
+          e.status === "completed" ||
+          e.status === "rejected",
+      )
       .sort((a, b) => {
         const timeA = new Date(a.updated_at || a.created_at || a.start_time).getTime();
         const timeB = new Date(b.updated_at || b.created_at || b.start_time).getTime();
         return timeB - timeA;
       });
-  }, [events]);
+  }, [events, pagedViews.history]);
 
   const historyCounts = useMemo(() => {
-    const published = events.filter((e) => e.status === "published").length;
-    const rejected = events.filter((e) => e.status === "rejected").length;
+    const published = historyEvents.filter(
+      (e) => e.status === "published" || e.status === "completed"
+    ).length;
+    const rejected = historyEvents.filter((e) => e.status === "rejected").length;
     return {
       all: published + rejected,
       published,
       rejected,
     };
-  }, [events]);
+  }, [historyEvents]);
 
   const filteredApprovedEvents = useMemo(() => {
     return approvedEvents.filter((ev) => {
@@ -307,7 +597,10 @@ function PrincipalClientDeskInner({
 
   const filteredHistoryEvents = useMemo(() => {
     return historyEvents.filter((ev) => {
-      if (historyStatusFilter !== "all" && ev.status !== historyStatusFilter) return false;
+      if (historyStatusFilter === "published" && ev.status !== "published" && ev.status !== "completed") {
+        return false;
+      }
+      if (historyStatusFilter === "rejected" && ev.status !== "rejected") return false;
       if (!historySearch.trim()) return true;
       const q = historySearch.toLowerCase().trim();
       return (
@@ -324,8 +617,8 @@ function PrincipalClientDeskInner({
   // Current active event for detail inspection
   const activeEvent = useMemo(() => {
     if (!selectedEventId) return pendingEvents[0] || events[0] || null;
-    return events.find((e) => e.id === selectedEventId) || pendingEvents[0] || null;
-  }, [events, selectedEventId, pendingEvents]);
+    return allKnownEvents.find((e) => e.id === selectedEventId) || pendingEvents[0] || null;
+  }, [allKnownEvents, events, selectedEventId, pendingEvents]);
 
   // Dynamically verify venue conflict for the active inspected event
   useEffect(() => {
@@ -389,7 +682,7 @@ function PrincipalClientDeskInner({
       });
 
       mutationVersionRef.current += 1;
-      const targetEvent = events.find((e) => e.id === eventId);
+      const targetEvent = allKnownEvents.find((e) => e.id === eventId);
       setEvents((prev) =>
         prev.map((e) =>
           e.id === eventId
@@ -401,6 +694,24 @@ function PrincipalClientDeskInner({
               }
             : e
         )
+      );
+      setPagedViews((prev) => ({
+        ...prev,
+        inbox: {
+          ...prev.inbox,
+          events: prev.inbox.events.filter((e) => e.id !== eventId),
+        },
+      }));
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              inbox: Math.max(0, prev.inbox - 1),
+              masterScheduleActive: prev.masterScheduleActive + 1,
+              masterScheduleAll: prev.masterScheduleAll + 1,
+              history: prev.history + 1,
+            }
+          : prev
       );
 
       const remaining = pendingEvents.filter((e) => e.id !== eventId);
@@ -468,6 +779,22 @@ function PrincipalClientDeskInner({
             : e
         )
       );
+      setPagedViews((prev) => ({
+        ...prev,
+        inbox: {
+          ...prev.inbox,
+          events: prev.inbox.events.filter((e) => e.id !== eventId),
+        },
+      }));
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              inbox: Math.max(0, prev.inbox - 1),
+              history: prev.history + 1,
+            }
+          : prev
+      );
 
       const remaining = pendingEvents.filter((e) => e.id !== eventId);
       if (remaining.length > 0) {
@@ -513,12 +840,12 @@ function PrincipalClientDeskInner({
       <PrincipalNavSidebar
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        pendingCount={pendingEvents.length}
-        approvedCount={activeApprovedEvents.length}
-        reportCount={reportVerificationEvents.length}
-        historyCount={historyEvents.length}
-        departmentsCount={departments.length}
-        communitiesCount={communities.length}
+        pendingCount={summary?.inbox ?? pendingEvents.length}
+        approvedCount={summary?.masterScheduleActive ?? activeApprovedEvents.length}
+        reportCount={summary?.reports ?? reportVerificationEvents.length}
+        historyCount={summary?.history ?? historyEvents.length}
+        departmentsCount={summary?.departments ?? departments.length}
+        communitiesCount={summary?.communities ?? communities.length}
         userName={user?.fullName || user?.email}
         mobileDetailView={mobileDetailView}
         onCreateCollegeEvent={() => setShowCollegeEventModal(true)}
@@ -526,9 +853,9 @@ function PrincipalClientDeskInner({
 
       {/* WORKSPACE CONTENT AREA */}
       <div className="flex-1 flex min-w-0 h-full overflow-hidden bg-white">
-        {detailEventId && events.find((e) => e.id === detailEventId) ? (
+        {detailEventId && allKnownEvents.find((e) => e.id === detailEventId) ? (
           <InternalEventDetailView
-            event={events.find((e) => e.id === detailEventId)!}
+            event={allKnownEvents.find((e) => e.id === detailEventId)!}
             coordinator={null}
             backHref="/principal"
             backLabel={
@@ -563,8 +890,12 @@ function PrincipalClientDeskInner({
             actionInProgress={actionInProgress}
             onNavigateSchedule={() => handleTabChange("master-schedule")}
             onNavigateHistory={() => handleTabChange("history")}
-            approvedCount={activeApprovedEvents.length}
-            historyCount={historyEvents.length}
+            approvedCount={summary?.masterScheduleActive ?? activeApprovedEvents.length}
+            historyCount={summary?.history ?? historyEvents.length}
+            totalCount={summary?.inbox ?? null}
+            hasMore={pagedViews.inbox.hasMore}
+            isLoadingMore={pagedViews.inbox.isLoadingMore}
+            onLoadMore={() => void fetchPagedView("inbox", { append: true })}
           />
         )}
 
@@ -577,6 +908,10 @@ function PrincipalClientDeskInner({
             onCategoryFilterChange={setCalendarCategoryFilter}
             availableCategories={availableCategories}
             onSelectEvent={handleOpenEventDetail}
+            totalCount={summary?.masterScheduleActive ?? null}
+            hasMore={pagedViews.schedule.hasMore}
+            isLoadingMore={pagedViews.schedule.isLoadingMore}
+            onLoadMore={() => void fetchPagedView("schedule", { append: true })}
           />
         )}
 
@@ -587,6 +922,10 @@ function PrincipalClientDeskInner({
             onRefresh={loadExecutiveQueue}
             onNotify={(msg, type) => showToast(msg, type || "success")}
             onSelectEvent={handleOpenEventDetail}
+            totalPendingCount={summary?.reports ?? null}
+            hasMorePending={pagedViews.reports.hasMore}
+            isLoadingMorePending={pagedViews.reports.isLoadingMore}
+            onLoadMorePending={() => void fetchPagedView("reports", { append: true })}
           />
         )}
 
@@ -600,16 +939,28 @@ function PrincipalClientDeskInner({
             historySearch={historySearch}
             onSearchChange={setHistorySearch}
             onSelectEvent={handleOpenEventDetail}
+            totalCount={summary?.history ?? null}
+            hasMore={pagedViews.history.hasMore}
+            isLoadingMore={pagedViews.history.isLoadingMore}
+            onLoadMore={() => void fetchPagedView("history", { append: true })}
           />
         )}
 
         {(activeTab === "departments" || activeTab === "communities") && (
           <PrincipalGovernanceView
             section={activeTab}
-            departments={departments}
-            communities={communities}
+            departments={pagedDepts.loaded ? pagedDepts.items : departments}
+            communities={pagedComms.loaded ? pagedComms.items : communities}
             onRefresh={loadExecutiveQueue}
             onNotify={(msg, type) => showToast(msg, type || "success")}
+            totalDepartmentsCount={summary?.departments ?? null}
+            hasMoreDepartments={pagedDepts.hasMore}
+            isLoadingMoreDepartments={pagedDepts.isLoadingMore}
+            onLoadMoreDepartments={() => void fetchPagedDepartments({ append: true })}
+            totalCommunitiesCount={summary?.communities ?? null}
+            hasMoreCommunities={pagedComms.hasMore}
+            isLoadingMoreCommunities={pagedComms.isLoadingMore}
+            onLoadMoreCommunities={() => void fetchPagedCommunities({ append: true })}
           />
         )}
           </>

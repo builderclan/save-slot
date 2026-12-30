@@ -14,10 +14,12 @@ import {
   ArrowDown,
   UserCheck,
   RotateCcw,
+  Loader2,
 } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { formatDisplayName } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import {
   PrincipalHistoryList,
   getInitials,
@@ -37,6 +39,10 @@ interface PrincipalHistoryViewProps {
   historySearch: string;
   onSearchChange: (query: string) => void;
   onSelectEvent: (event: CampusEvent) => void;
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 export function PrincipalHistoryView({
@@ -48,6 +54,10 @@ export function PrincipalHistoryView({
   historySearch,
   onSearchChange,
   onSelectEvent,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: PrincipalHistoryViewProps) {
   // Sorting state
   const [sortField, setSortField] = useState<SortField>("decision_date");
@@ -58,7 +68,8 @@ export function PrincipalHistoryView({
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Pagination state
+  // Pagination state (client-side fallback when server-side pagination isn't wired)
+  const isServerPaged = Boolean(onLoadMore);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
 
@@ -195,7 +206,7 @@ export function PrincipalHistoryView({
 
   // Pagination calculation
   const totalRecords = sortedEvents.length;
-  const isAllPages = pageSize === 0;
+  const isAllPages = isServerPaged || pageSize === 0;
   const totalPages = isAllPages ? 1 : Math.max(1, Math.ceil(totalRecords / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
 
@@ -231,14 +242,20 @@ export function PrincipalHistoryView({
   const hasActiveFilters =
     historyStatusFilter !== "all" || Boolean(historySearch) || authorFilter !== "all";
 
-  const statusOptions = useMemo(
-    () => [
+  const statusOptions = useMemo(() => {
+    if (isServerPaged && hasMore) {
+      return [
+        { value: "all", label: "All Outcomes" },
+        { value: "published", label: "Approved" },
+        { value: "rejected", label: "Declined" },
+      ];
+    }
+    return [
       { value: "all", label: `All Outcomes (${historyCounts.all})` },
       { value: "published", label: `Approved (${historyCounts.published})` },
       { value: "rejected", label: `Declined (${historyCounts.rejected})` },
-    ],
-    [historyCounts]
-  );
+    ];
+  }, [historyCounts, isServerPaged, hasMore]);
 
   // Header Sort Icon helper
   const renderSortIndicator = (field: SortField) => {
@@ -278,7 +295,7 @@ export function PrincipalHistoryView({
                 aria-atomic="true"
                 className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
               >
-                {totalRecords}
+                {!hasActiveFilters && totalCount !== null ? totalCount : totalRecords}
               </span>
               {hasActiveFilters && (
                 <span className="inline-flex items-center text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
@@ -468,15 +485,34 @@ export function PrincipalHistoryView({
                   ? "No past decisions matched your active search, reviewer, or verdict filter."
                   : "No recorded executive decisions yet."}
               </p>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-black transition-colors cursor-pointer active:scale-95"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Clear All Filters
-                </button>
+              {(hasActiveFilters || (isServerPaged && hasMore && onLoadMore)) && (
+                <div className="mt-3.5 flex items-center justify-center gap-2 flex-wrap">
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-black transition-colors cursor-pointer active:scale-95"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Clear All Filters
+                    </button>
+                  )}
+                  {isServerPaged && hasMore && onLoadMore && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={onLoadMore}
+                      disabled={isLoadingMore}
+                      leftIcon={
+                        isLoadingMore ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : undefined
+                      }
+                    >
+                      {isLoadingMore ? "Loading…" : "Load more"}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           ) : (
@@ -491,58 +527,93 @@ export function PrincipalHistoryView({
               {/* Bottom Pagination & Records Counter Bar */}
               <div className="px-4 sm:px-6 lg:px-10 py-3 border-t border-zinc-200/80 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-zinc-600">
                 <div className="flex items-center gap-2">
-                  <span>
-                    Showing <strong className="text-zinc-900 font-semibold">{startRecord}</strong> to{" "}
-                    <strong className="text-zinc-900 font-semibold">{endRecord}</strong> of{" "}
-                    <strong className="text-zinc-900 font-semibold">{totalRecords}</strong> decisions
-                  </span>
-                  <span className="text-zinc-300">•</span>
-                  <div className="inline-flex items-center gap-1.5">
-                    <span className="text-xs text-zinc-400">Rows:</span>
-                    <select
-                      value={pageSize}
-                      onChange={(e) => {
-                        setPageSize(Number(e.target.value));
-                        setCurrentPage(1);
-                      }}
-                      aria-label="Records per page"
-                      className="h-7 px-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 cursor-pointer focus:outline-none focus:border-zinc-400"
-                    >
-                      <option value={10}>10</option>
-                      <option value={25}>25</option>
-                      <option value={50}>50</option>
-                      <option value={0}>All</option>
-                    </select>
-                  </div>
+                  {isServerPaged ? (
+                    <span>
+                      {!hasActiveFilters && totalCount !== null ? (
+                        <>
+                          Showing <strong className="text-zinc-900 font-semibold">{totalRecords}</strong> of{" "}
+                          <strong className="text-zinc-900 font-semibold">{totalCount}</strong> decisions
+                        </>
+                      ) : (
+                        <>
+                          Showing <strong className="text-zinc-900 font-semibold">{totalRecords}</strong> loaded
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    <>
+                      <span>
+                        Showing <strong className="text-zinc-900 font-semibold">{startRecord}</strong> to{" "}
+                        <strong className="text-zinc-900 font-semibold">{endRecord}</strong> of{" "}
+                        <strong className="text-zinc-900 font-semibold">{totalRecords}</strong> decisions
+                      </span>
+                      <span className="text-zinc-300">•</span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <span className="text-xs text-zinc-400">Rows:</span>
+                        <select
+                          value={pageSize}
+                          onChange={(e) => {
+                            setPageSize(Number(e.target.value));
+                            setCurrentPage(1);
+                          }}
+                          aria-label="Records per page"
+                          className="h-7 px-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 cursor-pointer focus:outline-none focus:border-zinc-400"
+                        >
+                          <option value={10}>10</option>
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                          <option value={0}>All</option>
+                        </select>
+                      </div>
+                    </>
+                  )}
                 </div>
 
-                {!isAllPages && totalPages > 1 && (
-                  <div className="inline-flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      disabled={safeCurrentPage <= 1}
-                      className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 disabled:opacity-40 disabled:pointer-events-none text-zinc-600 transition-colors cursor-pointer"
-                      aria-label="Previous page"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
+                <div className="flex items-center gap-2">
+                  {!isAllPages && totalPages > 1 && (
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={safeCurrentPage <= 1}
+                        className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 disabled:opacity-40 disabled:pointer-events-none text-zinc-600 transition-colors cursor-pointer"
+                        aria-label="Previous page"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
 
-                    <span className="px-2 text-xs font-medium text-zinc-700">
-                      Page {safeCurrentPage} of {totalPages}
-                    </span>
+                      <span className="px-2 text-xs font-medium text-zinc-700">
+                        Page {safeCurrentPage} of {totalPages}
+                      </span>
 
-                    <button
-                      type="button"
-                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={safeCurrentPage >= totalPages}
-                      className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 disabled:opacity-40 disabled:pointer-events-none text-zinc-600 transition-colors cursor-pointer"
-                      aria-label="Next page"
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={safeCurrentPage >= totalPages}
+                        className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 disabled:opacity-40 disabled:pointer-events-none text-zinc-600 transition-colors cursor-pointer"
+                        aria-label="Next page"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {hasMore && onLoadMore && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={onLoadMore}
+                      disabled={isLoadingMore}
+                      leftIcon={
+                        isLoadingMore ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : undefined
+                      }
                     >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
+                      {isLoadingMore ? "Loading…" : "Load more"}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           )}

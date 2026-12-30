@@ -20,9 +20,11 @@ import {
   ChevronRight,
   AlertCircle,
   Users,
+  Loader2,
 } from "lucide-react";
 import { CampusEvent, ConflictCheckResult } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
+import { Button } from "@/components/ui/button";
 
 export const CATEGORY_DEFAULT_IMAGES: Record<string, string> = {
   Tech: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&auto=format&fit=crop&q=80",
@@ -53,6 +55,10 @@ interface PrincipalInboxViewProps {
   onNavigateHistory: () => void;
   approvedCount: number;
   historyCount: number;
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 export function PrincipalInboxView({
@@ -74,6 +80,10 @@ export function PrincipalInboxView({
   onNavigateHistory,
   approvedCount,
   historyCount,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: PrincipalInboxViewProps) {
   if (pendingEvents.length === 0) {
     return (
@@ -125,7 +135,7 @@ export function PrincipalInboxView({
               aria-atomic="true"
               className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
             >
-              {pendingEvents.length}
+              {totalCount ?? pendingEvents.length}
             </span>
           </div>
           <span className="text-xs text-zinc-400 font-normal whitespace-nowrap">Oldest first</span>
@@ -242,6 +252,31 @@ export function PrincipalInboxView({
             );
           })}
         </div>
+
+        {(hasMore || (totalCount !== null && totalCount > pendingEvents.length)) && (
+          <div className="px-4 py-2.5 border-t border-zinc-100 bg-white flex items-center justify-between gap-2 shrink-0">
+            <span className="text-xs text-zinc-500 tabular-nums">
+              {totalCount !== null
+                ? `Showing ${pendingEvents.length} of ${totalCount}`
+                : `${pendingEvents.length} loaded`}
+            </span>
+            {hasMore && onLoadMore && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={onLoadMore}
+                disabled={isLoadingMore}
+                leftIcon={
+                  isLoadingMore ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : undefined
+                }
+              >
+                {isLoadingMore ? "Loading…" : "Load more"}
+              </Button>
+            )}
+          </div>
+        )}
 
         <div className="hidden md:flex px-4 py-2.5 border-t border-zinc-200/70 bg-white text-xs text-zinc-400 text-center items-center justify-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-1">

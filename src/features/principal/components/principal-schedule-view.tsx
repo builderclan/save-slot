@@ -15,10 +15,12 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  Loader2,
 } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
 import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 
 type ScheduleSortField = "time" | "title" | "club" | "venue";
 type SortDirection = "asc" | "desc";
@@ -31,6 +33,10 @@ interface PrincipalScheduleViewProps {
   onCategoryFilterChange: (category: string) => void;
   availableCategories: string[];
   onSelectEvent: (event: CampusEvent) => void;
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 function getHostLabel(ev: CampusEvent): string {
@@ -48,6 +54,10 @@ export function PrincipalScheduleView({
   onCategoryFilterChange,
   availableCategories,
   onSelectEvent,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: PrincipalScheduleViewProps) {
   const [internalNow, setInternalNow] = useState<number>(0);
 
@@ -197,7 +207,9 @@ export function PrincipalScheduleView({
                 aria-atomic="true"
                 className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
               >
-                {sortedEvents.length}
+                {!hasActiveFilters && hideCompleted && totalCount !== null
+                  ? totalCount
+                  : sortedEvents.length}
               </span>
               {hasActiveFilters && (
                 <span className="inline-flex items-center text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
@@ -541,6 +553,31 @@ export function PrincipalScheduleView({
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {(hasMore || (totalCount !== null && totalCount > 0)) && (
+            <div className="px-4 sm:px-6 lg:px-10 py-3.5 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <span className="text-xs text-zinc-500 tabular-nums">
+                {!hasActiveFilters && hideCompleted && totalCount !== null
+                  ? `Showing ${sortedEvents.length} of ${totalCount}`
+                  : `Showing ${sortedEvents.length} loaded`}
+              </span>
+              {hasMore && onLoadMore && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onLoadMore}
+                  disabled={isLoadingMore}
+                  leftIcon={
+                    isLoadingMore ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : undefined
+                  }
+                >
+                  {isLoadingMore ? "Loading…" : "Load more"}
+                </Button>
+              )}
             </div>
           )}
         </div>
