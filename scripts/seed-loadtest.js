@@ -989,7 +989,11 @@ async function seedLoadtestData(client, scaleName, dryRun) {
   const elapsed = ((Date.now() - startMs) / 1000).toFixed(1);
   console.log(`\n=======================================================`);
   console.log(`LOAD-TEST SEED (${scaleName}) COMPLETED in ${elapsed}s`);
-  console.log(`Shared password for @${LOADTEST_EMAIL_DOMAIN}: ${password}`);
+  console.log(
+    `Credentials configured for @${LOADTEST_EMAIL_DOMAIN} (${
+      process.env.LOADTEST_PASSWORD ? "from LOADTEST_PASSWORD env var" : "default dev password"
+    }).`
+  );
   console.log(`=======================================================`);
 }
 
