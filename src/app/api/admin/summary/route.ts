@@ -45,7 +45,7 @@ export async function GET() {
           client
             .select({
               total: sql<number>`COUNT(*)::int`.mapWith(Number),
-              incomplete: sql<number>`COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id = ${communities.id} AND cm.role = 'lead' AND cm.status = 'active') OR NOT EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id = ${communities.id} AND cm.role = 'fic' AND cm.status = 'active'))::int`.mapWith(
+              incomplete: sql<number>`COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id = "communities"."id" AND cm.role = 'lead' AND cm.status = 'active') OR NOT EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id = "communities"."id" AND cm.role = 'fic' AND cm.status = 'active'))::int`.mapWith(
                 Number,
               ),
             })
