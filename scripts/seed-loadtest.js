@@ -784,7 +784,22 @@ async function seedLoadtestData(client, scaleName, dryRun) {
     "SELECT DISTINCT event_id FROM event_stage2_approvals WHERE event_id IN (SELECT id FROM events WHERE slug LIKE $1)",
     [`${LOADTEST_EVENT_PREFIX}%`]
   );
+  const existingApprovalsRes = await client.query(
+    "SELECT DISTINCT event_id FROM event_approvals WHERE event_id IN (SELECT id FROM events WHERE slug LIKE $1)",
+    [`${LOADTEST_EVENT_PREFIX}%`]
+  );
+  const existingReportsRes = await client.query(
+    "SELECT DISTINCT event_id FROM event_reports WHERE event_id IN (SELECT id FROM events WHERE slug LIKE $1)",
+    [`${LOADTEST_EVENT_PREFIX}%`]
+  );
+  const existingNotifsRes = await client.query(
+    "SELECT DISTINCT event_id FROM notifications WHERE event_id IN (SELECT id FROM events WHERE slug LIKE $1)",
+    [`${LOADTEST_EVENT_PREFIX}%`]
+  );
   const hasStage2 = new Set(existingStage2Res.rows.map((r) => r.event_id));
+  const hasApproval = new Set(existingApprovalsRes.rows.map((r) => r.event_id));
+  const hasReport = new Set(existingReportsRes.rows.map((r) => r.event_id));
+  const hasNotif = new Set(existingNotifsRes.rows.map((r) => r.event_id));
 
   const stage2Rows = [];
   const auditRows = [];
@@ -794,9 +809,12 @@ async function seedLoadtestData(client, scaleName, dryRun) {
   for (let i = 0; i < plannedEventsMeta.length; i++) {
     const m = plannedEventsMeta[i];
     const eventId = eventIdBySlug.get(m.slug);
-    if (!eventId || hasStage2.has(eventId)) continue;
+    if (!eventId) continue;
 
-    if (m.originType === "community" || m.originType === "department") {
+    if (
+      !hasStage2.has(eventId) &&
+      (m.originType === "community" || m.originType === "department")
+    ) {
       const s2Status =
         m.status === "pending_stage2" || m.status === "draft"
           ? "pending"
@@ -829,7 +847,7 @@ async function seedLoadtestData(client, scaleName, dryRun) {
     }
 
     // Audit trail
-    if (m.creator) {
+    if (!hasApproval.has(eventId) && m.creator) {
       auditRows.push([
         eventId,
         "submission",
@@ -840,7 +858,12 @@ async function seedLoadtestData(client, scaleName, dryRun) {
         null,
       ]);
     }
-    if (m.status !== "draft" && m.status !== "pending_stage2" && m.coordinator) {
+    if (
+      !hasApproval.has(eventId) &&
+      m.status !== "draft" &&
+      m.status !== "pending_stage2" &&
+      m.coordinator
+    ) {
       auditRows.push([
         eventId,
         m.originType === "department" ? "stage2_hod" : "stage2_fic",
@@ -852,6 +875,7 @@ async function seedLoadtestData(client, scaleName, dryRun) {
       ]);
     }
     if (
+      !hasApproval.has(eventId) &&
       ["published", "pending_report_verification", "completed"].includes(m.status) &&
       m.reviewer
     ) {
@@ -867,7 +891,10 @@ async function seedLoadtestData(client, scaleName, dryRun) {
     }
 
     // Closure reports
-    if (m.status === "completed" || m.status === "pending_report_verification") {
+    if (
+      !hasReport.has(eventId) &&
+      (m.status === "completed" || m.status === "pending_report_verification")
+    ) {
       reportRows.push([
         eventId,
         String(((i % 10) + 1) * 1800),
@@ -883,70 +910,79 @@ async function seedLoadtestData(client, scaleName, dryRun) {
     }
 
     // Notifications
-    const targets = [m.creator, m.coordinator, m.reviewer].filter(Boolean);
-    for (let n = 0; n < Math.min(cfg.notificationsPerEvent, targets.length + 1); n++) {
-      const recipient = targets[n % targets.length];
-      if (!recipient) continue;
-      notifRows.push([
-        recipient.id,
-        eventId,
-        m.status === "rejected" ? "event_rejected" : "event_update",
-        `[LT] Update on event #${i + 1}`,
-        `Status is now ${m.status}.`,
-        n % 3 === 0, // ~33% read, 67% unread
-      ]);
+    if (!hasNotif.has(eventId)) {
+      const targets = [m.creator, m.coordinator, m.reviewer].filter(Boolean);
+      for (let n = 0; n < Math.min(cfg.notificationsPerEvent, targets.length + 1); n++) {
+        const recipient = targets[n % targets.length];
+        if (!recipient) continue;
+        notifRows.push([
+          recipient.id,
+          eventId,
+          m.status === "rejected" ? "event_rejected" : "event_update",
+          `[LT] Update on event #${i + 1}`,
+          `Status is now ${m.status}.`,
+          n % 3 === 0, // ~33% read, 67% unread
+        ]);
+      }
     }
   }
 
-  if (stage2Rows.length > 0) {
-    await batchInsert(
-      client,
-      `INSERT INTO event_stage2_approvals (
-        event_id, entity_type, department_id, community_id, is_primary,
-        approval_status, approved_by, approved_at, approval_remarks,
-        report_verify_status, report_verified_by, report_verified_at
-      )`,
-      stage2Rows,
-      12,
-      "ON CONFLICT DO NOTHING"
-    );
-  }
-  if (auditRows.length > 0) {
-    await batchInsert(
-      client,
-      `INSERT INTO event_approvals (
-        event_id, stage, action, actor_id, actor_name_snapshot, actor_role_snapshot, remarks
-      )`,
-      auditRows,
-      7
-    );
-  }
-  if (reportRows.length > 0) {
-    await batchInsert(
-      client,
-      `INSERT INTO event_reports (
-        event_id, actual_fund_used, funding_source, fund_notes,
-        student_count, faculty_count, external_count, summary, outcomes, submitted_by
-      )`,
-      reportRows,
-      10,
-      "ON CONFLICT (event_id) DO NOTHING"
-    );
-  }
+  await client.query("BEGIN");
+  try {
+    if (stage2Rows.length > 0) {
+      await batchInsert(
+        client,
+        `INSERT INTO event_stage2_approvals (
+          event_id, entity_type, department_id, community_id, is_primary,
+          approval_status, approved_by, approved_at, approval_remarks,
+          report_verify_status, report_verified_by, report_verified_at
+        )`,
+        stage2Rows,
+        12,
+        "ON CONFLICT DO NOTHING"
+      );
+    }
+    if (auditRows.length > 0) {
+      await batchInsert(
+        client,
+        `INSERT INTO event_approvals (
+          event_id, stage, action, actor_id, actor_name_snapshot, actor_role_snapshot, remarks
+        )`,
+        auditRows,
+        7
+      );
+    }
+    if (reportRows.length > 0) {
+      await batchInsert(
+        client,
+        `INSERT INTO event_reports (
+          event_id, actual_fund_used, funding_source, fund_notes,
+          student_count, faculty_count, external_count, summary, outcomes, submitted_by
+        )`,
+        reportRows,
+        10,
+        "ON CONFLICT (event_id) DO NOTHING"
+      );
+    }
 
-  console.log(
-    `  ✓ stage2=${stage2Rows.length}, approvals=${auditRows.length}, reports=${reportRows.length}`
-  );
-
-  // 7. Notifications
-  console.log("[7/7] Seeding notifications...");
-  if (notifRows.length > 0) {
-    await batchInsert(
-      client,
-      "INSERT INTO notifications (user_id, event_id, type, title, message, is_read)",
-      notifRows,
-      6
+    console.log(
+      `  ✓ stage2=${stage2Rows.length}, approvals=${auditRows.length}, reports=${reportRows.length}`
     );
+
+    // 7. Notifications
+    console.log("[7/7] Seeding notifications...");
+    if (notifRows.length > 0) {
+      await batchInsert(
+        client,
+        "INSERT INTO notifications (user_id, event_id, type, title, message, is_read)",
+        notifRows,
+        6
+      );
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
   }
   console.log(`  ✓ ${notifRows.length} notifications inserted.`);
 

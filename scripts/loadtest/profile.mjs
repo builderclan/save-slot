@@ -6,9 +6,30 @@
 
 const urlArg = process.argv.find((a) => a.startsWith("--url="));
 const runsArg = process.argv.find((a) => a.startsWith("--runs="));
+const scaleArg = process.argv.find((a) => a.startsWith("--scale="));
 const base = (urlArg ? urlArg.slice(6) : "http://127.0.0.1:3000").replace(/\/+$/, "");
 const n = Math.max(1, parseInt(runsArg ? runsArg.slice(7) : "10", 10) || 10);
+const scale = (scaleArg ? scaleArg.slice(8) : "small").toLowerCase();
 const pw = process.env.LOADTEST_PASSWORD || "loadtest123";
+
+function getRoleEmails(scaleName) {
+  const totals = { small: 200, medium: 400, large: 600 };
+  const total = totals[scaleName] || totals.small;
+  const remaining = total - 4;
+  const hodCount = Math.floor(remaining * 0.25);
+  const staffCount = Math.floor(remaining * 0.16);
+  const ficCount = Math.floor(remaining * 0.2);
+  const pad = (num) => String(num).padStart(4, "0");
+  const hodIdx = 5;
+  const ficIdx = 5 + hodCount + staffCount;
+  const leadIdx = ficIdx + ficCount;
+  return {
+    principal: `lt.principal.0001@loadtest.save-slot.internal`,
+    hod: `lt.hod.${pad(hodIdx)}@loadtest.save-slot.internal`,
+    fic: `lt.fic.${pad(ficIdx)}@loadtest.save-slot.internal`,
+    lead: `lt.lead.${pad(leadIdx)}@loadtest.save-slot.internal`,
+  };
+}
 
 async function login(email) {
   const r = await fetch(`${base}/api/auth/login`, {
@@ -43,10 +64,11 @@ async function bench(label, path, opts = {}) {
 }
 
 async function main() {
-  const p = await login("lt.principal.0001@loadtest.save-slot.internal");
-  const h = await login("lt.hod.0005@loadtest.save-slot.internal");
-  const f = await login("lt.fic.0085@loadtest.save-slot.internal");
-  const l = await login("lt.lead.0125@loadtest.save-slot.internal");
+  const roleEmails = getRoleEmails(scale);
+  const p = await login(roleEmails.principal);
+  const h = await login(roleEmails.hod);
+  const f = await login(roleEmails.fic);
+  const l = await login(roleEmails.lead);
 
   const vr = await fetch(`${base}/api/venues`, { headers: { Cookie: p } });
   const vd = await vr.json();

@@ -14,6 +14,7 @@
 const DEFAULTS = {
   url: "http://127.0.0.1:3000",
   scenario: "public",
+  scale: "small",
   steps: [1, 5, 10, 20, 40],
   durationSec: 15,
   timeoutMs: 12000,
@@ -21,11 +22,31 @@ const DEFAULTS = {
   stopOnDegrade: true,
 };
 
+function getRoleEmails(scaleName) {
+  const totals = { small: 200, medium: 400, large: 600 };
+  const total = totals[scaleName] || totals.small;
+  const remaining = total - 4;
+  const hodCount = Math.floor(remaining * 0.25);
+  const staffCount = Math.floor(remaining * 0.16);
+  const ficCount = Math.floor(remaining * 0.2);
+  const pad = (num) => String(num).padStart(4, "0");
+  const hodIdx = 5;
+  const ficIdx = 5 + hodCount + staffCount;
+  const leadIdx = ficIdx + ficCount;
+  return {
+    principal: "lt.principal.0001@loadtest.save-slot.internal",
+    hod: `lt.hod.${pad(hodIdx)}@loadtest.save-slot.internal`,
+    fic: `lt.fic.${pad(ficIdx)}@loadtest.save-slot.internal`,
+    lead: `lt.lead.${pad(leadIdx)}@loadtest.save-slot.internal`,
+  };
+}
+
 function parseArgs(argv) {
   const opts = { ...DEFAULTS };
   for (const raw of argv) {
     if (raw.startsWith("--url=")) opts.url = raw.slice(6).replace(/\/+$/, "");
     else if (raw.startsWith("--scenario=")) opts.scenario = raw.slice(11).toLowerCase();
+    else if (raw.startsWith("--scale=")) opts.scale = raw.slice(8).toLowerCase();
     else if (raw.startsWith("--steps=")) {
       opts.steps = raw
         .slice(8)
@@ -258,20 +279,11 @@ async function main() {
   // Authenticate once per role if scenario needs cookies
   const cookies = {};
   if (["desks", "heavy", "all"].includes(opts.scenario)) {
-    console.log("\nAuthenticating load-test role sessions (once each)...");
-    const roleEmails = {
-      principal: "lt.principal.0001@loadtest.save-slot.internal",
-      hod: "lt.hod.0005@loadtest.save-slot.internal",
-      fic: "lt.fic.0085@loadtest.save-slot.internal",
-      lead: "lt.lead.0125@loadtest.save-slot.internal",
-    };
+    console.log(`\nAuthenticating load-test role sessions (scale=${opts.scale}, once each)...`);
+    const roleEmails = getRoleEmails(opts.scale);
     for (const [role, email] of Object.entries(roleEmails)) {
-      try {
-        cookies[role] = await loginOnce(opts.url, email, opts.password);
-        console.log(`  ✓ logged in as ${role} (${email})`);
-      } catch (err) {
-        console.warn(`  ! skipped ${role}: ${err.message}`);
-      }
+      cookies[role] = await loginOnce(opts.url, email, opts.password);
+      console.log(`  ✓ logged in as ${role} (${email})`);
     }
   }
 
