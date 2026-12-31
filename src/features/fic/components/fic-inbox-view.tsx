@@ -9,12 +9,14 @@ import {
   Eye,
   FileCheck2,
   IndianRupee,
+  Loader2,
   MapPin,
   RefreshCw,
   User,
   XCircle,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
+import { Button } from "@/components/ui/button";
 import {
   formatStage2StatusLabel,
   getStage2BadgeClass,
@@ -32,6 +34,10 @@ interface FicInboxViewProps {
   onNavigateHistory: () => void;
   reportCount: number;
   historyCount: number;
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 export function FicInboxView({
@@ -46,6 +52,10 @@ export function FicInboxView({
   onNavigateHistory,
   reportCount,
   historyCount,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: FicInboxViewProps) {
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
@@ -60,7 +70,7 @@ export function FicInboxView({
             aria-atomic="true"
             className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60 shrink-0"
           >
-            {pendingEvents.length}
+            {totalCount ?? pendingEvents.length}
           </span>
         </div>
 
@@ -234,6 +244,31 @@ export function FicInboxView({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {(hasMore || (totalCount !== null && totalCount > pendingEvents.length)) && (
+        <div className="px-4 py-3.5 sm:px-6 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
+          <span className="text-xs text-zinc-500 tabular-nums">
+            {totalCount !== null
+              ? `Showing ${pendingEvents.length} of ${totalCount}`
+              : `Showing ${pendingEvents.length} loaded`}
+          </span>
+          {hasMore && onLoadMore && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onLoadMore}
+              disabled={isLoadingMore}
+              leftIcon={
+                isLoadingMore ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : undefined
+              }
+            >
+              {isLoadingMore ? "Loading…" : "Load more"}
+            </Button>
+          )}
         </div>
       )}
     </div>
