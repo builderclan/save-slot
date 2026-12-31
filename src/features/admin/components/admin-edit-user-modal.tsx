@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, AdminUserRow, Department, UserRole } from "@/types/database";
-import type { CommunityAssignmentPayload } from "./community-assignments-selector";
+import type { CommunityAssignmentPayload } from "../types";
 
 export interface EditUserData {
   fullName: string;

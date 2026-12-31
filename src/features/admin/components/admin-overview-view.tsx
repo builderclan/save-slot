@@ -20,7 +20,7 @@ import type {
   Department,
   Venue,
 } from "@/types/database";
-import type { AdminTab } from "./admin-metrics-row";
+import type { AdminTab } from "../types";
 import { AdminRefreshButton } from "./admin-refresh-button";
 import type {
   AdminEventSummary,

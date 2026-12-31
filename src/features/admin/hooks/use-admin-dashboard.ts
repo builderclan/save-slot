@@ -10,17 +10,13 @@ import type {
   Department,
   Venue,
 } from "@/types/database";
-import type {
-  AdminDeleteTarget,
-  AdminTab,
-  DepartmentFormData,
-  EditCommunityData,
-  EditUserData,
-  EditVenueData,
-  NewCommunityData,
-  NewUserData,
-  NewVenueData,
-} from "../components";
+import type { AdminTab } from "../types";
+import type { AdminDeleteTarget } from "../components/admin-confirm-delete-modal";
+import type { DepartmentFormData } from "../components/admin-department-modal";
+import type { EditUserData } from "../components/admin-edit-user-modal";
+import type { EditVenueData, NewVenueData } from "../components/admin-venue-modal";
+import type { NewCommunityData } from "../components/admin-add-community-modal";
+import type { NewUserData } from "../components/admin-add-user-modal";
 import { adminApi } from "@/features/admin/api";
 import { venuesApi } from "@/features/venues/api";
 import { useAuth } from "@/context/auth-context";
@@ -132,8 +128,6 @@ export function useAdminDashboard() {
   const [editingVenue, setEditingVenue] = useState<Venue | null>(null);
 
   const [showAddCommunityModal, setShowAddCommunityModal] = useState(false);
-  const [editingCommunity, setEditingCommunity] =
-    useState<AdminCommunityRow | null>(null);
 
   const [showDepartmentModal, setShowDepartmentModal] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(
@@ -934,46 +928,6 @@ export function useAdminDashboard() {
     [loadData, showNotice],
   );
 
-  const handleUpdateCommunity = useCallback(
-    async (id: string, data: EditCommunityData) => {
-      setIsSubmittingModal(true);
-      try {
-        await adminApi.updateCommunity(id, {
-          name: data.name,
-          code: data.code,
-          slug: data.slug,
-          scope: data.scope,
-          category: data.category,
-          description: data.description || null,
-          logoUrl: data.logoUrl || null,
-          website: data.website || null,
-          instagram: data.instagram || null,
-          leadUserId: data.leadUserId || null,
-          ficUserIds: data.ficUserIds,
-        });
-        const refreshed = await loadData(true);
-        setEditingCommunity(null);
-        if (refreshed !== "superseded") {
-          showNotice(
-            refreshed === "ok"
-              ? `Updated community "${data.name}".`
-              : `Updated community "${data.name}", but directory refresh failed. Click Refresh to sync.`,
-            refreshed === "ok" ? "success" : "error",
-          );
-        }
-      } catch (err) {
-        showNotice(
-          err instanceof Error ? err.message : "Failed to update community",
-          "error",
-        );
-        throw err;
-      } finally {
-        setIsSubmittingModal(false);
-      }
-    },
-    [loadData, showNotice],
-  );
-
   // Venue Handlers
   const handleCreateVenue = useCallback(
     async (data: NewVenueData) => {
@@ -1478,8 +1432,6 @@ export function useAdminDashboard() {
     setEditingVenue,
     showAddCommunityModal,
     setShowAddCommunityModal,
-    editingCommunity,
-    setEditingCommunity,
     showDepartmentModal,
     setShowDepartmentModal,
     editingDepartment,
@@ -1519,7 +1471,6 @@ export function useAdminDashboard() {
     handleCreateUser,
     handleUpdateUser,
     handleCreateCommunity,
-    handleUpdateCommunity,
     handleCreateVenue,
     handleUpdateVenue,
     handleToggleVenueActive,

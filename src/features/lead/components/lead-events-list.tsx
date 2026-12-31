@@ -53,10 +53,6 @@ export interface LeadEventsListProps {
   canFileReport?: (event: CampusEvent) => boolean;
 }
 
-export function hasEventEnded(endTime: string): boolean {
-  return parseISO(endTime).getTime() <= Date.now();
-}
-
 export function getRelativeDateBadge(startTime: string) {
   const date = parseISO(startTime);
   const today = new Date();

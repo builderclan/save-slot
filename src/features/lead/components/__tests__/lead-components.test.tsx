@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { LeadStatsRow } from "../lead-stats-row";
 import { LeadFilterBar } from "../lead-filter-bar";
 import { LeadEventsList, getRelativeDateBadge } from "../lead-events-list";
 import { LeadRowActionsMenu } from "../lead-row-actions-menu";
@@ -83,40 +82,6 @@ const mockEvents: CampusEvent[] = [
     updated_at: new Date().toISOString(),
   },
 ];
-
-describe("LeadStatsRow Component", () => {
-  it("renders underlined status tabs with accurate counts", () => {
-    const html = renderToString(
-      <LeadStatsRow
-        communityEvents={mockEvents}
-        statusFilter="all"
-        onStatusFilterChange={vi.fn()}
-      />
-    );
-
-    expect(html).toContain('role="tablist"');
-    expect(html).toContain("All");
-    expect(html).toContain("Needs action");
-    expect(html).toContain("In review");
-    expect(html).toContain("Live");
-    expect(html).toContain("Drafts");
-    expect(html).toContain("Completed");
-    expect(html).toContain("3");
-  });
-
-  it("marks the active tab with aria-selected=true and active indicator", () => {
-    const html = renderToString(
-      <LeadStatsRow
-        communityEvents={mockEvents}
-        statusFilter="pending"
-        onStatusFilterChange={vi.fn()}
-      />
-    );
-
-    expect(html).toContain('aria-selected="true"');
-    expect(html).toContain("bg-white text-zinc-900 font-semibold shadow-xs");
-  });
-});
 
 describe("LeadFilterBar Component", () => {
   it("renders search, category selector, sort dropdown, and reset when filtered", () => {

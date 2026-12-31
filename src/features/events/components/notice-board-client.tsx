@@ -502,24 +502,11 @@ export function NoticeBoardClient({
                 <Search className="w-5 h-5" />
               </div>
               <h3 className="text-base font-semibold text-zinc-900 mb-1">
-                {hasActiveFilters
-                  ? "No events found matching your filters"
-                  : "No campus events scheduled"}
+                No campus events scheduled
               </h3>
               <p className="text-xs text-zinc-500 max-w-sm mx-auto mb-4">
-                {hasActiveFilters
-                  ? "Try adjusting your search terms or selecting more categories in the sidebar."
-                  : "Check back later or switch to Month view to explore the calendar."}
+                Check back later or switch to Month view to explore the calendar.
               </p>
-              {hasActiveFilters && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleResetFilters}
-                >
-                  Reset All Filters
-                </Button>
-              )}
             </div>
           ) : (
             <>

@@ -5,7 +5,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import type { AdminCommunityRow, Department, UserRole } from "@/types/database";
-import type { CommunityAssignmentPayload } from "./community-assignments-selector";
+import type { CommunityAssignmentPayload } from "../types";
 
 export interface NewUserData {
   fullName: string;

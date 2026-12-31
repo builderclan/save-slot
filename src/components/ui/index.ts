@@ -6,7 +6,6 @@ export * from "./avatar";
 export * from "./modal";
 export * from "./status-badge";
 export * from "./notification-banner";
-export * from "./toast-provider";
 export * from "./empty-state";
 export * from "./select";
 export * from "./date-picker";
