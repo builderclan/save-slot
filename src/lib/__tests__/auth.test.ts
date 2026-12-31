@@ -3,7 +3,7 @@ import {
   getDefaultRedirectPath,
   resolveAuthSessionForUser,
   type AuthSession,
-} from "../auth";
+} from "@/server/auth";
 
 const { mockSelect, mockFrom, mockWhere, mockLimit } = vi.hoisted(() => {
   const mockLimit = vi.fn();
