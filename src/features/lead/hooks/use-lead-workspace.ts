@@ -9,7 +9,31 @@ import type {
   Department,
   Venue,
 } from "@/types/database";
-import { workspaceApi, type OverdueReportNotice } from "@/features/events/api";
+import {
+  workspaceApi,
+  type OverdueReportNotice,
+  type WorkspaceEventCounts,
+} from "@/features/events/api";
+
+const DEFAULT_PAGE_LIMIT = 20;
+
+function mergeById(existing: CampusEvent[], incoming: CampusEvent[]): CampusEvent[] {
+  const indexById = new Map<string, number>();
+  const merged = [...existing];
+  for (let i = 0; i < merged.length; i += 1) {
+    indexById.set(merged[i].id, i);
+  }
+  for (const item of incoming) {
+    const existingIdx = indexById.get(item.id);
+    if (existingIdx !== undefined) {
+      merged[existingIdx] = item;
+    } else {
+      indexById.set(item.id, merged.length);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
 import { venuesApi } from "@/features/venues/api";
 import { useAuth, type AuthUser } from "@/context/auth-context";
 
@@ -202,10 +226,31 @@ export function useLeadWorkspace() {
   const [overdueReports, setOverdueReports] = useState<OverdueReportNotice[]>(
     [],
   );
+  const [counts, setCounts] = useState<WorkspaceEventCounts | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [allCommunities, setAllCommunities] = useState<Community[]>([]);
   const [loading, setLoading] = useState(true);
+  const [standaloneDetailEvent, setStandaloneDetailEvent] =
+    useState<CampusEvent | null>(null);
+  const detailReqSeqRef = useRef(0);
+  const reqSeqRef = useRef(0);
+  const inFlightAppendSeqRef = useRef<number | null>(null);
+  const committedPaginationRef = useRef<{
+    nextCursor: string | null;
+    hasMore: boolean;
+  }>({ nextCursor: null, hasMore: false });
+  const eventsLoadedOnceRef = useRef(false);
+  const filtersMountedRef = useRef(false);
+  const nextCursorRef = useRef<string | null>(null);
+  const hasMoreRef = useRef(false);
+  useEffect(() => {
+    nextCursorRef.current = nextCursor;
+    hasMoreRef.current = hasMore;
+  }, [nextCursor, hasMore]);
 
   const initialClubParam = searchParams.get("club");
   const initialStatusParam = searchParams.get("status");
@@ -225,9 +270,20 @@ export function useLeadWorkspace() {
     initialCategoryParam || "all",
   );
   const [searchQuery, setSearchQueryState] = useState(initialSearchParam || "");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(
+    (initialSearchParam || "").trim(),
+  );
+  const searchRevRef = useRef(0);
   const [sortBy, setSortByState] = useState<LeadSortOption>(
     isValidSort(initialSortParam) ? initialSortParam : "priority",
   );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const [isProposeOpen, setIsProposeOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CampusEvent | null>(null);
@@ -286,6 +342,7 @@ export function useLeadWorkspace() {
   }, [searchParams]);
 
   // Advance `now` when the next unreported published event finishes so Report due updates live
+  const loadEventsRef = useRef<() => Promise<boolean>>(async () => false);
   useEffect(() => {
     const currentTime = Date.now();
     const nextEnd = events
@@ -297,7 +354,10 @@ export function useLeadWorkspace() {
     if (nextEnd === undefined) return;
     const MAX_TIMEOUT = 2_147_483_647;
     const delay = Math.min(Math.max(1000, nextEnd - currentTime + 250), MAX_TIMEOUT);
-    const timer = setTimeout(() => setNow(Date.now()), delay);
+    const timer = setTimeout(() => {
+      setNow(Date.now());
+      void loadEventsRef.current();
+    }, delay);
     return () => clearTimeout(timer);
   }, [events, now]);
 
@@ -386,6 +446,7 @@ export function useLeadWorkspace() {
 
   const setSearchQuery = useCallback(
     (query: string) => {
+      searchRevRef.current += 1;
       setSearchQueryState(query);
       updateUrlParams({ q: query.trim() ? query : null });
     },
@@ -400,21 +461,123 @@ export function useLeadWorkspace() {
     [setSortByState, updateUrlParams],
   );
 
+  const activeQueryRef = useRef({
+    status: statusFilter,
+    category: categoryFilter,
+    search: debouncedSearchQuery,
+    communityId:
+      user?.leadCommunities && user.leadCommunities.length > 1
+        ? selectedCommunityId || user.leadCommunities[0]?.id || undefined
+        : undefined,
+    sort: sortBy,
+  });
+  useEffect(() => {
+    activeQueryRef.current = {
+      status: statusFilter,
+      category: categoryFilter,
+      search: debouncedSearchQuery,
+      communityId:
+        user?.leadCommunities && user.leadCommunities.length > 1
+          ? selectedCommunityId || user.leadCommunities[0]?.id || undefined
+          : undefined,
+      sort: sortBy,
+    };
+  }, [
+    statusFilter,
+    categoryFilter,
+    debouncedSearchQuery,
+    selectedCommunityId,
+    sortBy,
+    user?.leadCommunities,
+  ]);
+
+  const fetchEventsPage = useCallback(
+    async (opts: { append?: boolean; preserveCursorOnError?: boolean } = {}): Promise<boolean> => {
+      const append = Boolean(opts.append);
+      const preserveCursorOnError = Boolean(opts.preserveCursorOnError);
+      if (append && inFlightAppendSeqRef.current !== null) return false;
+      if (append && (!hasMoreRef.current || !nextCursorRef.current)) return false;
+
+      const reqSeq = ++reqSeqRef.current;
+      const query = activeQueryRef.current;
+      const cursorToUse = append ? nextCursorRef.current : undefined;
+      const committed = committedPaginationRef.current;
+
+      if (append) {
+        inFlightAppendSeqRef.current = reqSeq;
+        setIsLoadingMore(true);
+      } else {
+        inFlightAppendSeqRef.current = null;
+        setNextCursor(null);
+        setHasMore(false);
+        setIsLoadingMore(false);
+      }
+
+      try {
+        const data = await workspaceApi.getEvents({
+          limit: DEFAULT_PAGE_LIMIT,
+          status: query.status,
+          category: query.category !== "all" ? query.category : undefined,
+          search: query.search || undefined,
+          communityId: query.communityId,
+          sort: query.sort,
+          cursor: cursorToUse,
+        });
+        if (reqSeq !== reqSeqRef.current) return false;
+        const nextCur = data.nextCursor ?? null;
+        const nextHasMore = Boolean(data.hasMore);
+        committedPaginationRef.current = {
+          nextCursor: nextCur,
+          hasMore: nextHasMore,
+        };
+        eventsLoadedOnceRef.current = true;
+        setEvents((prev) =>
+          append ? mergeById(prev, data.events || []) : data.events || [],
+        );
+        setOverdueReports(data.overdueReports || []);
+        setNextCursor(nextCur);
+        setHasMore(nextHasMore);
+        if (data.counts) {
+          setCounts(data.counts);
+        }
+        setNow(Date.now());
+        return true;
+      } catch (err: unknown) {
+        if (reqSeq !== reqSeqRef.current) return false;
+        if (!append && preserveCursorOnError) {
+          setNextCursor(committed.nextCursor);
+          setHasMore(committed.hasMore);
+        }
+        console.error("[Workspace] Failed to load events:", err);
+        const msg =
+          err instanceof Error ? err.message : "Failed to load event proposals";
+        showNotice(msg, "error");
+        return false;
+      } finally {
+        if (append) {
+          if (inFlightAppendSeqRef.current === reqSeq) {
+            inFlightAppendSeqRef.current = null;
+          }
+          if (reqSeq === reqSeqRef.current) {
+            setIsLoadingMore(false);
+          }
+        }
+      }
+    },
+    [showNotice],
+  );
+
   const loadEvents = useCallback(async (): Promise<boolean> => {
-    try {
-      const data = await workspaceApi.getEvents();
-      setEvents(data.events || []);
-      setOverdueReports(data.overdueReports || []);
-      setNow(Date.now());
-      return true;
-    } catch (err: unknown) {
-      console.error("[Workspace] Failed to load events:", err);
-      const msg =
-        err instanceof Error ? err.message : "Failed to load event proposals";
-      showNotice(msg, "error");
-      return false;
-    }
-  }, [showNotice]);
+    return fetchEventsPage({ append: false, preserveCursorOnError: true });
+  }, [fetchEventsPage]);
+
+  useEffect(() => {
+    loadEventsRef.current = loadEvents;
+  }, [loadEvents]);
+
+  const loadMore = useCallback(async () => {
+    await fetchEventsPage({ append: true });
+  }, [fetchEventsPage]);
 
   const loadReferenceData = useCallback(async () => {
     const [venuesResult, deptsResult, commsResult] = await Promise.allSettled([
@@ -467,12 +630,58 @@ export function useLeadWorkspace() {
     });
   }, [authLoading, canAccessWorkspace, loadEvents, loadReferenceData]);
 
+  useEffect(() => {
+    if (authLoading || !canAccessWorkspace) return;
+    if (!filtersMountedRef.current) {
+      filtersMountedRef.current = true;
+      return;
+    }
+    void fetchEventsPage({ append: false });
+  }, [
+    authLoading,
+    canAccessWorkspace,
+    statusFilter,
+    categoryFilter,
+    debouncedSearchQuery,
+    selectedCommunityId,
+    sortBy,
+    fetchEventsPage,
+  ]);
+
+  useEffect(() => {
+    if (!detailEventId) {
+      setStandaloneDetailEvent(null);
+      return;
+    }
+    if (authLoading || !canAccessWorkspace) return;
+    const reqSeq = ++detailReqSeqRef.current;
+    let cancelled = false;
+    workspaceApi
+      .getEvent(detailEventId)
+      .then((res) => {
+        if (!cancelled && detailReqSeqRef.current === reqSeq && res?.event) {
+          setStandaloneDetailEvent(res.event);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && detailReqSeqRef.current === reqSeq) {
+          setStandaloneDetailEvent((prev) =>
+            prev?.id === detailEventId ? prev : null,
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detailEventId, authLoading, canAccessWorkspace]);
+
   const handleConfirmWithdraw = async () => {
     if (!withdrawingEvent) return;
     try {
       setIsWithdrawing(true);
       await workspaceApi.withdraw(withdrawingEvent.id);
       setEvents((prev) => prev.filter((e) => e.id !== withdrawingEvent.id));
+      void loadEvents();
       showNotice(`Successfully withdrew proposal "${withdrawingEvent.title}"`);
       setWithdrawingEvent(null);
     } catch (err: unknown) {
@@ -491,6 +700,7 @@ export function useLeadWorkspace() {
       setEvents((prev) =>
         prev.map((e) => (e.id === cancellingEvent.id ? res.event : e)),
       );
+      void loadEvents();
       showNotice(
         `Cancelled "${cancellingEvent.title}" and released venue slot.`,
       );
@@ -601,6 +811,11 @@ export function useLeadWorkspace() {
     now,
     events,
     overdueReports,
+    standaloneDetailEvent,
+    counts,
+    hasMore,
+    isLoadingMore,
+    loadMore,
     venues,
     departments,
     allCommunities,

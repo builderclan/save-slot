@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Plus, AlertTriangle, FileCheck2, Pencil, Send, Ban, Trash2 } from "lucide-react";
+import { Plus, AlertTriangle, FileCheck2, Pencil, Send, Ban, Trash2, Loader2 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { NotificationBanner } from "@/components/ui/notification-banner";
@@ -90,6 +90,11 @@ function LeadWorkspaceContent() {
     now,
     events,
     overdueReports,
+    standaloneDetailEvent,
+    counts,
+    hasMore,
+    isLoadingMore,
+    loadMore,
     venues,
     departments,
     allCommunities,
@@ -194,25 +199,26 @@ function LeadWorkspaceContent() {
   const manageableDepartmentId = manageableDepartments[0]?.id;
 
   const navCounts = useMemo<LeadNavCounts>(
-    () => ({
-      all: communityEvents.length,
-      action: communityEvents.filter((e) => isActionRequired(e, now)).length,
-      pending: communityEvents.filter((e) =>
-        matchesStatusFilter(e, "pending", now)
-      ).length,
-      draft: communityEvents.filter((e) => matchesStatusFilter(e, "draft", now))
-        .length,
-      published: communityEvents.filter((e) =>
-        matchesStatusFilter(e, "published", now)
-      ).length,
-      completed: communityEvents.filter((e) =>
-        matchesStatusFilter(e, "completed", now)
-      ).length,
-      cancelled: communityEvents.filter((e) =>
-        matchesStatusFilter(e, "cancelled", now)
-      ).length,
-    }),
-    [communityEvents, now]
+    () =>
+      counts ?? {
+        all: communityEvents.length,
+        action: communityEvents.filter((e) => isActionRequired(e, now)).length,
+        pending: communityEvents.filter((e) =>
+          matchesStatusFilter(e, "pending", now)
+        ).length,
+        draft: communityEvents.filter((e) => matchesStatusFilter(e, "draft", now))
+          .length,
+        published: communityEvents.filter((e) =>
+          matchesStatusFilter(e, "published", now)
+        ).length,
+        completed: communityEvents.filter((e) =>
+          matchesStatusFilter(e, "completed", now)
+        ).length,
+        cancelled: communityEvents.filter((e) =>
+          matchesStatusFilter(e, "cancelled", now)
+        ).length,
+      },
+    [counts, communityEvents, now]
   );
 
   const clubSwitcherOptions = useMemo<SelectOption[]>(() => {
@@ -249,13 +255,15 @@ function LeadWorkspaceContent() {
     [events, handleStatusFilterChange]
   );
 
-  const detailEvent = useMemo(
-    () =>
-      detailEventId
-        ? events.find((ev) => ev.id === detailEventId) || null
-        : null,
-    [detailEventId, events]
-  );
+  const detailEvent = useMemo(() => {
+    if (!detailEventId) return null;
+    return (
+      events.find((ev) => ev.id === detailEventId) ||
+      (standaloneDetailEvent?.id === detailEventId
+        ? standaloneDetailEvent
+        : null)
+    );
+  }, [detailEventId, events, standaloneDetailEvent]);
 
   const openProposeModal = useCallback(() => {
     setEditingEvent(null);
@@ -502,8 +510,12 @@ function LeadWorkspaceContent() {
         {/* Flush Filter Toolbar */}
         <div className="shrink-0">
           <LeadFilterBar
-            totalCount={communityEvents.length}
-            filteredCount={filteredEvents.length}
+            totalCount={counts?.all ?? communityEvents.length}
+            filteredCount={
+              categoryFilter === "all" && !searchQuery.trim() && counts
+                ? counts[statusFilter]
+                : filteredEvents.length
+            }
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             categoryFilter={categoryFilter}
@@ -551,6 +563,35 @@ function LeadWorkspaceContent() {
             onCopyLink={() => showNotice("Event link copied to clipboard.")}
             onWithdraw={(e: CampusEvent) => setWithdrawingEvent(e)}
           />
+
+          {(hasMore ||
+            (categoryFilter === "all" &&
+              !searchQuery.trim() &&
+              counts !== null &&
+              counts[statusFilter] > filteredEvents.length)) && (
+            <div className="px-4 py-3.5 sm:px-6 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <span className="text-xs text-zinc-500 tabular-nums">
+                {categoryFilter === "all" && !searchQuery.trim() && counts !== null
+                  ? `Showing ${filteredEvents.length} of ${counts[statusFilter]}`
+                  : `Showing ${filteredEvents.length} loaded`}
+              </span>
+              {hasMore && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void loadMore()}
+                  disabled={isLoadingMore}
+                  leftIcon={
+                    isLoadingMore ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : undefined
+                  }
+                >
+                  {isLoadingMore ? "Loading…" : "Load more"}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
           </>
         )}
