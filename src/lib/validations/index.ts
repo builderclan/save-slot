@@ -326,7 +326,14 @@ export const ConflictCheckSchema = z
   .refine((data) => Date.parse(data.startTime) !== Date.parse(data.endTime), {
     message: "End time must be different from start time.",
     path: ["endTime"],
-  });
+  })
+  .refine(
+    (data) => Date.parse(data.endTime) + 24 * 60 * 60 * 1000 > Date.parse(data.startTime),
+    {
+      message: "End time must be after start time (or within 24 hours for overnight events).",
+      path: ["endTime"],
+    }
+  );
 
 export const CommunityAssignmentItemSchema = z.object({
   communityId: z.string().uuid("Invalid community ID"),

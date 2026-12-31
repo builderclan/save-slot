@@ -106,9 +106,13 @@ export async function checkEventConflicts(params: {
     throw new Error("End time must be different from start time.");
   }
 
-  // If end < start (explicit overnight event), adjust end to next day
+  // If end < start within 24h (explicit overnight event), adjust end by 24 elapsed hours;
+  // reject clearly inverted multi-day ranges instead of silently reporting clash-free.
   if (end.getTime() < start.getTime()) {
-    end = addDays(end, 1);
+    end = new Date(end.getTime() + 24 * 60 * 60 * 1000);
+    if (end.getTime() <= start.getTime()) {
+      throw new Error("End time must be after start time.");
+    }
   }
 
   const policyTz =
@@ -327,25 +331,31 @@ export async function checkEventConflicts(params: {
     conflictingAudienceEvents[0] ?? null;
   const hasAudienceConflict = conflictingAudienceEvents.length > 0;
 
-  if (
-    conflictingAudienceEvent &&
-    !conflictingEvents.some((e) => e.id === conflictingAudienceEvent.id)
-  ) {
+  const separateAudienceEvent =
+    conflictingAudienceEvents.find(
+      (candidate) => !conflictingEvents.some((e) => e.id === candidate.id),
+    ) ?? null;
+
+  if (separateAudienceEvent) {
+    const separateOverlap = getOverlappingAudience(
+      audience,
+      separateAudienceEvent.audience ?? separateAudienceEvent.target_audience,
+    );
     const cohortsStr =
-      overlappingAudience.length > 0
-        ? overlappingAudience.join(", ")
+      separateOverlap.length > 0
+        ? separateOverlap.join(", ")
         : "your target audience";
     const organizer =
-      conflictingAudienceEvent.community?.name ||
-      conflictingAudienceEvent.department?.name ||
+      separateAudienceEvent.community?.name ||
+      separateAudienceEvent.department?.name ||
       "another organizer";
     reasons.push({
       code: "AUDIENCE_OVERLAP",
       severity: "advisory",
       title: "Audience Overlap",
-      message: `"${conflictingAudienceEvent.title}" (${organizer}) is scheduled at the same time for ${cohortsStr}. Student turnout may be divided.`,
-      eventId: conflictingAudienceEvent.id,
-      eventStatus: conflictingAudienceEvent.status,
+      message: `"${separateAudienceEvent.title}" (${organizer}) is scheduled at the same time for ${cohortsStr}. Student turnout may be divided.`,
+      eventId: separateAudienceEvent.id,
+      eventStatus: separateAudienceEvent.status,
     });
   }
 

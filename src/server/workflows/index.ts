@@ -110,7 +110,8 @@ export async function generateEventReferenceNumber(
   const collegePrefix = (settings?.shortCode || "AISAT").trim().toUpperCase();
   const academicYear = getAcademicYear(
     params.eventStartTime,
-    settings?.academicYearStartMonth || 7
+    settings?.academicYearStartMonth || 7,
+    settings?.timezone || undefined
   );
   const cleanHostCode =
     params.hostCode

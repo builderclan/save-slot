@@ -36,7 +36,7 @@ export function hasSummaryRegisterAccess(session: AuthSession): boolean {
 /**
  * Loads the consolidated NAAC/NBA summary register scoped to the caller's authority.
  */
-function zonedDateMidnightToUtc(
+export function zonedDateMidnightToUtc(
   dateStr: string,
   timeZone: string,
   addDays = 0
