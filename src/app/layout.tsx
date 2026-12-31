@@ -51,7 +51,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body
-        className="min-h-screen flex flex-col bg-white text-slate-800 selection:bg-indigo-100 selection:text-indigo-900 font-sans"
+        className="min-h-screen flex flex-col bg-white text-zinc-800 selection:bg-indigo-100 selection:text-indigo-900 font-sans"
         suppressHydrationWarning
       >
         <AuthProvider>

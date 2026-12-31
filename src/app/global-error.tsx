@@ -15,14 +15,14 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-sans text-slate-800">
-        <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 shadow-sm text-center space-y-4">
+      <body className="min-h-screen bg-zinc-50 flex items-center justify-center p-4 font-sans text-zinc-800">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm text-center space-y-4">
           <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mx-auto text-xl font-bold">
             !
           </div>
           <div className="space-y-1">
-            <h1 className="text-xl font-bold text-slate-900">Application Error</h1>
-            <p className="text-sm text-slate-600">
+            <h1 className="text-xl font-bold text-zinc-900">Application Error</h1>
+            <p className="text-sm text-zinc-600">
               A critical error occurred. Please try reloading the page.
             </p>
           </div>
