@@ -6,7 +6,12 @@ import {
   getOverlappingAudience,
 } from "@/lib/conflicts/engine";
 import { downloadIcsFile, getGoogleCalendarUrl } from "@/lib/calendar-export";
-import { ProposeEventSchema, UpdateEventStatusSchema, CreateVenueSchema } from "@/lib/validations";
+import {
+  WorkspaceEventSchema,
+  ExecutiveApproveSchema,
+  ExecutiveRejectSchema,
+  CreateVenueSchema,
+} from "@/lib/validations";
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { formatCampusEvent, formatVenue } from "@/db/adapters";
 import type { CampusEvent, Venue } from "@/types/database";
@@ -315,6 +320,8 @@ describe("End-to-End Multi-Persona User Journeys (E2E Integration)", () => {
       const endTime = new Date(validFutureDate.setHours(16, 0, 0, 0)).toISOString();
 
       const validProposal = {
+        originType: "community" as const,
+        communityId: "22222222-2222-4222-8222-222222222222",
         title: "Hands-on Next.js 16 Workshop",
         category: "Tech" as const,
         targetAudience: ["All Students" as const],
@@ -324,7 +331,7 @@ describe("End-to-End Multi-Persona User Journeys (E2E Integration)", () => {
         description: "Mastering App Router and Turbopack in production.",
       };
 
-      const parsed = ProposeEventSchema.safeParse(validProposal);
+      const parsed = WorkspaceEventSchema.safeParse(validProposal);
       expect(parsed.success).toBe(true);
       if (parsed.success) {
         expect(parsed.data.title).toBe("Hands-on Next.js 16 Workshop");
@@ -344,24 +351,27 @@ describe("End-to-End Multi-Persona User Journeys (E2E Integration)", () => {
   });
 
   describe("Journey 3: Executive Principal Triage & Institutional Approval Journey", () => {
-    it("validates status transition schema for approval and decline actions", () => {
-      // Approval payload
-      const approvePayload = { status: "published" };
-      const parsedApprove = UpdateEventStatusSchema.safeParse(approvePayload);
-      expect(parsedApprove.success).toBe(true);
+    it("validates executive approval and rejection schemas", () => {
+      // Approval payload with optional override/remarks
+      expect(ExecutiveApproveSchema.safeParse({}).success).toBe(true);
+      expect(
+        ExecutiveApproveSchema.safeParse({
+          overrideLeadTime: true,
+          overrideReason: "Emergency executive directive",
+          remarks: "Approved for Auditorium",
+        }).success
+      ).toBe(true);
 
-      // Rejection payload with required feedback reason
-      const rejectPayload = {
-        status: "rejected",
-        rejectionReason: "Auditorium audio/visual equipment undergoing scheduled maintenance.",
-      };
-      const parsedReject = UpdateEventStatusSchema.safeParse(rejectPayload);
-      expect(parsedReject.success).toBe(true);
+      // Rejection payload with required feedback reason (>= 5 chars)
+      expect(
+        ExecutiveRejectSchema.safeParse({
+          rejectionReason: "Auditorium audio/visual equipment undergoing scheduled maintenance.",
+        }).success
+      ).toBe(true);
 
-      // Invalid status transition
-      const invalidPayload = { status: "invalid_status" };
-      const parsedInvalid = UpdateEventStatusSchema.safeParse(invalidPayload);
-      expect(parsedInvalid.success).toBe(false);
+      // Missing or too-short rejection reason fails
+      expect(ExecutiveRejectSchema.safeParse({}).success).toBe(false);
+      expect(ExecutiveRejectSchema.safeParse({ rejectionReason: "No" }).success).toBe(false);
     });
 
     it("triggers on-demand edge ISR cache revalidation upon publishing an event", () => {
