@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Legacy Admin Endpoints, Auth Shim & Unused Validation Schemas**: Removed unused `POST /api/admin/events/[id]/status` (replaced by `/api/principal/events/[id]/{approve,reject}`), duplicate `PATCH /api/admin/venues` (use `PATCH /api/admin/venues/[id]`), the `@/lib/auth` re-export shim, and unused v0 schemas (`ProposeEventSchema`, `UpdateEventStatusSchema`, `UpdateVenueSchema`, and redundant `FundingSourceEnum`, which also gives clearer `400` validation errors on invalid `ClosureReportSchema.fundingSource`). Ported executive approval/rejection route tests and live `WorkspaceEventSchema` / `UpdateVenueFullSchema` checks.
+
 ### Added
 
 - **Lead Workspace Cursor Pagination (`GET /api/workspace/events`, `/lead`)**: Added opt-in keyset cursor pagination (`limit`, `cursor`, `status`, `category`, `search`, `communityId`, `sortDir` → `{ events, overdueReports, nextCursor, hasMore, counts }`) backed by `src/server/workspace/pagination.ts` (preserving the default response when unpaginated), and wired exact sidebar counts, debounced server-side search & status/category filtering, and **Load more** (20/batch) into `/lead`.

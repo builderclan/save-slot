@@ -2,11 +2,13 @@ import { describe, it, expect } from "vitest";
 import {
   LoginSchema,
   EventAudienceSchema,
-  ProposeEventSchema,
-  UpdateEventStatusSchema,
+  WorkspaceEventSchema,
+  ExecutiveApproveSchema,
+  ExecutiveRejectSchema,
+  ClosureReportSchema,
   ConflictCheckSchema,
   CreateVenueSchema,
-  UpdateVenueSchema,
+  UpdateVenueFullSchema,
   CreateUserSchema,
   ForgotPasswordSchema,
   ResetPasswordSchema,
@@ -95,8 +97,10 @@ describe("Zod Validation Schemas", () => {
     });
   });
 
-  describe("ProposeEventSchema", () => {
+  describe("WorkspaceEventSchema (core rules & SafeUrlSchema)", () => {
     const validProposal = {
+      originType: "community" as const,
+      communityId: "11111111-1111-4111-8111-111111111111",
       title: "Annual Hackathon 2026",
       category: "Tech",
       venueId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -108,12 +112,11 @@ describe("Zod Validation Schemas", () => {
     };
 
     it("accepts a complete, valid event proposal", () => {
-      const result = ProposeEventSchema.safeParse(validProposal);
-      expect(result.success).toBe(true);
+      expect(WorkspaceEventSchema.safeParse(validProposal).success).toBe(true);
     });
 
     it("rejects when endTime is before or equal to startTime", () => {
-      const result = ProposeEventSchema.safeParse({
+      const result = WorkspaceEventSchema.safeParse({
         ...validProposal,
         startTime: "2026-10-20T18:00:00.000Z",
         endTime: "2026-10-20T10:00:00.000Z",
@@ -124,117 +127,68 @@ describe("Zod Validation Schemas", () => {
       }
     });
 
-    it("rejects invalid venue UUID", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        venueId: "not-a-valid-uuid",
-      });
-      expect(result.success).toBe(false);
+    it("rejects invalid venue UUID, short titles, and unrecognized categories", () => {
+      expect(
+        WorkspaceEventSchema.safeParse({ ...validProposal, venueId: "not-a-valid-uuid" }).success
+      ).toBe(false);
+      expect(
+        WorkspaceEventSchema.safeParse({ ...validProposal, title: "Hi" }).success
+      ).toBe(false);
+      expect(
+        WorkspaceEventSchema.safeParse({ ...validProposal, category: "GamingParty" }).success
+      ).toBe(false);
     });
 
-    it("rejects short titles (< 3 characters)", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        title: "Hi",
-      });
-      expect(result.success).toBe(false);
-    });
-
-    it("rejects unrecognized categories", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        category: "GamingParty",
-      });
-      expect(result.success).toBe(false);
-    });
-
-    it("defaults targetAudience to ['All Students'] when not provided", () => {
-      const result = ProposeEventSchema.safeParse(validProposal);
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.targetAudience).toEqual(["All Students"]);
-      }
-    });
-
-    it("accepts custom targetAudience array", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        targetAudience: ["2nd Year", "3rd Year"],
-      });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.targetAudience).toEqual(["2nd Year", "3rd Year"]);
-      }
-    });
-
-    it("accepts uppercase department codes in targetAudience", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        targetAudience: ["CSE", "ECE"],
-      });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.targetAudience).toEqual(["CSE", "ECE"]);
-      }
-    });
-
-    it("rejects javascript: and non-http(s) URLs in externalRegistrationUrl (SEC-03 Stored XSS defense)", () => {
-      const result = ProposeEventSchema.safeParse({
+    it("rejects javascript: URLs in externalRegistrationUrl and coverImageUrl (Stored XSS defense)", () => {
+      const regResult = WorkspaceEventSchema.safeParse({
         ...validProposal,
         externalRegistrationUrl: "javascript:alert(document.cookie)",
       });
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues[0]?.message).toContain("URL must start with http:// or https://");
+      expect(regResult.success).toBe(false);
+      if (!regResult.success) {
+        expect(regResult.error.issues[0]?.message).toContain("URL must start with http:// or https://");
       }
-    });
 
-    it("rejects javascript: URLs in coverImageUrl", () => {
-      const result = ProposeEventSchema.safeParse({
+      const coverResult = WorkspaceEventSchema.safeParse({
         ...validProposal,
         coverImageUrl: "javascript:void(0)",
       });
-      expect(result.success).toBe(false);
-    });
-
-    it("accepts valid https URLs for registration and cover image", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        coverImageUrl: "https://example.com/poster.jpg",
-        externalRegistrationUrl: "https://forms.gle/event123",
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it("rejects empty targetAudience array", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        targetAudience: [],
-      });
-      expect(result.success).toBe(false);
-    });
-
-    it("rejects invalid targetAudience enum value", () => {
-      const result = ProposeEventSchema.safeParse({
-        ...validProposal,
-        targetAudience: ["Invalid Audience"],
-      });
-      expect(result.success).toBe(false);
+      expect(coverResult.success).toBe(false);
     });
   });
 
-  describe("UpdateEventStatusSchema", () => {
-    it("accepts valid statuses", () => {
-      expect(UpdateEventStatusSchema.safeParse({ status: "published" }).success).toBe(true);
-      expect(UpdateEventStatusSchema.safeParse({ status: "rejected", rejectionReason: "Venue booked" }).success).toBe(true);
+  describe("ExecutiveApproveSchema & ExecutiveRejectSchema", () => {
+    it("accepts optional override fields and remarks on approval", () => {
+      expect(ExecutiveApproveSchema.safeParse({}).success).toBe(true);
+      expect(
+        ExecutiveApproveSchema.safeParse({
+          overrideLeadTime: true,
+          overrideReason: "Principal directive",
+          remarks: "Approved for Main Hall",
+        }).success
+      ).toBe(true);
     });
 
-    it("rejects invalid and unsupported status values", () => {
-      expect(UpdateEventStatusSchema.safeParse({ status: "pending_executive" }).success).toBe(false);
-      expect(UpdateEventStatusSchema.safeParse({ status: "pending" }).success).toBe(false);
-      expect(UpdateEventStatusSchema.safeParse({ status: "approved" }).success).toBe(false);
-      expect(UpdateEventStatusSchema.safeParse({ status: "draft" }).success).toBe(false);
-      expect(UpdateEventStatusSchema.safeParse({ status: "unknown" }).success).toBe(false);
+    it("requires a clear rejectionReason (minimum 5 chars) on rejection", () => {
+      expect(
+        ExecutiveRejectSchema.safeParse({ rejectionReason: "Venue booked" }).success
+      ).toBe(true);
+      expect(ExecutiveRejectSchema.safeParse({ rejectionReason: "No" }).success).toBe(false);
+      expect(ExecutiveRejectSchema.safeParse({}).success).toBe(false);
+    });
+  });
+
+  describe("ClosureReportSchema (fundingSource)", () => {
+    it("returns a string validation error instead of invalid_union for invalid fundingSource", () => {
+      const result = ClosureReportSchema.safeParse({
+        fundingSource: "x",
+        eventSummary: "A complete summary of the event for reporting purposes.",
+        keyOutcomes: "Students built prototypes and presented final demos.",
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.code).not.toBe("invalid_union");
+      }
     });
   });
 
@@ -273,30 +227,22 @@ describe("Zod Validation Schemas", () => {
     });
   });
 
-  describe("UpdateVenueSchema", () => {
-    it("validates valid UUID and boolean status", () => {
-      const result = UpdateVenueSchema.safeParse({
-        id: "a1b2c3d4-e5f6-4890-a123-ef1234567890",
-        is_active: false,
-      });
-      expect(result.success).toBe(true);
+  describe("UpdateVenueFullSchema", () => {
+    it("accepts valid partial venue updates and active status toggles", () => {
+      expect(UpdateVenueFullSchema.safeParse({ is_active: false }).success).toBe(true);
+      expect(
+        UpdateVenueFullSchema.safeParse({
+          name: "Turing Auditorium",
+          capacity: "250",
+          is_active: true,
+        }).success
+      ).toBe(true);
     });
 
-
-    it("rejects non-boolean is_active or invalid UUID", () => {
-      expect(
-        UpdateVenueSchema.safeParse({
-          id: "not-a-uuid",
-          is_active: false,
-        }).success
-      ).toBe(false);
-
-      expect(
-        UpdateVenueSchema.safeParse({
-          id: "11111111-2222-3333-4444-555555555555",
-          is_active: "yes",
-        }).success
-      ).toBe(false);
+    it("rejects non-boolean is_active, short names, and non-positive capacity", () => {
+      expect(UpdateVenueFullSchema.safeParse({ is_active: "yes" }).success).toBe(false);
+      expect(UpdateVenueFullSchema.safeParse({ name: "A" }).success).toBe(false);
+      expect(UpdateVenueFullSchema.safeParse({ capacity: 0 }).success).toBe(false);
     });
   });
 

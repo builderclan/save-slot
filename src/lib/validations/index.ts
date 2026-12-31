@@ -250,63 +250,12 @@ export const ToggleActingHodSchema = z.object({
   isActingHodActive: z.boolean(),
 });
 
-export const ProposeEventSchema = z
-  .object({
-    title: z
-      .string()
-      .trim()
-      .min(3, "Title must be at least 3 characters")
-      .max(150, "Title cannot exceed 150 characters"),
-    category: EventCategoryEnum,
-    targetAudience: z
-      .array(TargetAudienceItemSchema)
-      .min(1, "Select at least one target audience")
-      .default(["All Students"]),
-    venueId: z.string().uuid("Invalid venue selection"),
-    startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
-      message: "Invalid start time timestamp",
-    }),
-    endTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
-      message: "Invalid end time timestamp",
-    }),
-    description: z
-      .string()
-      .trim()
-      .min(10, "Description must be at least 10 characters"),
-    communityId: z.string().uuid().optional(),
-    departmentId: z.string().uuid().optional(),
-    coverImageUrl: SafeUrlSchema.optional().nullable().or(z.literal("")),
-    externalRegistrationUrl: SafeUrlSchema.optional()
-      .nullable()
-      .or(z.literal("")),
-  })
-  .refine(
-    (data) =>
-      new Date(data.endTime).getTime() > new Date(data.startTime).getTime(),
-    {
-      message: "End time must be after start time",
-      path: ["endTime"],
-    },
-  );
-
-export const UpdateEventStatusSchema = z.object({
-  status: z.enum(["published", "rejected"], {
-    message: "Status must be 'published' or 'rejected'",
-  }),
-  rejectionReason: z.string().trim().optional().nullable(),
-});
-
 export const CreateVenueSchema = z.object({
   name: z.string().trim().min(2, "Venue name must be at least 2 characters"),
   building: z.string().trim().optional().default("Campus"),
   capacity: z.coerce.number().int().positive().default(100),
   address: z.string().trim().optional(),
   notes: z.string().trim().optional(),
-});
-
-export const UpdateVenueSchema = z.object({
-  id: z.string().uuid("Invalid venue ID"),
-  is_active: z.boolean({ message: "is_active must be a boolean" }),
 });
 
 export const ConflictCheckSchema = z
@@ -518,14 +467,6 @@ export const AssignDepartmentMemberSchema = z.object({
   role: z.enum(["coordinator", "staff"]),
 });
 
-export const FundingSourceEnum = z.enum([
-  "No Cost",
-  "College Fund",
-  "Department Fund",
-  "Sponsor / External",
-  "Self-Funded",
-]);
-
 export const EventMentorInputSchema = z.object({
   name: z
     .string()
@@ -704,7 +645,7 @@ export const ClosureReportSchema = z.object({
     .number()
     .min(0, "Actual fund used cannot be negative")
     .default(0),
-  fundingSource: FundingSourceEnum.or(z.string().trim().min(2).max(100)).default("No Cost"),
+  fundingSource: z.string().trim().min(2).max(100).default("No Cost"),
   fundNotes: z.string().trim().max(1000).optional().nullable().or(z.literal("")),
   studentCount: z.coerce.number().int().min(0, "Student count cannot be negative").default(0),
   facultyCount: z.coerce.number().int().min(0, "Faculty count cannot be negative").default(0),
@@ -753,14 +694,12 @@ export type UpdateCollegeSettingsInput = z.infer<
 export type CreateDepartmentInput = z.infer<typeof CreateDepartmentSchema>;
 export type UpdateDepartmentInput = z.infer<typeof UpdateDepartmentSchema>;
 
-export type ProposeEventInput = z.infer<typeof ProposeEventSchema>;
 export type ConflictCheckInput = z.infer<typeof ConflictCheckSchema>;
 
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
 
 export type CreateVenueInput = z.infer<typeof CreateVenueSchema>;
-export type UpdateVenueInput = z.infer<typeof UpdateVenueSchema>;
 export type UpdateVenueFullInput = z.infer<typeof UpdateVenueFullSchema>;
 
 export type CreateCommunityInput = z.infer<typeof CreateCommunitySchema>;

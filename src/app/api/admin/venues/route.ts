@@ -4,8 +4,8 @@ import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
 import { venues } from "@/db/schema";
 import { formatVenue } from "@/db/adapters";
-import { CreateVenueSchema, UpdateVenueSchema } from "@/lib/validations";
-import { asc, eq } from "drizzle-orm";
+import { CreateVenueSchema } from "@/lib/validations";
+import { asc } from "drizzle-orm";
 
 export async function GET() {
   try {
@@ -69,47 +69,6 @@ export async function POST(request: Request) {
   } catch (err: unknown) {
     console.error("[POST /api/admin/venues] Error:", err);
     return NextResponse.json({ error: "Failed to create venue" }, { status: 500 });
-  }
-}
-
-export async function PATCH(request: Request) {
-  try {
-    const session = await getCurrentUser();
-    if (!session) {
-      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-    }
-    if (!session.isAdmin) {
-      return NextResponse.json({ error: "Unauthorized admin access" }, { status: 403 });
-    }
-
-    const rawBody = await request.json().catch(() => null);
-    const parsed = UpdateVenueSchema.safeParse(rawBody);
-
-    if (!parsed.success) {
-      const errorMsg = parsed.error.issues[0]?.message || "Invalid venue update payload";
-      return NextResponse.json({ error: errorMsg, details: parsed.error.issues }, { status: 400 });
-    }
-
-    const { id, is_active } = parsed.data;
-
-    const [updatedVenue] = await withDbRetry((client) =>
-      client
-        .update(venues)
-        .set({
-          isActive: is_active,
-        })
-        .where(eq(venues.id, id))
-        .returning()
-    );
-
-    if (!updatedVenue) {
-      return NextResponse.json({ error: "Venue not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, venue: formatVenue(updatedVenue) });
-  } catch (err: unknown) {
-    console.error("[PATCH /api/admin/venues] Error:", err);
-    return NextResponse.json({ error: "Failed to update venue" }, { status: 500 });
   }
 }
 
