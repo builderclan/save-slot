@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useId, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Clock, ChevronDown, Check } from "lucide-react";
+import { useFloatingPortal } from "./hooks/use-floating-portal";
 
 export interface TimePickerProps {
   value: string; // "HH:mm" e.g. "14:00"
@@ -66,13 +67,6 @@ export function TimePicker({
 
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
-  const [coords, setCoords] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    width: number;
-    maxHeight: number;
-  } | null>(null);
 
   // Format display text for value
   const displayLabel = useMemo(() => {
@@ -89,73 +83,14 @@ export function TimePicker({
     return `${displayH.toString().padStart(2, "0")}:${mStr || "00"} ${period}`;
   }, [value]);
 
-  // Position calculation with auto-flip
-  const updatePosition = useCallback(() => {
-    if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-
-    if (rect.bottom < 0 || rect.top > window.innerHeight) {
-      setIsOpen(false);
-      return;
-    }
-
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
-    const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
-    const availableSpace = openUpward ? spaceAbove : spaceBelow;
-    const maxHeight = Math.min(240, Math.max(120, availableSpace));
-
-    const popoverWidth = Math.min(rect.width, window.innerWidth - 24);
-    const popoverLeft = Math.max(12, Math.min(rect.left, window.innerWidth - popoverWidth - 12));
-
-    setCoords({
-      top: openUpward ? undefined : rect.bottom + 6,
-      bottom: openUpward ? window.innerHeight - rect.top + 6 : undefined,
-      left: popoverLeft,
-      width: popoverWidth,
-      maxHeight,
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) {
-      setCoords(null);
-      return;
-    }
-
-    updatePosition();
-
-    let rafId: number | null = null;
-    const handleScrollOrResize = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        updatePosition();
-      });
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        triggerRef.current &&
-        !triggerRef.current.contains(target) &&
-        menuRef.current &&
-        !menuRef.current.contains(target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    window.addEventListener("resize", handleScrollOrResize);
-    window.addEventListener("scroll", handleScrollOrResize, { capture: true, passive: true });
-    document.addEventListener("mousedown", handleClickOutside);
-
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", handleScrollOrResize);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen, updatePosition]);
+  const handleClose = useCallback(() => setIsOpen(false), []);
+  const coords = useFloatingPortal({
+    isOpen,
+    onClose: handleClose,
+    triggerRef,
+    menuRef,
+    flipThreshold: 220,
+  });
 
   // Sync highlightedIndex with selected value when opened
   useEffect(() => {

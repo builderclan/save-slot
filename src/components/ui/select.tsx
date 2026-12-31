@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useId, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Check } from "lucide-react";
+import { useFloatingPortal } from "./hooks/use-floating-portal";
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -61,13 +62,6 @@ export function Select<T extends string = string>({
 
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [coords, setCoords] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    width: number;
-    maxHeight: number;
-  } | null>(null);
 
   // Normalize options to SelectOption objects
   const normalizedOptions: SelectOption<T>[] = useMemo(() => {
@@ -81,78 +75,22 @@ export function Select<T extends string = string>({
 
   const selectedOption = normalizedOptions.find((opt) => opt.value === value);
 
-  // Calculate coordinates with auto-flip when near bottom of viewport
-  const updatePosition = useCallback(() => {
-    if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-
-    // If trigger scrolled completely out of view, close it
-    if (rect.bottom < 0 || rect.top > window.innerHeight) {
-      setIsOpen(false);
-      return;
-    }
-
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
-    // If tight space below (<220px) and more room above, open upward
-    const openUpward = spaceBelow < 220 && spaceAbove > spaceBelow;
-    const availableSpace = openUpward ? spaceAbove : spaceBelow;
-    const maxHeight = Math.min(240, Math.max(120, availableSpace));
-
+  const handleClose = useCallback(() => setIsOpen(false), []);
+  const getPopoverSize = useCallback((rect: DOMRect, viewportWidth: number) => {
     const minMenuWidth = Math.max(rect.width, 180);
-    const popoverWidth = Math.min(minMenuWidth, window.innerWidth - 24);
-    const popoverLeft = Math.max(12, Math.min(rect.left, window.innerWidth - popoverWidth - 12));
-
-    setCoords({
-      top: openUpward ? undefined : rect.bottom + 6,
-      bottom: openUpward ? window.innerHeight - rect.top + 6 : undefined,
-      left: popoverLeft,
-      width: popoverWidth,
-      maxHeight,
-    });
+    const width = Math.min(minMenuWidth, viewportWidth - 24);
+    const left = Math.max(12, Math.min(rect.left, viewportWidth - width - 12));
+    return { width, left };
   }, []);
 
-  // Update position on open and attach scroll/resize listeners
-  useEffect(() => {
-    if (!isOpen) {
-      setCoords(null);
-      return;
-    }
-
-    updatePosition();
-
-    let rafId: number | null = null;
-    const handleScrollOrResize = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        updatePosition();
-      });
-    };
-
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        triggerRef.current &&
-        !triggerRef.current.contains(target) &&
-        menuRef.current &&
-        !menuRef.current.contains(target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    window.addEventListener("resize", handleScrollOrResize);
-    window.addEventListener("scroll", handleScrollOrResize, { capture: true, passive: true }); // true captures scroll in parent scrollable containers
-    document.addEventListener("mousedown", handleClickOutside);
-
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", handleScrollOrResize);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen, updatePosition]);
+  const coords = useFloatingPortal({
+    isOpen,
+    onClose: handleClose,
+    triggerRef,
+    menuRef,
+    flipThreshold: 220,
+    getPopoverSize,
+  });
 
   // Sync highlightedIndex with selected value when opened
   useEffect(() => {
