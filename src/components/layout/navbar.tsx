@@ -389,11 +389,6 @@ export function Navbar() {
                 </div>
               )}
             </div>
-          ) : pathname === "/login" ? (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-100 text-zinc-500 text-xs font-medium">
-              <LogIn className="w-3.5 h-3.5 text-zinc-400" />
-              <span>Portal Sign In</span>
-            </div>
           ) : (
             <Link
               href="/login"
@@ -451,7 +446,7 @@ export function Navbar() {
                 <span>Sign Out</span>
               </button>
             </div>
-          ) : pathname === "/login" ? null : (
+          ) : (
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}

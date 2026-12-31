@@ -6,7 +6,6 @@ import { AdminEditUserModal } from "../admin-edit-user-modal";
 import { AdminAddVenueModal } from "../admin-add-venue-modal";
 import { AdminEditVenueModal } from "../admin-edit-venue-modal";
 import { AdminAddCommunityModal } from "../admin-add-community-modal";
-import { AdminEditCommunityModal } from "../admin-edit-community-modal";
 import { AdminDepartmentModal } from "../admin-department-modal";
 import { AdminConfirmDeleteModal } from "../admin-confirm-delete-modal";
 import type { AdminUserRow, AdminCommunityRow, Department, Venue } from "@/types/database";
@@ -82,28 +81,6 @@ describe("Admin Modular Components & Modals (v1.0.0)", () => {
     address: "Level 1",
     notes: "Projector & Sound",
     is_active: true,
-    created_at: "2026-01-01T00:00:00Z",
-  };
-
-  const mockCommunityRow: AdminCommunityRow = {
-    id: "comm-100",
-    name: "Robotics Chapter",
-    slug: "robotics-chapter",
-    code: "ROBO",
-    scope: "external",
-    category: "Tech",
-    description: "Autonomous robotics and hardware prototyping.",
-    logo_url: "https://example.com/logo.png",
-    website: "https://robotics.aisat.edu",
-    instagram: "@robotics_aisat",
-    lead_id: "u-1",
-    lead_name: "Alice Lead",
-    lead_email: "alice@aisat.ac.in",
-    fic_ids: ["u-2"],
-    fic_names: ["Prof. Arun Kumar"],
-    status: "approved",
-    event_count: 3,
-    member_count: 50,
     created_at: "2026-01-01T00:00:00Z",
   };
 
@@ -234,24 +211,6 @@ describe("Admin Modular Components & Modals (v1.0.0)", () => {
       expect(html).toContain("Governance Scope");
       expect(html).toContain("Multi-FIC");
       expect(html).toContain("Prof. Arun Kumar");
-    });
-  });
-
-  describe("AdminEditCommunityModal", () => {
-    it("renders community edit fields with code and scope", () => {
-      const html = renderToString(
-        <AdminEditCommunityModal
-          isOpen={true}
-          onClose={vi.fn()}
-          onSubmit={vi.fn()}
-          community={mockCommunityRow}
-          eligibleUsers={dummyEligibleUsers}
-        />
-      );
-      expect(html).toContain("Edit Community (ROBO)");
-      expect(html).toContain("Robotics Chapter");
-      expect(html).toContain("robotics-chapter");
-      expect(html).toContain("Governance Scope");
     });
   });
 

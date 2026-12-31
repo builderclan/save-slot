@@ -1,5 +1,4 @@
 import { apiClient } from "@/lib/api-client";
-import type { AuthSession } from "@/server/auth";
 import type { LoginInput, ForgotPasswordInput, ResetPasswordInput } from "@/lib/validations";
 
 export interface ResetPasswordConfirmPayload extends ResetPasswordInput {
@@ -18,16 +17,8 @@ export interface LoginResponse {
 }
 
 export const authApi = {
-  getMe(): Promise<{ authenticated?: boolean; user: AuthSession | null }> {
-    return apiClient.get<{ authenticated?: boolean; user: AuthSession | null }>("/api/auth/me");
-  },
-
   login(credentials: LoginInput): Promise<LoginResponse> {
     return apiClient.post<LoginResponse>("/api/auth/login", credentials);
-  },
-
-  logout(): Promise<{ success: boolean }> {
-    return apiClient.post<{ success: boolean }>("/api/auth/logout");
   },
 
   requestPasswordReset(payload: ForgotPasswordInput): Promise<{ message: string }> {

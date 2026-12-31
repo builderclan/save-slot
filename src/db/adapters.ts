@@ -39,9 +39,6 @@ function normalizeRole(role?: string | null): UserRole {
   if (role && VALID_ROLES.includes(role as UserRole)) {
     return role as UserRole;
   }
-  if (role === "organizer" || role === "student") {
-    return "lead";
-  }
   return "lead";
 }
 

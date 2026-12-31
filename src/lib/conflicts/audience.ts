@@ -219,24 +219,3 @@ export function getOverlappingAudience(
 
   return overlap;
 }
-
-export function getPotentiallyOverlappingCohorts(
-  audience?: string[] | null,
-): string[] {
-  const entries = audience?.length ? audience : ["All Students"];
-  if (entries.includes("All Students")) {
-    return [
-      "All Students",
-      "1st Year",
-      "2nd Year",
-      "3rd Year",
-      "4th Year",
-      "Final Year",
-      "Postgraduate",
-      "Faculty",
-      "Staff",
-      "Faculty & Staff",
-    ];
-  }
-  return Array.from(new Set(entries));
-}

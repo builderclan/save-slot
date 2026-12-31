@@ -3,22 +3,8 @@ import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@/db/schema";
 import { events, venues } from "@/db/schema";
 import { ACTIVE_BOOKING_STATUSES } from "@/lib/conflicts/constants";
-import {
-  checkEventConflicts,
-  doAudiencesOverlap,
-  getOverlappingAudience,
-  getPotentiallyOverlappingCohorts,
-} from "@/lib/conflicts/engine";
 
 export type DbClientOrTx = NodePgDatabase<typeof schema>;
-
-export {
-  ACTIVE_BOOKING_STATUSES,
-  checkEventConflicts,
-  doAudiencesOverlap,
-  getOverlappingAudience,
-  getPotentiallyOverlappingCohorts,
-};
 
 export interface CollidingEventSummary {
   id: string;

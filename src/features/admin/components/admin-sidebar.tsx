@@ -12,7 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import type { AdminTab } from "./admin-metrics-row";
+import type { AdminTab } from "../types";
 
 const SIDEBAR_COLLAPSED_KEY = "admin-sidebar-collapsed";
 

@@ -6,7 +6,7 @@ import { EmptyState } from "../empty-state";
 import { Modal } from "../modal";
 import { Button } from "../button";
 import { Input } from "../input";
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "../card";
+import { Card } from "../card";
 import { Tabs } from "../tabs";
 import { UserAvatar } from "../avatar";
 import { Select } from "../select";
@@ -284,20 +284,11 @@ describe("UI Design System Primitives", () => {
   });
 
   describe("Card (src/components/ui/card.tsx)", () => {
-    it("renders card container with header, content, and footer", () => {
+    it("renders card container", () => {
       const card = Card({ children: "Card body" });
       expect(card).toBeTruthy();
       expect(card.props.className).toContain("bg-white");
       expect(card.props.className).toContain("rounded-2xl");
-
-      const header = CardHeader({ children: CardTitle({ children: "Header Title" }) });
-      expect(header.props.className).toContain("border-b");
-
-      const content = CardContent({ children: "Main body" });
-      expect(content.props.className).toContain("p-5");
-
-      const footer = CardFooter({ children: "Footer info" });
-      expect(footer.props.className).toContain("bg-zinc-50/60");
     });
 
     it("renders card with keyboard semantics when onClick is provided", () => {

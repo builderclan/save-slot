@@ -2,7 +2,6 @@ export * from "./category-badge";
 export * from "./event-card";
 export * from "./event-detail-modal";
 export * from "./event-origin-badge";
-export * from "./filter-bar";
 export * from "./mini-calendar";
 export * from "./month-view";
 export * from "./notice-board-client";

@@ -170,13 +170,13 @@ export function MonthView({
     <div className="w-full h-full bg-white flex flex-col select-none min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Weekday Names Header */}
       <div className="grid grid-cols-7 border-b border-zinc-200/70 divide-x divide-zinc-200/70 text-center py-2 bg-white text-xs font-medium uppercase tracking-wider text-zinc-500 shrink-0 sticky top-0 z-10">
-        <div><span className="sm:hidden">Sun</span><span className="hidden sm:inline">Sun</span></div>
-        <div><span className="sm:hidden">Mon</span><span className="hidden sm:inline">Mon</span></div>
-        <div><span className="sm:hidden">Tue</span><span className="hidden sm:inline">Tue</span></div>
-        <div><span className="sm:hidden">Wed</span><span className="hidden sm:inline">Wed</span></div>
-        <div><span className="sm:hidden">Thu</span><span className="hidden sm:inline">Thu</span></div>
-        <div><span className="sm:hidden">Fri</span><span className="hidden sm:inline">Fri</span></div>
-        <div><span className="sm:hidden">Sat</span><span className="hidden sm:inline">Sat</span></div>
+        <div>Sun</div>
+        <div>Mon</div>
+        <div>Tue</div>
+        <div>Wed</div>
+        <div>Thu</div>
+        <div>Fri</div>
+        <div>Sat</div>
       </div>
 
       {/* Days Grid: Compact on mobile (< lg), full-height flex-1 on desktop (lg+) */}

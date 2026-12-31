@@ -33,15 +33,6 @@ export const eventsApi = {
       },
     });
   },
-
-  getEvents(params?: GetEventsParams): Promise<{ events: CampusEvent[] }> {
-    return apiClient.get<{ events: CampusEvent[] }>("/api/events", {
-      params: params as Record<
-        string,
-        string | number | boolean | undefined | null
-      >,
-    });
-  },
 };
 
 export interface WorkspaceEventCounts {

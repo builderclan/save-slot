@@ -4,7 +4,6 @@ import "./globals.css";
 import { Navbar } from "@/components/layout/navbar";
 import { CalendarProvider } from "@/context/calendar-context";
 import { AuthProvider } from "@/context/auth-context";
-import { ToastProvider } from "@/components/ui/toast-provider";
 import { campusConfig } from "@/lib/config/campus";
 
 const inter = Inter({
@@ -56,12 +55,10 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <AuthProvider>
-          <ToastProvider>
-            <CalendarProvider>
-              <Navbar />
-              <main className="flex-1 w-full flex flex-col min-h-0">{children}</main>
-            </CalendarProvider>
-          </ToastProvider>
+          <CalendarProvider>
+            <Navbar />
+            <main className="flex-1 w-full flex flex-col min-h-0">{children}</main>
+          </CalendarProvider>
         </AuthProvider>
       </body>
     </html>
