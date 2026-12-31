@@ -18,7 +18,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { CampusEvent } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
+import { CategoryBadge } from "@/features/events/components/category-badge";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 

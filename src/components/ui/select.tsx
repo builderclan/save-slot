@@ -121,8 +121,13 @@ export function Select<T extends string = string>({
 
     updatePosition();
 
+    let rafId: number | null = null;
     const handleScrollOrResize = () => {
-      updatePosition();
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updatePosition();
+      });
     };
 
     const handleClickOutside = (e: MouseEvent) => {
@@ -138,10 +143,11 @@ export function Select<T extends string = string>({
     };
 
     window.addEventListener("resize", handleScrollOrResize);
-    window.addEventListener("scroll", handleScrollOrResize, true); // true captures scroll in parent scrollable containers
+    window.addEventListener("scroll", handleScrollOrResize, { capture: true, passive: true }); // true captures scroll in parent scrollable containers
     document.addEventListener("mousedown", handleClickOutside);
 
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleScrollOrResize);
       window.removeEventListener("scroll", handleScrollOrResize, true);
       document.removeEventListener("mousedown", handleClickOutside);

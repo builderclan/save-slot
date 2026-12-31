@@ -21,8 +21,8 @@ import { formatDisplayName, toSafeExternalUrl } from "@/lib/utils";
 import {
   ApprovalLogTable,
   buildApprovalLogRows,
-  MentorTable,
-} from "@/features/reports/components";
+} from "@/features/reports/components/approval-log-table";
+import { MentorTable } from "@/features/reports/components/mentor-table";
 import { CategoryBadge } from "./category-badge";
 import { EventOriginBadge, getEventHostLabel } from "./event-origin-badge";
 

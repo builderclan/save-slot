@@ -10,7 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { CampusEvent } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
+import { CategoryBadge } from "@/features/events/components/category-badge";
 import { formatDisplayName } from "@/lib/utils";
 
 export type HistorySortField =

@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
+import { CategoryBadge } from "@/features/events/components/category-badge";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { formatStage2StatusLabel, getStage2BadgeClass } from "./hod-inbox-view";

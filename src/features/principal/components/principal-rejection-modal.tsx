@@ -1,6 +1,6 @@
 "use client";
 
-import { RejectionModal } from "@/features/events";
+import { RejectionModal } from "@/features/events/components/rejection-modal";
 import type { CampusEvent } from "@/types/database";
 
 export const DEFAULT_REJECTION_PRESETS = [
