@@ -6,6 +6,7 @@ import {
   Calendar,
   ChevronRight,
   Clock,
+  Loader2,
   MapPin,
   RefreshCw,
   Search,
@@ -15,6 +16,7 @@ import {
 import type { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
 import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import {
   formatStage2StatusLabel,
   getStage2BadgeClass,
@@ -25,6 +27,14 @@ interface FicHistoryViewProps {
   refreshing: boolean;
   onRefresh: () => void;
   onSelectEvent: (ev: CampusEvent) => void;
+  searchQuery?: string;
+  onSearchChange?: (q: string) => void;
+  statusFilter?: HistoryStatusFilter;
+  onStatusFilterChange?: (status: HistoryStatusFilter) => void;
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 type HistoryStatusFilter = "all" | "active" | "completed" | "declined";
@@ -73,9 +83,29 @@ export function FicHistoryView({
   refreshing,
   onRefresh,
   onSelectEvent,
+  searchQuery: controlledSearch,
+  onSearchChange,
+  statusFilter: controlledStatus,
+  onStatusFilterChange,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: FicHistoryViewProps) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<HistoryStatusFilter>("all");
+  const [internalSearch, setInternalSearch] = useState("");
+  const [internalStatus, setInternalStatus] = useState<HistoryStatusFilter>("all");
+  const isServerPaged = Boolean(onLoadMore);
+  const searchQuery = controlledSearch ?? internalSearch;
+  const setSearchQuery = (next: string) => {
+    if (onSearchChange) onSearchChange(next);
+    else setInternalSearch(next);
+  };
+  const statusFilter = controlledStatus ?? internalStatus;
+  const setStatusFilter = (next: HistoryStatusFilter) => {
+    if (onStatusFilterChange) onStatusFilterChange(next);
+    else setInternalStatus(next);
+  };
+  const hasActiveFilters = Boolean(searchQuery.trim()) || statusFilter !== "all";
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
@@ -83,6 +113,7 @@ export function FicHistoryView({
   }, []);
 
   const filteredEvents = useMemo(() => {
+    if (isServerPaged) return historyEvents;
     const q = searchQuery.trim().toLowerCase();
     return historyEvents
       .filter((ev) => {
@@ -119,7 +150,7 @@ export function FicHistoryView({
         (a, b) =>
           new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
       );
-  }, [historyEvents, searchQuery, statusFilter]);
+  }, [isServerPaged, historyEvents, searchQuery, statusFilter]);
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
@@ -134,7 +165,7 @@ export function FicHistoryView({
             aria-atomic="true"
             className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
           >
-            {filteredEvents.length}
+            {!hasActiveFilters && totalCount !== null ? totalCount : filteredEvents.length}
           </span>
         </div>
 
@@ -397,6 +428,34 @@ export function FicHistoryView({
             })}
           </div>
         </>
+      )}
+
+      {(hasMore ||
+        (!hasActiveFilters &&
+          totalCount !== null &&
+          totalCount > filteredEvents.length)) && (
+        <div className="px-4 py-3.5 sm:px-6 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
+          <span className="text-xs text-zinc-500 tabular-nums">
+            {!hasActiveFilters && totalCount !== null
+              ? `Showing ${filteredEvents.length} of ${totalCount}`
+              : `Showing ${filteredEvents.length} loaded`}
+          </span>
+          {hasMore && onLoadMore && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onLoadMore}
+              disabled={isLoadingMore}
+              leftIcon={
+                isLoadingMore ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : undefined
+              }
+            >
+              {isLoadingMore ? "Loading…" : "Load more"}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

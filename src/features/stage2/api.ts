@@ -7,10 +7,63 @@ export interface Stage2QueueResponse {
   scopedCommunities: Community[];
 }
 
+export type Stage2EventsView =
+  | "inbox"
+  | "reports"
+  | "reports_completed"
+  | "history";
+
+export type Stage2HistoryStatusFilter =
+  | "all"
+  | "active"
+  | "completed"
+  | "declined";
+
+export interface Stage2SummaryResponse {
+  inbox: number;
+  reports: number;
+  reportsCompleted: number;
+  history: number;
+  departments: number;
+  communities: number;
+  byEntity: Record<string, { total: number; pending: number }>;
+}
+
 export const stage2Api = {
   getQueue(scope: "hod" | "fic"): Promise<Stage2QueueResponse> {
     return apiClient.get<Stage2QueueResponse>(
       scope === "hod" ? "/api/hod/queue" : "/api/fic/queue"
+    );
+  },
+
+  getSummary(scope: "hod" | "fic"): Promise<Stage2SummaryResponse> {
+    return apiClient.get<Stage2SummaryResponse>(
+      scope === "hod" ? "/api/hod/summary" : "/api/fic/summary"
+    );
+  },
+
+  getEvents(
+    scope: "hod" | "fic",
+    params?: {
+      view?: Stage2EventsView;
+      status?: Stage2HistoryStatusFilter;
+      search?: string;
+      sortDir?: "asc" | "desc";
+      limit?: number;
+      cursor?: string | null;
+    }
+  ): Promise<{
+    events: CampusEvent[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    return apiClient.get(
+      scope === "hod" ? "/api/hod/events" : "/api/fic/events",
+      {
+        params: params
+          ? { ...params, cursor: params.cursor || undefined }
+          : undefined,
+      }
     );
   },
 

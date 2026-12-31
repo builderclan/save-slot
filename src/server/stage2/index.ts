@@ -15,6 +15,8 @@ import { isValidUuid, Stage2ApproveSchema, Stage2RejectSchema } from "@/lib/vali
 import { safeRevalidatePath } from "@/lib/revalidate";
 import { decideStage2Event } from "@/server/workflows";
 
+export { handleStage2SummaryGet, handleStage2EventsGet } from "./pagination";
+
 /**
  * Loads events requiring or having received Stage 2 review from the caller's
  * scoped Department (`hod`) or Community (`fic`) entities.

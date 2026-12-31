@@ -8,6 +8,7 @@ interface FicCommunitiesViewProps {
   communities: Community[];
   events: CampusEvent[];
   pendingEvents: CampusEvent[];
+  entityCounts?: Record<string, { total: number; pending: number }> | null;
   refreshing: boolean;
   onRefresh: () => void;
 }
@@ -16,6 +17,7 @@ export function FicCommunitiesView({
   communities,
   events,
   pendingEvents,
+  entityCounts = null,
   refreshing,
   onRefresh,
 }: FicCommunitiesViewProps) {
@@ -106,10 +108,12 @@ export function FicCommunitiesView({
       ) : (
         <div className="divide-y divide-zinc-100">
           {communities.map((comm) => {
-            const counts = countsByCommunityId.get(comm.id) ?? {
-              total: 0,
-              pending: 0,
-            };
+            const counts =
+              entityCounts?.[comm.id] ??
+              countsByCommunityId.get(comm.id) ?? {
+                total: 0,
+                pending: 0,
+              };
             return (
               <div
                 key={comm.id}
