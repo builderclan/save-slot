@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
 import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
@@ -12,6 +13,7 @@ import {
   formatAudienceLabels,
   resolveEventAudience,
 } from "@/lib/conflicts/audience";
+import { decodeKeysetCursor } from "@/server/admin/cursor";
 import { getOverdueClosureEvents } from "@/server/reports/overdue";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
 import {
@@ -22,13 +24,38 @@ import {
   canManageHostOrigin,
   canSubmitClosureReport,
   fetchWorkspaceEvents,
+  fetchWorkspaceEventsPage,
+  getReadableDepartmentIds,
   hasWorkspaceAccess,
   slugifyTitle,
   validateSubmissionPreconditions,
   verifyHostEntitiesExist,
 } from "@/server/workspace";
 
-export async function GET() {
+const workspaceListQuerySchema = z.object({
+  status: z
+    .enum([
+      "all",
+      "action",
+      "pending",
+      "published",
+      "draft",
+      "completed",
+      "cancelled",
+    ])
+    .default("all"),
+  category: z.string().max(64).default("all"),
+  search: z.string().max(200).default(""),
+  communityId: z.string().uuid().optional(),
+  sortDir: z.enum(["asc", "desc"]).default("desc"),
+  sort: z
+    .enum(["priority", "date-desc", "date-asc", "created-desc", "title-asc"])
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().max(512).optional(),
+});
+
+export async function GET(request?: Request) {
   try {
     const session = await getCurrentUser();
     if (!session) {
@@ -36,6 +63,112 @@ export async function GET() {
     }
     if (!hasWorkspaceAccess(session)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const searchParams = request ? new URL(request.url).searchParams : null;
+    const isPaginated = Boolean(
+      searchParams &&
+        (searchParams.has("limit") ||
+          searchParams.has("cursor") ||
+          searchParams.has("status") ||
+          searchParams.has("category") ||
+          searchParams.has("search") ||
+          searchParams.has("communityId") ||
+          searchParams.has("sortDir") ||
+          searchParams.has("sort")),
+    );
+
+    if (isPaginated && searchParams) {
+      const parsed = workspaceListQuerySchema.safeParse({
+        status: searchParams.get("status") ?? undefined,
+        category: searchParams.get("category") ?? undefined,
+        search: searchParams.get("search") ?? undefined,
+        communityId: searchParams.get("communityId") ?? undefined,
+        sortDir: searchParams.get("sortDir") ?? undefined,
+        sort: searchParams.get("sort") ?? undefined,
+        limit: searchParams.get("limit") ?? undefined,
+        cursor: searchParams.get("cursor") ?? undefined,
+      });
+      if (!parsed.success) {
+        return NextResponse.json(
+          { error: "Invalid query parameters" },
+          { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+        );
+      }
+
+      const effectiveSort =
+        parsed.data.sort ??
+        (parsed.data.sortDir === "asc" ? "date-asc" : "date-desc");
+      let cursorValue: string | null = null;
+      let cursorId: string | null = null;
+      if (parsed.data.cursor) {
+        const decoded = decodeKeysetCursor(parsed.data.cursor);
+        if (!decoded) {
+          return NextResponse.json(
+            { error: "Invalid cursor" },
+            { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+          );
+        }
+        if (effectiveSort === "priority") {
+          const sepIdx = decoded.v.indexOf("|");
+          const rank = Number(decoded.v.slice(0, sepIdx));
+          const parsedDate =
+            sepIdx !== -1 ? new Date(decoded.v.slice(sepIdx + 1)) : null;
+          if (
+            !Number.isInteger(rank) ||
+            rank < 0 ||
+            rank > 2 ||
+            !parsedDate ||
+            Number.isNaN(parsedDate.getTime())
+          ) {
+            return NextResponse.json(
+              { error: "Invalid cursor" },
+              { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+            );
+          }
+        } else if (effectiveSort !== "title-asc") {
+          const parsedDate = new Date(decoded.v);
+          if (Number.isNaN(parsedDate.getTime())) {
+            return NextResponse.json(
+              { error: "Invalid cursor" },
+              { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+            );
+          }
+        }
+        cursorValue = decoded.v;
+        cursorId = decoded.id;
+      }
+
+      const readableDepartmentIds = getReadableDepartmentIds(session);
+      const [page, overdueReports] = await withDbRetry((client) =>
+        Promise.all([
+          fetchWorkspaceEventsPage(client, session, readableDepartmentIds, {
+            status: parsed.data.status,
+            category: parsed.data.category,
+            search: parsed.data.search,
+            communityId: parsed.data.communityId,
+            sortDir: parsed.data.sortDir,
+            sort: parsed.data.sort,
+            limit: parsed.data.limit,
+            cursorValue,
+            cursorId,
+          }),
+          getOverdueClosureEvents(client, session.userId, new Date(), {
+            canSubmit: (row) => canSubmitClosureReport(session, row),
+          }),
+        ]),
+      );
+
+      return NextResponse.json(
+        {
+          events: page.rows.map(formatCampusEvent),
+          overdueReports,
+          nextCursor: page.nextCursor,
+          hasMore: page.hasMore,
+          counts: page.counts,
+        },
+        { headers: PRIVATE_NO_STORE_HEADERS },
+      );
     }
 
     const [rows, overdueReports] = await withDbRetry((client) =>

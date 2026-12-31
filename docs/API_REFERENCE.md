@@ -72,7 +72,7 @@ Public QR verification lookup by `reference_number` (e.g. `AISAT/2026-27/CSE/014
 
 ### 4.1 `GET /api/workspace/events`
 
-Lists proposals created by the caller or belonging to their Community/Department, including soft-reserved status, co-host approval progress, rejection feedback, and `overdueReports` (any `published` event owned or coordinated by the user whose `end_time < now()` lacks an `event_reports` row).
+Lists proposals created by the caller or belonging to their Community/Department, including soft-reserved status, co-host approval progress, rejection feedback, and `overdueReports` (any `published` event owned or coordinated by the user whose `end_time < now()` lacks an `event_reports` row). Supports opt-in keyset cursor pagination (`limit` default `20` max `100`, `cursor`, `status` `all | action | pending | published | draft | completed | cancelled`, `category`, `search`, `communityId`, `sort` `priority | date-desc | date-asc | created-desc | title-asc`, `sortDir` `asc | desc` → `{ events, overdueReports, nextCursor, hasMore, counts }`).
 
 ### 4.2 `POST /api/workspace/events`
 
@@ -82,8 +82,9 @@ Creates a `draft` or submits straight to `pending_stage2` (or `published` if P/V
 - **Key Payload Fields:** `originType`, `primaryDepartmentId` / `primaryCommunityId`, `coHosts` (`[{ entityType, id }]`), `isVirtual` *(boolean; when `true`, `venueId` is optional and physical venue locking is skipped)*, `virtualLink` *(optional `http`/`https` URL)*, `mentors` (`[{ name, roleTitle, organization, mentorType }]`), `estimatedBudget`, `fundingSource`, `coordinatorId` *(optional for College events)*.
 - **Audience payload:** `audience: { departments: string[], students: boolean, studentYears: string[], faculty: boolean, staff: boolean }`. Empty `departments` means all campus departments; empty `studentYears` means all student years. Department selection scopes every selected group. College events always target students, faculty, and staff campus-wide.
 
-### 4.3 `PUT /api/workspace/events/[id]` & `POST /api/workspace/events/[id]/submit`
+### 4.3 `GET / PUT /api/workspace/events/[id]` & `POST /api/workspace/events/[id]/submit`
 
+- `GET`: Loads a single authorized workspace event by ID so deep links (`/lead?event=<id>`) resolve even when the event is outside the currently loaded page (`400` on invalid UUID, `403` if unauthorized, `404` if missing).
 - `PUT`: Edits a `draft`, `rejected`, `needs_reschedule`, or `pending_stage2` proposal. Saving a `pending_stage2` event back to `draft` logs `withdrawn_to_draft` and notifies assigned Stage 2 approvers; editing and resubmitting with prior approvals logs `stage2_approvals_reset` and notifies previously approved co-hosts.
 - `POST .../submit`: Submits a saved `draft` or resubmits a `rejected`/`needs_reschedule` event—resetting all `event_stage2_approvals` rows to `pending` and logging `submitted` in `event_approvals`. (Subject to the Overdue Gate and Safe-Slot check.)
 

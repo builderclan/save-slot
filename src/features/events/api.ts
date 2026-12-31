@@ -44,11 +44,51 @@ export const eventsApi = {
   },
 };
 
+export interface WorkspaceEventCounts {
+  all: number;
+  action: number;
+  pending: number;
+  draft: number;
+  published: number;
+  completed: number;
+  cancelled: number;
+}
+
+export interface WorkspaceEventsParams {
+  status?:
+    | "all"
+    | "action"
+    | "pending"
+    | "published"
+    | "draft"
+    | "completed"
+    | "cancelled";
+  category?: string;
+  search?: string;
+  communityId?: string;
+  sortDir?: "asc" | "desc";
+  sort?: "priority" | "date-desc" | "date-asc" | "created-desc" | "title-asc";
+  limit?: number;
+  cursor?: string | null;
+}
+
 export const workspaceApi = {
-  getEvents(): Promise<{ events: CampusEvent[]; overdueReports: OverdueReportNotice[] }> {
-    return apiClient.get<{ events: CampusEvent[]; overdueReports: OverdueReportNotice[] }>(
-      "/api/workspace/events",
-    );
+  getEvents(params?: WorkspaceEventsParams): Promise<{
+    events: CampusEvent[];
+    overdueReports: OverdueReportNotice[];
+    nextCursor?: string | null;
+    hasMore?: boolean;
+    counts?: WorkspaceEventCounts;
+  }> {
+    return apiClient.get("/api/workspace/events", {
+      params: params
+        ? { ...params, cursor: params.cursor || undefined }
+        : undefined,
+    });
+  },
+
+  getEvent(id: string): Promise<{ event: CampusEvent }> {
+    return apiClient.get<{ event: CampusEvent }>(`/api/workspace/events/${id}`);
   },
 
   propose(
