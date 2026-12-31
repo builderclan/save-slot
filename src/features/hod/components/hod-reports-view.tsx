@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import {
   Calendar,
   Eye,
   FileCheck2,
+  Loader2,
   MapPin,
   Printer,
   RefreshCw,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
+import { Button } from "@/components/ui/button";
 
 interface HodReportsViewProps {
   reportEvents: CampusEvent[];
@@ -26,6 +28,15 @@ interface HodReportsViewProps {
   onSelectEvent: (ev: CampusEvent) => void;
   onVerifyReport: (ev: CampusEvent) => void;
   onOpenRevision: (ev: CampusEvent) => void;
+  onReportFilterChange?: (filter: "pending" | "completed") => void;
+  totalPendingCount?: number | null;
+  totalCompletedCount?: number | null;
+  hasMorePending?: boolean;
+  isLoadingMorePending?: boolean;
+  onLoadMorePending?: () => void;
+  hasMoreCompleted?: boolean;
+  isLoadingMoreCompleted?: boolean;
+  onLoadMoreCompleted?: () => void;
 }
 
 export function HodReportsView({
@@ -38,6 +49,15 @@ export function HodReportsView({
   onSelectEvent,
   onVerifyReport,
   onOpenRevision,
+  onReportFilterChange,
+  totalPendingCount = null,
+  totalCompletedCount = null,
+  hasMorePending = false,
+  isLoadingMorePending = false,
+  onLoadMorePending,
+  hasMoreCompleted = false,
+  isLoadingMoreCompleted = false,
+  onLoadMoreCompleted,
 }: HodReportsViewProps) {
   const [reportFilter, setReportFilter] = useState<"pending" | "completed">(() =>
     reportEvents.length === 0 && completedReportEvents.length > 0
@@ -45,8 +65,33 @@ export function HodReportsView({
       : "pending"
   );
 
+  const handleFilterChange = (next: "pending" | "completed") => {
+    setReportFilter(next);
+    onReportFilterChange?.(next);
+  };
+
+  const notifiedInitialCompletedRef = useRef(reportFilter !== "completed");
+  useEffect(() => {
+    if (
+      !notifiedInitialCompletedRef.current &&
+      reportFilter === "completed" &&
+      onReportFilterChange
+    ) {
+      notifiedInitialCompletedRef.current = true;
+      onReportFilterChange("completed");
+    }
+  }, [reportFilter, onReportFilterChange]);
+
   const visibleEvents =
     reportFilter === "pending" ? reportEvents : completedReportEvents;
+  const activeTotal =
+    reportFilter === "pending" ? totalPendingCount : totalCompletedCount;
+  const activeHasMore =
+    reportFilter === "pending" ? hasMorePending : hasMoreCompleted;
+  const activeLoadingMore =
+    reportFilter === "pending" ? isLoadingMorePending : isLoadingMoreCompleted;
+  const activeOnLoadMore =
+    reportFilter === "pending" ? onLoadMorePending : onLoadMoreCompleted;
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
@@ -62,7 +107,7 @@ export function HodReportsView({
               aria-atomic="true"
               className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60"
             >
-              {reportEvents.length} pending
+              {totalPendingCount ?? reportEvents.length} pending
             </span>
           </div>
 
@@ -81,25 +126,25 @@ export function HodReportsView({
           <div className="inline-flex items-center p-0.5 rounded-lg bg-zinc-100 border border-zinc-200/70">
             <button
               type="button"
-              onClick={() => setReportFilter("pending")}
+              onClick={() => handleFilterChange("pending")}
               className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 reportFilter === "pending"
                   ? "bg-white text-zinc-900 shadow-2xs"
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              Pending ({reportEvents.length})
+              Pending ({totalPendingCount ?? reportEvents.length})
             </button>
             <button
               type="button"
-              onClick={() => setReportFilter("completed")}
+              onClick={() => handleFilterChange("completed")}
               className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 reportFilter === "completed"
                   ? "bg-white text-zinc-900 shadow-2xs"
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              Completed ({completedReportEvents.length})
+              Completed ({totalCompletedCount ?? completedReportEvents.length})
             </button>
           </div>
 
@@ -244,6 +289,31 @@ export function HodReportsView({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {(activeHasMore || (activeTotal !== null && activeTotal > visibleEvents.length)) && (
+        <div className="px-4 py-3.5 sm:px-6 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
+          <span className="text-xs text-zinc-500 tabular-nums">
+            {activeTotal !== null
+              ? `Showing ${visibleEvents.length} of ${activeTotal}`
+              : `Showing ${visibleEvents.length} loaded`}
+          </span>
+          {activeHasMore && activeOnLoadMore && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={activeOnLoadMore}
+              disabled={activeLoadingMore}
+              leftIcon={
+                activeLoadingMore ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : undefined
+              }
+            >
+              {activeLoadingMore ? "Loading…" : "Load more"}
+            </Button>
+          )}
         </div>
       )}
     </div>
