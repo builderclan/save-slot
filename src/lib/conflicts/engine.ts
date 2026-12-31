@@ -8,7 +8,6 @@ import {
   inArray,
   lt,
   gt,
-  getTableColumns,
   or,
   type SQL,
 } from "drizzle-orm";
@@ -202,7 +201,24 @@ export async function checkEventConflicts(params: {
     withDbRetry((client) =>
       client
         .select({
-          ...getTableColumns(events),
+          id: events.id,
+          originType: events.originType,
+          referenceNumber: events.referenceNumber,
+          academicYear: events.academicYear,
+          communityId: events.communityId,
+          departmentId: events.departmentId,
+          title: events.title,
+          slug: events.slug,
+          description: events.description,
+          category: events.category,
+          targetAudience: events.targetAudience,
+          audience: events.audience,
+          startTime: events.startTime,
+          endTime: events.endTime,
+          venueId: events.venueId,
+          locationName: events.locationName,
+          isVirtual: events.isVirtual,
+          status: events.status,
           community: {
             id: communities.id,
             name: communities.name,

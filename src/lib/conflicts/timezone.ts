@@ -7,19 +7,39 @@ export const DEFAULT_SCHEDULING_POLICY = {
   campusCloseTime: null as string | null,
 };
 
+const weekdayFmtCache = new Map<string, Intl.DateTimeFormat>();
+const dateKeyFmtCache = new Map<string, Intl.DateTimeFormat>();
+const hhmmFmtCache = new Map<string, Intl.DateTimeFormat>();
+const styleFmtCache = new Map<string, Intl.DateTimeFormat>();
+
+function getCachedFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  key: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  let fmt = cache.get(key);
+  if (!fmt) {
+    // Only cache after construction succeeds so invalid timezones never poison the cache
+    fmt = new Intl.DateTimeFormat(locale, options);
+    cache.set(key, fmt);
+  }
+  return fmt;
+}
+
 export function getCampusDateParts(date: Date, timeZone: string) {
   try {
-    const weekday = new Intl.DateTimeFormat("en-US", {
+    const weekday = getCachedFormatter(weekdayFmtCache, timeZone, "en-US", {
       timeZone,
       weekday: "short",
     }).format(date);
-    const dateKey = new Intl.DateTimeFormat("en-CA", {
+    const dateKey = getCachedFormatter(dateKeyFmtCache, timeZone, "en-CA", {
       timeZone,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
     }).format(date);
-    const hhmm = new Intl.DateTimeFormat("en-GB", {
+    const hhmm = getCachedFormatter(hhmmFmtCache, timeZone, "en-GB", {
       timeZone,
       hour: "2-digit",
       minute: "2-digit",
@@ -53,9 +73,11 @@ export function formatInCampusTz(
         : { timeZone, hour: "numeric", minute: "2-digit", hour12: true };
 
   try {
-    return new Intl.DateTimeFormat("en-US", options).format(date);
+    return getCachedFormatter(styleFmtCache, `${style}:${timeZone}`, "en-US", options).format(
+      date,
+    );
   } catch {
-    return new Intl.DateTimeFormat("en-US", {
+    return getCachedFormatter(styleFmtCache, `${style}:UTC`, "en-US", {
       ...options,
       timeZone: "UTC",
     }).format(date);

@@ -738,5 +738,25 @@ describe("Conflict Detection Engine v2 (checkEventConflicts)", () => {
         is_soft_hold: true,
       });
     });
+
+    it("caches Intl.DateTimeFormat safely and falls back cleanly on invalid timezones", () => {
+      const sample = new Date("2026-06-30T19:00:00.000Z"); // 2026-07-01 00:30 IST
+      const first = getCampusDateParts(sample, "Asia/Kolkata");
+      const second = getCampusDateParts(sample, "Asia/Kolkata");
+      expect(second).toEqual(first);
+      expect(first.dateKey).toBe("2026-07-01");
+      expect(first.hhmm).toBe("00:30");
+
+      const formatted1 = formatInCampusTz(sample, "Asia/Kolkata", "month_day");
+      const formatted2 = formatInCampusTz(sample, "Asia/Kolkata", "month_day");
+      expect(formatted2).toBe(formatted1);
+      expect(formatted1).toBe("Jul 1");
+
+      // Invalid timezone should fall back without throwing or poisoning subsequent calls
+      expect(() => getCampusDateParts(sample, "Invalid/Zone")).not.toThrow();
+      expect(() => formatInCampusTz(sample, "Invalid/Zone", "month_day")).not.toThrow();
+      expect(formatInCampusTz(sample, "Invalid/Zone", "month_day")).toBe("Jun 30");
+      expect(getCampusDateParts(sample, "Asia/Kolkata").dateKey).toBe("2026-07-01");
+    });
   });
 });
