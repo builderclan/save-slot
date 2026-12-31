@@ -16,6 +16,14 @@ import {
 import { AuthSession } from "@/server/auth";
 import { getOverdueClosureEvents, OverdueReportSummary } from "@/server/reports/overdue";
 
+export {
+  fetchWorkspaceEventsPage,
+  type WorkspaceEventCounts,
+  type WorkspaceSortParam,
+  type WorkspaceStatusParam,
+  type FetchWorkspaceEventsPageParams,
+} from "./pagination";
+
 export type DbClientOrTx = NodePgDatabase<typeof schema>;
 
 /**
