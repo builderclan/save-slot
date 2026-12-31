@@ -561,6 +561,7 @@ export function formatCampusEvent(row: DrizzleEventRow): CampusEvent {
 }
 
 const PUBLIC_EVENT_OMITTED_KEYS: (keyof CampusEvent)[] = [
+  "virtual_link",
   "estimated_budget",
   "funding_source",
   "is_lead_time_overridden",

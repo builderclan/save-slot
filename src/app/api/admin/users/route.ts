@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/server/auth";
 import { recordAdminAudit } from "@/server/audit";
 import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { withDbRetry } from "@/lib/db";
+import { extractPgErrorInfo, withDbRetry } from "@/lib/db";
 import { users, communityMembers, communities, departments } from "@/db/schema";
 import { formatUser, formatAdminUser, resolveCommunityAssignments } from "@/db/adapters";
 import { CreateUserSchema } from "@/lib/validations";
@@ -315,12 +315,7 @@ export async function POST(request: Request) {
       { headers: PRIVATE_NO_STORE_HEADERS }
     );
   } catch (err: unknown) {
-    if (
-      typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code: string }).code === "23505"
-    ) {
+    if (extractPgErrorInfo(err).code === "23505") {
       return NextResponse.json({ error: "A user with this email already exists." }, { status: 400 });
     }
     console.error("[POST /api/admin/users] Error:", err);

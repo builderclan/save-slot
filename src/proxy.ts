@@ -56,8 +56,10 @@ export async function proxy(request: NextRequest) {
 
   if (isProtectedPath && !user) {
     const url = request.nextUrl.clone();
+    const returnTo = `${pathname}${request.nextUrl.search}`;
     url.pathname = "/login";
-    url.searchParams.set("returnTo", pathname);
+    url.search = "";
+    url.searchParams.set("returnTo", returnTo);
     return NextResponse.redirect(url);
   }
 

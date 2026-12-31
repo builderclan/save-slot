@@ -115,6 +115,13 @@ describe("UI Design System Primitives", () => {
       });
       expect(el.props.className).toContain("shadow-2xs");
     });
+
+    it("renders default lucide-react v1 icon safely without crashing", async () => {
+      const { renderToString } = await import("react-dom/server");
+      const html = renderToString(<EmptyState title="Empty queue" />);
+      expect(html).toContain("Empty queue");
+      expect(html).toContain("<svg");
+    });
   });
 
   describe("Modal (src/components/ui/modal.tsx)", () => {

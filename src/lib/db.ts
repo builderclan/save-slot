@@ -259,3 +259,26 @@ export function isTransientConnectionError(err: unknown): boolean {
 
   return false;
 }
+
+/**
+ * Extracts PostgreSQL error code and constraint name from Drizzle-wrapped errors.
+ */
+export function extractPgErrorInfo(err: unknown): { code?: string; constraint?: string } {
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+
+  for (let depth = 0; current && typeof current === "object" && depth < 5 && !seen.has(current); depth++) {
+    seen.add(current);
+    const record = current as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (typeof record.code === "string") {
+      return {
+        code: record.code,
+        constraint:
+          typeof record.constraint === "string" ? record.constraint : undefined,
+      };
+    }
+    current = record.cause;
+  }
+
+  return {};
+}

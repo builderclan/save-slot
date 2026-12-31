@@ -34,7 +34,8 @@ const {
   };
 });
 
-vi.mock("@/lib/db", () => {
+vi.mock("@/lib/db", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db")>();
   const mockDbClient: {
     select: typeof mockSelect;
     update: typeof mockUpdate;
@@ -47,6 +48,7 @@ vi.mock("@/lib/db", () => {
     transaction: (op) => op(mockDbClient),
   };
   return {
+    ...actual,
     db: mockDbClient,
     withDbRetry: (op: (client: typeof mockDbClient) => Promise<unknown>) => op(mockDbClient),
   };
@@ -84,15 +86,27 @@ describe("Admin Department Details & Emergency Acting HOD API (/api/admin/depart
 
   it("allows Principal emergency Acting HOD toggle when actingHodUserId exists", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("principal"));
-    mockSelect.mockReturnValue({
-      from: () => ({
-        where: () => ({
-          limit: vi.fn().mockResolvedValue([
-            { id: deptId, name: "CSE", code: "CSE", actingHodUserId: "u-acting-1", isActingHodActive: false },
-          ]),
+    mockSelect
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            limit: vi.fn().mockResolvedValue([
+              { id: deptId, name: "CSE", code: "CSE", hodUserId: "u-hod-1", actingHodUserId: "u-acting-1", isActingHodActive: false },
+            ]),
+          }),
         }),
-      }),
-    });
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            for: () => ({
+              limit: vi.fn().mockResolvedValue([
+                { id: deptId, name: "CSE", code: "CSE", hodUserId: "u-hod-1", actingHodUserId: "u-acting-1", isActingHodActive: false },
+              ]),
+            }),
+          }),
+        }),
+      });
     mockUpdateReturning.mockResolvedValueOnce([
       {
         id: deptId,
@@ -171,13 +185,23 @@ describe("Admin Department Details & Emergency Acting HOD API (/api/admin/depart
 
   it("blocks deletion when active events belong to the department", async () => {
     mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
-    mockSelect.mockReturnValue({
-      from: () => ({
-        where: () => ({
-          limit: vi.fn().mockResolvedValue([{ id: "ev-active-1" }]),
+    mockSelect
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            for: () => ({
+              limit: vi.fn().mockResolvedValue([{ id: deptId, code: "CSE" }]),
+            }),
+          }),
         }),
-      }),
-    });
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            limit: vi.fn().mockResolvedValue([{ id: "ev-active-1" }]),
+          }),
+        }),
+      });
 
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), {
       params: Promise.resolve({ id: deptId }),

@@ -12,7 +12,7 @@ import { defaultCollegeSettings, type PublicVerifyPayload } from "./shared";
 export async function getPublicVerifyPayload(
   rawCode: string
 ): Promise<WorkflowActionResult<PublicVerifyPayload>> {
-  const decoded = decodeURIComponent(rawCode).trim().toUpperCase();
+  const decoded = rawCode.trim().toUpperCase();
   if (!decoded) {
     return { ok: false, status: 400, error: "Invalid reference code." };
   }

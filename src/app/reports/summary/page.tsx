@@ -6,7 +6,7 @@ import { SummaryRegister } from "@/features/reports/components/summary-register"
 export default async function SummaryRegisterPage() {
   const session = await getCurrentUser();
   if (!session) {
-    redirect("/login?next=/reports/summary");
+    redirect("/login?returnTo=/reports/summary");
   }
   if (!hasSummaryRegisterAccess(session)) {
     redirect("/");

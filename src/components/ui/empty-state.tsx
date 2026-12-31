@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode } from "react";
+import { isValidElement, type ComponentType, type ReactNode } from "react";
 import { FolderOpen } from "lucide-react";
 
 export interface EmptyStateProps {
@@ -11,7 +11,7 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
-  icon: Icon = FolderOpen,
+  icon,
   title,
   description,
   action,
@@ -24,14 +24,21 @@ export function EmptyState({
     plain: "p-6 sm:p-8 text-center",
   }[variant];
 
-  // Helper to render icon whether it's a component or a React element
+  // Helper to render icon whether it's a React element, function component, or forwardRef icon
   const renderIcon = () => {
-    if (!Icon) return null;
-    if (typeof Icon === "function") {
-      const IconComp = Icon;
+    const resolvedIcon = icon === undefined ? <FolderOpen className="w-9 h-9 text-slate-300" /> : icon;
+    if (!resolvedIcon) return null;
+    if (isValidElement(resolvedIcon)) {
+      return <div className="mx-auto mb-3 text-slate-300 flex justify-center">{resolvedIcon}</div>;
+    }
+    if (
+      typeof resolvedIcon === "function" ||
+      (typeof resolvedIcon === "object" && "$$typeof" in resolvedIcon)
+    ) {
+      const IconComp = resolvedIcon as ComponentType<{ className?: string }>;
       return <IconComp className="w-9 h-9 text-slate-300 mx-auto mb-3" />;
     }
-    return <div className="mx-auto mb-3 text-slate-300">{Icon}</div>;
+    return <div className="mx-auto mb-3 text-slate-300">{resolvedIcon}</div>;
   };
 
   return (

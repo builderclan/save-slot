@@ -98,12 +98,19 @@ export function AuthProvider({
 }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
     if (initialUser) {
-      cachedSession = { user: initialUser, timestamp: Date.now() };
+      if (typeof window !== "undefined") {
+        cachedSession = { user: initialUser, timestamp: Date.now() };
+      }
       return initialUser;
     }
-    return cachedSession ? cachedSession.user : null;
+    if (typeof window !== "undefined" && cachedSession) {
+      return cachedSession.user;
+    }
+    return null;
   });
-  const [loading, setLoading] = useState<boolean>(!initialUser && !cachedSession);
+  const [loading, setLoading] = useState<boolean>(
+    () => !initialUser && (typeof window === "undefined" || !cachedSession)
+  );
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const router = useRouter();
   const mountedRef = useRef(true);
@@ -127,6 +134,9 @@ export function AuthProvider({
 
   useEffect(() => {
     mountedRef.current = true;
+    if (initialUser) {
+      cachedSession = { user: initialUser, timestamp: Date.now() };
+    }
     if (!initialUser && !cachedSession) {
       refreshSession(false);
     }

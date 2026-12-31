@@ -135,6 +135,7 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
     mockDelete.mockReturnValue({ where: mockDeleteWhere });
     mockTransaction.mockImplementation(async (callback) => {
       const tx = {
+        select: mockSelect,
         update: mockUpdate,
         delete: mockDelete,
       };
@@ -232,9 +233,16 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
   describe("DELETE /api/admin/venues/[id]", () => {
     it("should prevent deletion when upcoming events exist with 400", async () => {
       mockGetCurrentUser.mockResolvedValue(adminSession);
+      // 1. Lock venue row FOR UPDATE
+      mockSelectWhere.mockReturnValueOnce({
+        for: () => ({
+          limit: vi.fn().mockResolvedValue([{ id: venueId }]),
+        }),
+      });
+      // 2. Check active events under lock
       mockSelectWhere.mockResolvedValueOnce([
-        { id: "event-1", title: "Hackathon" },
-        { id: "event-2", title: "Seminar" },
+        { id: "event-1" },
+        { id: "event-2" },
       ]);
 
       const req = new Request("http://localhost/api/admin/venues/venue-uuid-1", {
@@ -249,12 +257,12 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
 
     it("should return 404 when venue to delete does not exist", async () => {
       mockGetCurrentUser.mockResolvedValue(adminSession);
-      // No active events scheduled
-      mockSelectWhere.mockResolvedValueOnce([]);
-      // Update detachment (historical events)
-      mockUpdateWhere.mockReturnValue({ returning: vi.fn() });
-      // Delete returns empty
-      mockDeleteReturning.mockResolvedValueOnce([]);
+      // Lock venue returns empty
+      mockSelectWhere.mockReturnValueOnce({
+        for: () => ({
+          limit: vi.fn().mockResolvedValue([]),
+        }),
+      });
 
       const req = new Request("http://localhost/api/admin/venues/venue-uuid-1", {
         method: "DELETE",
@@ -268,11 +276,17 @@ describe("Admin Venue Details API (/api/admin/venues/[id])", () => {
 
     it("should allow safe deletion when no active events are scheduled", async () => {
       mockGetCurrentUser.mockResolvedValue(adminSession);
-      // 1. Check active events (0)
+      // 1. Lock venue row FOR UPDATE
+      mockSelectWhere.mockReturnValueOnce({
+        for: () => ({
+          limit: vi.fn().mockResolvedValue([{ id: venueId }]),
+        }),
+      });
+      // 2. Check active events (0)
       mockSelectWhere.mockResolvedValueOnce([]);
-      // 2. Transaction: detach events, then delete venue
+      // 3. Transaction: detach events, then delete venue
       mockUpdateWhere.mockReturnValue({ returning: vi.fn() });
-      mockDeleteReturning.mockResolvedValueOnce([{ id: venueId }]);
+      mockDeleteWhere.mockResolvedValueOnce(undefined);
 
       const req = new Request(`http://localhost/api/admin/venues/${venueId}`, {
         method: "DELETE",

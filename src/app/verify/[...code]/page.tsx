@@ -8,21 +8,28 @@ interface PageProps {
   params: Promise<{ code: string[] }>;
 }
 
-function decodeRefCode(segments: string[]): string {
-  return segments.map((s) => decodeURIComponent(s)).join("/");
+function decodeRefCode(segments: string[]): string | null {
+  try {
+    return segments.map((s) => decodeURIComponent(s)).join("/");
+  } catch {
+    return null;
+  }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { code } = await params;
+  const decoded = decodeRefCode(code);
   return {
-    title: `Verify ${decodeRefCode(code)} · SaveSlot`,
+    title: decoded ? `Verify ${decoded} · SaveSlot` : "Invalid Reference · SaveSlot",
   };
 }
 
 export default async function PublicVerifyPage({ params }: PageProps) {
   const { code } = await params;
   const refCode = decodeRefCode(code);
-  const result = await getPublicVerifyPayload(refCode);
+  const result = refCode
+    ? await getPublicVerifyPayload(refCode)
+    : { ok: false as const, status: 400 as const, error: "Invalid reference code." };
 
   if (!result.ok) {
     return (
@@ -32,7 +39,7 @@ export default async function PublicVerifyPage({ params }: PageProps) {
           <h1 className="text-lg font-bold text-zinc-900">Record Not Found</h1>
           <p className="text-xs text-zinc-500 leading-relaxed">
             No verified event record was found for reference code{" "}
-            <span className="font-mono font-semibold text-zinc-700">{refCode}</span>.
+            <span className="font-mono font-semibold text-zinc-700">{refCode ?? code.join("/")}</span>.
           </p>
           <Link
             href="/"

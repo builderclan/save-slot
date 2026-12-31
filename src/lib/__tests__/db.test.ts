@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  extractPgErrorInfo,
   getDatabaseConnectionString,
   getDbPool,
   isPoolClosedError,
@@ -213,6 +214,27 @@ describe("Database Configuration & Hybrid Resolution", () => {
         cause: { message: 503 },
       });
       expect(isTransientConnectionError(nonStringCause)).toBe(false);
+    });
+  });
+
+  describe("extractPgErrorInfo()", () => {
+    it("unwraps code and constraint from Drizzle-wrapped errors", () => {
+      const wrapped = new Error("Failed query", {
+        cause: Object.assign(new Error("duplicate key"), {
+          code: "23505",
+          constraint: "communities_slug_unique",
+        }),
+      });
+      expect(extractPgErrorInfo(wrapped)).toEqual({
+        code: "23505",
+        constraint: "communities_slug_unique",
+      });
+    });
+
+    it("handles circular causes without infinite recursion", () => {
+      const circular: Error & { cause?: unknown } = new Error("loop");
+      circular.cause = circular;
+      expect(extractPgErrorInfo(circular)).toEqual({});
     });
   });
 

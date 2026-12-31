@@ -4,6 +4,7 @@ import { withDbRetry } from "@/lib/db";
 import { venues, events } from "@/db/schema";
 import { formatVenue } from "@/db/adapters";
 import { isValidUuid, UpdateVenueFullSchema } from "@/lib/validations";
+import { ACTIVE_BOOKING_STATUSES } from "@/lib/conflicts/constants";
 import { eq, and, inArray } from "drizzle-orm";
 
 export async function PATCH(
@@ -97,50 +98,56 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid venue ID" }, { status: 400 });
     }
 
-    // Safety guard: Check for active or pending events scheduled in this venue
-    const activeEvents = await withDbRetry((client) =>
-      client
-        .select({
-          id: events.id,
-          title: events.title,
-        })
-        .from(events)
-        .where(
-          and(
-            eq(events.venueId, id),
-            inArray(events.status, ["pending_stage2", "pending_executive", "published"])
-          )
-        )
-    );
-
-    if (activeEvents.length > 0) {
-      return NextResponse.json(
-        {
-          error: `Cannot delete facility: ${activeEvents.length} upcoming or pending event(s) are scheduled here. Please reassign those events or set the facility status to 'Under Maintenance' instead.`,
-        },
-        { status: 400 }
-      );
-    }
-
-    const deleted = await withDbRetry(async (client) => {
+    const deleteResult = await withDbRetry(async (client) => {
       return await client.transaction(async (tx) => {
+        const [lockedVenue] = await tx
+          .select({ id: venues.id })
+          .from(venues)
+          .where(eq(venues.id, id))
+          .for("update")
+          .limit(1);
+
+        if (!lockedVenue) {
+          return { ok: false as const, status: 404 as const, error: "Venue not found" };
+        }
+
+        // Safety guard: Check for active or pending events scheduled in this venue under the row lock
+        const activeEvents = await tx
+          .select({
+            id: events.id,
+          })
+          .from(events)
+          .where(
+            and(
+              eq(events.venueId, id),
+              inArray(events.status, [...ACTIVE_BOOKING_STATUSES])
+            )
+          );
+
+        if (activeEvents.length > 0) {
+          return {
+            ok: false as const,
+            status: 400 as const,
+            error: `Cannot delete facility: ${activeEvents.length} upcoming or pending event(s) are scheduled here. Please reassign those events or set the facility status to 'Under Maintenance' instead.`,
+          };
+        }
+
         // Detach any rejected or historical events before deletion
         await tx
           .update(events)
           .set({ venueId: null })
           .where(eq(events.venueId, id));
 
-        const res = await tx
-          .delete(venues)
-          .where(eq(venues.id, id))
-          .returning({ id: venues.id });
-
-        return res.length > 0;
+        await tx.delete(venues).where(eq(venues.id, id));
+        return { ok: true as const };
       });
     });
 
-    if (!deleted) {
-      return NextResponse.json({ error: "Venue not found" }, { status: 404 });
+    if (!deleteResult.ok) {
+      return NextResponse.json(
+        { error: deleteResult.error },
+        { status: deleteResult.status }
+      );
     }
 
     return NextResponse.json({ success: true, deletedId: id });

@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { formatCampusEvent, formatCollegeSettings } from "@/db/adapters";
 import { withDbRetry } from "@/lib/db";
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/conflicts/timezone";
 import { escapeLikePattern } from "@/lib/utils";
 import type { AuthSession } from "@/server/auth";
 import type { WorkflowActionResult } from "@/server/workflows";
@@ -20,7 +21,7 @@ import {
   type DossierPayload,
   type SummaryRegisterFilters,
 } from "./shared";
-import { hasSummaryRegisterAccess } from "./summary";
+import { hasSummaryRegisterAccess, zonedDateMidnightToUtc } from "./summary";
 
 export const MAX_BULK_DOSSIERS = 50;
 
@@ -187,6 +188,7 @@ export async function getBulkDossierPayloads(
     const college = settingsRow
       ? formatCollegeSettings(settingsRow)
       : defaultCollegeSettings();
+    const collegeTimezone = college.timezone || DEFAULT_CAMPUS_TIMEZONE;
 
     const isGlobalViewer =
       session.isPrincipal || session.isVicePrincipal || session.isAdmin;
@@ -228,15 +230,19 @@ export async function getBulkDossierPayloads(
       conditions.push(eq(events.status, filters.status));
     }
     if (filters.startDate) {
-      const start = new Date(`${filters.startDate}T00:00:00.000Z`);
-      if (!Number.isNaN(start.getTime())) {
+      const start = zonedDateMidnightToUtc(filters.startDate, collegeTimezone, 0);
+      if (start) {
         conditions.push(gte(events.startTime, start));
       }
     }
     if (filters.endDate) {
-      const end = new Date(`${filters.endDate}T23:59:59.999Z`);
-      if (!Number.isNaN(end.getTime())) {
-        conditions.push(lt(events.endTime, end));
+      const nextDayMidnight = zonedDateMidnightToUtc(
+        filters.endDate,
+        collegeTimezone,
+        1
+      );
+      if (nextDayMidnight) {
+        conditions.push(lt(events.endTime, nextDayMidnight));
       }
     }
     if (filters.communityScope) {

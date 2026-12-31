@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth";
 import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
-import { withDbRetry } from "@/lib/db";
+import { extractPgErrorInfo, withDbRetry } from "@/lib/db";
 import { communities, communityMembers, users, events } from "@/db/schema";
 import { formatCommunity, formatAdminCommunity } from "@/db/adapters";
 import { CreateCommunitySchema } from "@/lib/validations";
@@ -89,7 +89,12 @@ export async function GET(request?: Request) {
           userId: communityMembers.userId,
         })
         .from(communityMembers)
-        .where(eq(communityMembers.role, "lead"))
+        .where(
+          and(
+            eq(communityMembers.role, "lead"),
+            eq(communityMembers.status, "active")
+          )
+        )
         .orderBy(communityMembers.communityId, asc(communityMembers.createdAt))
         .as("cm_lead");
 
@@ -140,7 +145,12 @@ export async function GET(request?: Request) {
           })
           .from(communityMembers)
           .innerJoin(users, eq(users.id, communityMembers.userId))
-          .where(eq(communityMembers.role, "fic")),
+          .where(
+            and(
+              eq(communityMembers.role, "fic"),
+              eq(communityMembers.status, "active")
+            )
+          ),
       ]);
     });
 
@@ -322,12 +332,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (err: unknown) {
-    if (
-      typeof err === "object" &&
-      err !== null &&
-      "code" in err &&
-      (err as { code: string }).code === "23505"
-    ) {
+    if (extractPgErrorInfo(err).code === "23505") {
       return NextResponse.json(
         { error: "A community with this slug or reference code already exists." },
         { status: 400 }

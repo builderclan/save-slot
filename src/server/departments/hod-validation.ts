@@ -1,6 +1,6 @@
 import { inArray, or, sql } from "drizzle-orm";
 import { departments, users } from "@/db/schema";
-import type { db } from "@/lib/db";
+import { extractPgErrorInfo, type db } from "@/lib/db";
 
 type DbExecutor = Pick<typeof db, "select" | "execute">;
 
@@ -151,25 +151,6 @@ export async function validateHodAssignments(params: {
   }
 
   return { ok: true };
-}
-
-/**
- * Extracts PostgreSQL error code and constraint name from Drizzle-wrapped errors.
- */
-function extractPgErrorInfo(err: unknown): { code?: string; constraint?: string } {
-  if (typeof err !== "object" || err === null) return {};
-  const record = err as { code?: unknown; constraint?: unknown; cause?: unknown };
-  if (typeof record.code === "string") {
-    return {
-      code: record.code,
-      constraint:
-        typeof record.constraint === "string" ? record.constraint : undefined,
-    };
-  }
-  if (record.cause) {
-    return extractPgErrorInfo(record.cause);
-  }
-  return {};
 }
 
 export function mapDepartmentConstraintError(
