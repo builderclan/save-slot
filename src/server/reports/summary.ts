@@ -207,49 +207,15 @@ export async function getSummaryRegister(
     const searchTerm = filters.search?.trim() || "";
     if (searchTerm) {
       const pattern = `%${escapeLikePattern(searchTerm)}%`;
-      const [matchingComms, matchingDepts, matchingVenues] = await Promise.all([
-        client
-          .select({ id: communities.id })
-          .from(communities)
-          .where(ilike(communities.name, pattern)),
-        client
-          .select({ id: departments.id })
-          .from(departments)
-          .where(ilike(departments.name, pattern)),
-        client
-          .select({ id: venues.id })
-          .from(venues)
-          .where(ilike(venues.name, pattern)),
-      ]);
-      const searchPredicates: SQL[] = [
-        ilike(events.title, pattern),
-        ilike(events.referenceNumber, pattern),
-      ];
-      if (matchingComms.length > 0) {
-        searchPredicates.push(
-          inArray(
-            events.communityId,
-            matchingComms.map((c) => c.id)
-          )
-        );
-      }
-      if (matchingDepts.length > 0) {
-        searchPredicates.push(
-          inArray(
-            events.departmentId,
-            matchingDepts.map((d) => d.id)
-          )
-        );
-      }
-      if (matchingVenues.length > 0) {
-        searchPredicates.push(
-          inArray(
-            events.venueId,
-            matchingVenues.map((v) => v.id)
-          )
-        );
-      }
-      conditions.push(or(...searchPredicates)!);
+      conditions.push(
+        or(
+          ilike(events.title, pattern),
+          ilike(events.referenceNumber, pattern),
+          ilike(communities.name, pattern),
+          ilike(departments.name, pattern),
+          ilike(venues.name, pattern)
+        )!
+      );
     }
 
     const [eventRows, distinctYearRows] = await Promise.all([

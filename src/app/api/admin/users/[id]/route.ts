@@ -58,7 +58,12 @@ export async function GET(
         })
         .from(communityMembers)
         .innerJoin(communities, eq(communities.id, communityMembers.communityId))
-        .where(eq(communityMembers.status, "active"))
+        .where(
+          and(
+            eq(communityMembers.status, "active"),
+            eq(communityMembers.userId, id)
+          )
+        )
         .groupBy(communityMembers.userId)
         .as("user_memberships");
 

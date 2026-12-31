@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   DEFAULT_CAMPUS_TIMEZONE,
@@ -8,6 +8,7 @@ import * as schema from "@/db/schema";
 import {
   collegeSettings,
   communities,
+  communityMembers,
   departments,
   eventApprovals,
   eventReferenceCounters,
@@ -730,6 +731,72 @@ export async function bumpCollidingEventsForCollegeTx(
     message: string;
   }> = [];
 
+  // Batch Stage 2 recipient lookup once outside the loop (avoids N+1 queries under FOR UPDATE locks)
+  const uniqueDeptIds = Array.from(
+    new Set(
+      stage2Rows
+        .filter((s) => s.entityType === "department" && s.departmentId)
+        .map((s) => s.departmentId as string)
+    )
+  );
+  const uniqueCommIds = Array.from(
+    new Set(
+      stage2Rows
+        .filter((s) => s.entityType === "community" && s.communityId)
+        .map((s) => s.communityId as string)
+    )
+  );
+
+  const deptHodMap = new Map<string, string>();
+  const commFicsMap = new Map<string, string[]>();
+
+  const [deptRecipientRows, commFicRows] = await Promise.all([
+    uniqueDeptIds.length > 0
+      ? tx
+          .select({
+            id: departments.id,
+            hodUserId: departments.hodUserId,
+            actingHodUserId: departments.actingHodUserId,
+            isActingHodActive: departments.isActingHodActive,
+          })
+          .from(departments)
+          .where(
+            and(
+              inArray(departments.id, uniqueDeptIds),
+              eq(departments.isActive, true)
+            )
+          )
+      : Promise.resolve([]),
+    uniqueCommIds.length > 0
+      ? tx
+          .select({
+            communityId: communityMembers.communityId,
+            userId: communityMembers.userId,
+          })
+          .from(communityMembers)
+          .where(
+            and(
+              inArray(communityMembers.communityId, uniqueCommIds),
+              eq(communityMembers.role, "fic"),
+              eq(communityMembers.status, "active")
+            )
+          )
+      : Promise.resolve([]),
+  ]);
+
+  for (const d of deptRecipientRows) {
+    const effectiveHodId =
+      d.isActingHodActive && d.actingHodUserId ? d.actingHodUserId : d.hodUserId;
+    if (effectiveHodId) {
+      deptHodMap.set(d.id, effectiveHodId);
+    }
+  }
+  for (const row of commFicRows) {
+    const list = commFicsMap.get(row.communityId) ?? [];
+    list.push(row.userId);
+    commFicsMap.set(row.communityId, list);
+  }
+
   for (const row of rowsToBump) {
     if (row.createdBy) {
       allRecipients.push({
@@ -742,17 +809,25 @@ export async function bumpCollidingEventsForCollegeTx(
     }
 
     const entities = stage2ByEventId.get(row.id) ?? [];
-    if (entities.length > 0) {
-      const stage2UserIds = await getStage2NotificationUserIds(tx, entities);
-      for (const userId of stage2UserIds) {
-        allRecipients.push({
-          userId,
-          eventId: row.id,
-          type: "event_bumped",
-          title: "Host Event Bumped for College Priority",
-          message: `"${row.title}" needs rescheduling due to "${params.collegeEventTitle}".`,
-        });
+    const stage2UserIds = new Set<string>();
+    for (const entity of entities) {
+      if (entity.entityType === "department" && entity.departmentId) {
+        const hodId = deptHodMap.get(entity.departmentId);
+        if (hodId) stage2UserIds.add(hodId);
+      } else if (entity.entityType === "community" && entity.communityId) {
+        for (const ficId of commFicsMap.get(entity.communityId) ?? []) {
+          stage2UserIds.add(ficId);
+        }
       }
+    }
+    for (const userId of stage2UserIds) {
+      allRecipients.push({
+        userId,
+        eventId: row.id,
+        type: "event_bumped",
+        title: "Host Event Bumped for College Priority",
+        message: `"${row.title}" needs rescheduling due to "${params.collegeEventTitle}".`,
+      });
     }
   }
 
