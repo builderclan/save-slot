@@ -52,6 +52,18 @@ describe("Edge Proxy Auth Guard (src/proxy.ts)", () => {
     expect(redirectLocation).toBe("http://localhost:3000/login?returnTo=%2Flead");
   });
 
+  it("preserves query strings in returnTo when redirecting unauthenticated users", async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: null }, error: null });
+
+    const req = new NextRequest("http://localhost:3000/hod?event=abc-123&tab=history");
+    const response = await proxy(req);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/login?returnTo=%2Fhod%3Fevent%3Dabc-123%26tab%3Dhistory"
+    );
+  });
+
   it("allows authenticated users to access protected routes", async () => {
     mockGetUser.mockResolvedValueOnce({
       data: { user: { id: "user-uuid-1", email: "principal@aisat.ac.in" } },

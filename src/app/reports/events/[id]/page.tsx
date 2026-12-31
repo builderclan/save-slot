@@ -35,7 +35,7 @@ export default async function EventDossierPage({ params }: PageProps) {
   const { id } = await params;
   const session = await getCurrentUser();
   if (!session) {
-    redirect(`/login?next=/reports/events/${id}`);
+    redirect(`/login?returnTo=/reports/events/${id}`);
   }
 
   const result = await getDossierPayload(id, session);

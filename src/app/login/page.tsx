@@ -193,7 +193,10 @@ function LoginParamsHandler({
         "Faculty-in-Charge privileges required to access the FIC Desk."
       );
     }
-    const redirectParam = searchParams.get("redirect") || searchParams.get("returnTo");
+    const redirectParam =
+      searchParams.get("redirect") ||
+      searchParams.get("returnTo") ||
+      searchParams.get("next");
     if (
       redirectParam &&
       redirectParam.startsWith("/") &&
