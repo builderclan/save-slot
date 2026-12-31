@@ -6,7 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, FileCheck2, XCircle } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import type { CampusEvent, Department } from "@/types/database";
-import { stage2Api } from "@/features/stage2/api";
+import {
+  stage2Api,
+  type Stage2EventsView,
+  type Stage2HistoryStatusFilter,
+  type Stage2SummaryResponse,
+} from "@/features/stage2/api";
 import { NotificationBanner, type NotificationType } from "@/components/ui/notification-banner";
 import { Modal } from "@/components/ui/modal";
 import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
@@ -22,6 +27,42 @@ const InternalEventDetailView = dynamic(
       (m) => m.InternalEventDetailView
     )
 );
+
+const DEFAULT_PAGE_LIMIT = 20;
+
+interface PagedViewState {
+  events: CampusEvent[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  loaded: boolean;
+  isLoadingMore: boolean;
+}
+
+const INITIAL_PAGED_VIEW: PagedViewState = {
+  events: [],
+  nextCursor: null,
+  hasMore: false,
+  loaded: false,
+  isLoadingMore: false,
+};
+
+function mergeById(existing: CampusEvent[], incoming: CampusEvent[]): CampusEvent[] {
+  const indexById = new Map<string, number>();
+  const merged = [...existing];
+  for (let i = 0; i < merged.length; i += 1) {
+    indexById.set(merged[i].id, i);
+  }
+  for (const item of incoming) {
+    const existingIdx = indexById.get(item.id);
+    if (existingIdx !== undefined) {
+      merged[existingIdx] = item;
+    } else {
+      indexById.set(item.id, merged.length);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
 
 const VALID_TABS: HodDeskTab[] = ["inbox", "reports", "history", "department"];
 
@@ -40,6 +81,52 @@ function HodDeskInner() {
 
   const [events, setEvents] = useState<CampusEvent[]>([]);
   const [scopedDepartments, setScopedDepartments] = useState<Department[]>([]);
+  const [summary, setSummary] = useState<Stage2SummaryResponse | null>(null);
+  const [pagedViews, setPagedViews] = useState<Record<Stage2EventsView, PagedViewState>>({
+    inbox: INITIAL_PAGED_VIEW,
+    reports: INITIAL_PAGED_VIEW,
+    reports_completed: INITIAL_PAGED_VIEW,
+    history: INITIAL_PAGED_VIEW,
+  });
+  const pagedViewsRef = useRef(pagedViews);
+  useEffect(() => {
+    pagedViewsRef.current = pagedViews;
+  }, [pagedViews]);
+  const viewReqSeqRef = useRef<Record<Stage2EventsView, number>>({
+    inbox: 0,
+    reports: 0,
+    reports_completed: 0,
+    history: 0,
+  });
+  const inFlightAppendSeqRef = useRef<Partial<Record<Stage2EventsView, number>>>({});
+  const requestedViewsRef = useRef<Set<Stage2EventsView>>(new Set());
+  const inFlightInitialViewsRef = useRef<Set<Stage2EventsView>>(new Set());
+  const committedPaginationRef = useRef<
+    Record<Stage2EventsView, { nextCursor: string | null; hasMore: boolean }>
+  >({
+    inbox: { nextCursor: null, hasMore: false },
+    reports: { nextCursor: null, hasMore: false },
+    reports_completed: { nextCursor: null, hasMore: false },
+    history: { nextCursor: null, hasMore: false },
+  });
+  const [historySearch, setHistorySearch] = useState("");
+  const historySearchRevRef = useRef(0);
+  const handleHistorySearchChange = useCallback((next: string) => {
+    historySearchRevRef.current += 1;
+    setHistorySearch(next);
+  }, []);
+  const [debouncedHistorySearch, setDebouncedHistorySearch] = useState("");
+  const [historyStatusFilter, setHistoryStatusFilter] =
+    useState<Stage2HistoryStatusFilter>("all");
+  const historyFiltersMountedRef = useRef(false);
+  const historyFiltersRef = useRef<{
+    search: string;
+    status: Stage2HistoryStatusFilter;
+  }>({ search: "", status: "all" });
+  const appliedHistoryFiltersRef = useRef<{
+    search: string;
+    status: Stage2HistoryStatusFilter;
+  }>({ search: "", status: "all" });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyEventIds, setBusyEventIds] = useState<Set<string>>(() => new Set());
@@ -90,19 +177,178 @@ function HodDeskInner() {
     };
   }, []);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedHistorySearch(historySearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [historySearch]);
+
+  useEffect(() => {
+    historyFiltersRef.current = {
+      search: debouncedHistorySearch,
+      status: historyStatusFilter,
+    };
+  }, [debouncedHistorySearch, historyStatusFilter]);
+
+  const fetchPagedView = useCallback(
+    async (
+      view: Stage2EventsView,
+      opts: { append?: boolean; preserveCursorOnError?: boolean } = {}
+    ): Promise<"ok" | "superseded" | "error"> => {
+      const append = Boolean(opts.append);
+      const preserveCursorOnError = Boolean(opts.preserveCursorOnError);
+      if (append && inFlightAppendSeqRef.current[view] !== undefined) {
+        return "superseded";
+      }
+
+      const current = pagedViewsRef.current[view];
+      if (append && (!current.hasMore || !current.nextCursor)) {
+        return "superseded";
+      }
+
+      const committed = committedPaginationRef.current[view];
+      const requestedFilters = { ...historyFiltersRef.current };
+      const capturedSearchRev = historySearchRevRef.current;
+      const reqSeq = ++viewReqSeqRef.current[view];
+      requestedViewsRef.current.add(view);
+      if (append) {
+        inFlightAppendSeqRef.current[view] = reqSeq;
+        setPagedViews((prev) => ({
+          ...prev,
+          [view]: { ...prev[view], isLoadingMore: true },
+        }));
+      } else {
+        delete inFlightAppendSeqRef.current[view];
+        inFlightInitialViewsRef.current.add(view);
+        setPagedViews((prev) => ({
+          ...prev,
+          [view]: {
+            ...prev[view],
+            nextCursor: null,
+            hasMore: false,
+            isLoadingMore: false,
+          },
+        }));
+      }
+
+      try {
+        const data = await stage2Api.getEvents("hod", {
+          view,
+          status:
+            view === "history" && requestedFilters.status !== "all"
+              ? requestedFilters.status
+              : undefined,
+          search:
+            view === "history" ? requestedFilters.search || undefined : undefined,
+          limit: DEFAULT_PAGE_LIMIT,
+          cursor: append ? current.nextCursor : undefined,
+        });
+        if (viewReqSeqRef.current[view] !== reqSeq) return "superseded";
+        committedPaginationRef.current[view] = {
+          nextCursor: data.nextCursor,
+          hasMore: data.hasMore,
+        };
+        if (view === "history") {
+          appliedHistoryFiltersRef.current = requestedFilters;
+        }
+        setPagedViews((prev) => ({
+          ...prev,
+          [view]: {
+            events: append
+              ? mergeById(prev[view].events, data.events)
+              : data.events,
+            nextCursor: data.nextCursor,
+            hasMore: data.hasMore,
+            loaded: true,
+            isLoadingMore: false,
+          },
+        }));
+        return "ok";
+      } catch {
+        if (viewReqSeqRef.current[view] === reqSeq) {
+          const prevApplied = appliedHistoryFiltersRef.current;
+          const shouldRestoreHistoryFilters =
+            view === "history" && !append && !preserveCursorOnError;
+          if (shouldRestoreHistoryFilters) {
+            if (historySearchRevRef.current === capturedSearchRev) {
+              setHistorySearch(prevApplied.search);
+              setDebouncedHistorySearch(prevApplied.search);
+            }
+            setHistoryStatusFilter(prevApplied.status);
+          }
+          setPagedViews((prev) => ({
+            ...prev,
+            [view]: {
+              ...prev[view],
+              nextCursor:
+                !append && (preserveCursorOnError || shouldRestoreHistoryFilters)
+                  ? committed.nextCursor
+                  : prev[view].nextCursor,
+              hasMore:
+                !append && (preserveCursorOnError || shouldRestoreHistoryFilters)
+                  ? committed.hasMore
+                  : prev[view].hasMore,
+              isLoadingMore: false,
+            },
+          }));
+          showNotice(
+            append
+              ? "Failed to load more events."
+              : "Failed to load paged HOD events.",
+            "error"
+          );
+          return "error";
+        }
+        return "superseded";
+      } finally {
+        if (append) {
+          if (inFlightAppendSeqRef.current[view] === reqSeq) {
+            delete inFlightAppendSeqRef.current[view];
+          }
+        } else if (viewReqSeqRef.current[view] === reqSeq) {
+          inFlightInitialViewsRef.current.delete(view);
+        }
+      }
+    },
+    [showNotice]
+  );
+
   const loadQueue = useCallback(
     async (isManualRefresh = false): Promise<"ok" | "superseded" | "error"> => {
       const reqSeq = ++queueRequestSeqRef.current;
       if (isManualRefresh) setRefreshing(true);
+      const viewsToRefresh = (
+        Object.keys(pagedViewsRef.current) as Stage2EventsView[]
+      ).filter(
+        (k) =>
+          pagedViewsRef.current[k].loaded ||
+          requestedViewsRef.current.has(k) ||
+          inFlightInitialViewsRef.current.has(k)
+      );
       try {
-        const res = await stage2Api.getQueue("hod");
+        const [res, summaryRes, ...viewResults] = await Promise.all([
+          stage2Api.getQueue("hod"),
+          stage2Api.getSummary("hod").catch(() => null),
+          ...viewsToRefresh.map((v) =>
+            fetchPagedView(v, { append: false, preserveCursorOnError: true })
+          ),
+        ]);
         if (reqSeq !== queueRequestSeqRef.current) {
           return "superseded";
         }
         setEvents(res.events || []);
         setScopedDepartments(res.scopedDepartments || []);
-        setStaleVerifiedReportIds(new Set());
-        return "ok";
+        if (summaryRes) {
+          setSummary(summaryRes);
+        }
+        const reportsIdx = viewsToRefresh.indexOf("reports");
+        const reportsRefreshFailed =
+          reportsIdx !== -1 && viewResults[reportsIdx] === "error";
+        if (!reportsRefreshFailed) {
+          setStaleVerifiedReportIds(new Set());
+        }
+        return reportsRefreshFailed ? "error" : "ok";
       } catch (err: unknown) {
         if (reqSeq !== queueRequestSeqRef.current) {
           return "superseded";
@@ -119,12 +365,33 @@ function HodDeskInner() {
         }
       }
     },
-    [showNotice]
+    [fetchPagedView, showNotice]
   );
 
   useEffect(() => {
     loadQueue();
   }, [loadQueue]);
+
+  useEffect(() => {
+    if (
+      (activeTab === "inbox" ||
+        activeTab === "reports" ||
+        activeTab === "history") &&
+      !pagedViewsRef.current[activeTab].loaded
+    ) {
+      void fetchPagedView(activeTab, { append: false });
+    }
+  }, [activeTab, fetchPagedView]);
+
+  useEffect(() => {
+    if (!historyFiltersMountedRef.current) {
+      historyFiltersMountedRef.current = true;
+      return;
+    }
+    if (activeTab === "history") {
+      void fetchPagedView("history", { append: false });
+    }
+  }, [activeTab, debouncedHistorySearch, historyStatusFilter, fetchPagedView]);
 
   useEffect(() => {
     if (!revisingReportEvent) return;
@@ -188,37 +455,77 @@ function HodDeskInner() {
     [ownedIds]
   );
 
-  const pendingEvents = useMemo(
-    () => events.filter(isPendingMySignoff),
-    [events, isPendingMySignoff]
-  );
+  const allKnownEvents = useMemo(() => {
+    const byId = new Map<string, CampusEvent>();
+    for (const ev of events) {
+      byId.set(ev.id, ev);
+    }
+    // Prefer fresher paged records over the older queue snapshot when IDs overlap
+    for (const key of [
+      "inbox",
+      "reports",
+      "reports_completed",
+      "history",
+    ] as Stage2EventsView[]) {
+      for (const ev of pagedViews[key].events) {
+        byId.set(ev.id, ev);
+      }
+    }
+    return Array.from(byId.values());
+  }, [events, pagedViews]);
 
-  const reportVerifyEvents = useMemo(
-    () =>
-      events.filter(
-        (ev) => ev.status === "pending_report_verification" && Boolean(ev.report)
-      ),
-    [events]
-  );
+  const pendingEvents = useMemo(() => {
+    if (pagedViews.inbox.loaded) return pagedViews.inbox.events;
+    return events.filter(isPendingMySignoff);
+  }, [events, isPendingMySignoff, pagedViews.inbox]);
 
-  const completedReportEvents = useMemo(
-    () => events.filter((ev) => ev.status === "completed" && Boolean(ev.report)),
-    [events]
-  );
+  const reportVerifyEvents = useMemo(() => {
+    if (pagedViews.reports.loaded) return pagedViews.reports.events;
+    return events.filter(
+      (ev) => ev.status === "pending_report_verification" && Boolean(ev.report)
+    );
+  }, [events, pagedViews.reports]);
 
-  const historyEvents = useMemo(
-    () =>
-      events.filter(
-        (ev) =>
-          !isPendingMySignoff(ev) && ev.status !== "pending_report_verification"
-      ),
-    [events, isPendingMySignoff]
-  );
+  const completedReportEvents = useMemo(() => {
+    if (pagedViews.reports_completed.loaded) {
+      return pagedViews.reports_completed.events;
+    }
+    return events.filter((ev) => ev.status === "completed" && Boolean(ev.report));
+  }, [events, pagedViews.reports_completed]);
 
-  const detailEvent = useMemo(
-    () => (detailEventId ? events.find((e) => e.id === detailEventId) ?? null : null),
-    [detailEventId, events]
-  );
+  const historyEvents = useMemo(() => {
+    if (pagedViews.history.loaded) return pagedViews.history.events;
+    return events.filter(
+      (ev) =>
+        !isPendingMySignoff(ev) && ev.status !== "pending_report_verification"
+    );
+  }, [events, isPendingMySignoff, pagedViews.history]);
+
+  const detailEvent = useMemo(() => {
+    if (!detailEventId) return null;
+    // Prefer the active tab's list first so cached History never shadows fresh Inbox/Reports rows
+    const activeList =
+      activeTab === "inbox"
+        ? pendingEvents
+        : activeTab === "reports"
+        ? [...reportVerifyEvents, ...completedReportEvents]
+        : activeTab === "history"
+        ? historyEvents
+        : [];
+    return (
+      activeList.find((e) => e.id === detailEventId) ??
+      allKnownEvents.find((e) => e.id === detailEventId) ??
+      null
+    );
+  }, [
+    detailEventId,
+    activeTab,
+    pendingEvents,
+    reportVerifyEvents,
+    completedReportEvents,
+    historyEvents,
+    allKnownEvents,
+  ]);
 
   const handleApprove = async (ev: CampusEvent) => {
     try {
@@ -386,10 +693,10 @@ function HodDeskInner() {
       <HodNavSidebar
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        pendingCount={pendingEvents.length}
-        reportCount={reportVerifyEvents.length}
-        historyCount={historyEvents.length}
-        departmentsCount={scopedDepartments.length}
+        pendingCount={summary?.inbox ?? pendingEvents.length}
+        reportCount={summary?.reports ?? reportVerifyEvents.length}
+        historyCount={summary?.history ?? historyEvents.length}
+        departmentsCount={summary?.departments ?? scopedDepartments.length}
         mobileDetailView={Boolean(detailEvent)}
       />
 
@@ -495,8 +802,12 @@ function HodDeskInner() {
                 }}
                 onNavigateReports={() => handleTabChange("reports")}
                 onNavigateHistory={() => handleTabChange("history")}
-                reportCount={reportVerifyEvents.length}
-                historyCount={historyEvents.length}
+                reportCount={summary?.reports ?? reportVerifyEvents.length}
+                historyCount={summary?.history ?? historyEvents.length}
+                totalCount={summary?.inbox ?? null}
+                hasMore={pagedViews.inbox.hasMore}
+                isLoadingMore={pagedViews.inbox.isLoadingMore}
+                onLoadMore={() => void fetchPagedView("inbox", { append: true })}
               />
             )}
 
@@ -515,6 +826,28 @@ function HodDeskInner() {
                   setRevisionRemarks("");
                   setRevisionError(null);
                 }}
+                onReportFilterChange={(filter) => {
+                  if (
+                    filter === "completed" &&
+                    !pagedViewsRef.current.reports_completed.loaded
+                  ) {
+                    void fetchPagedView("reports_completed", { append: false });
+                  }
+                }}
+                totalPendingCount={summary?.reports ?? null}
+                totalCompletedCount={summary?.reportsCompleted ?? null}
+                hasMorePending={pagedViews.reports.hasMore}
+                isLoadingMorePending={pagedViews.reports.isLoadingMore}
+                onLoadMorePending={() =>
+                  void fetchPagedView("reports", { append: true })
+                }
+                hasMoreCompleted={pagedViews.reports_completed.hasMore}
+                isLoadingMoreCompleted={
+                  pagedViews.reports_completed.isLoadingMore
+                }
+                onLoadMoreCompleted={() =>
+                  void fetchPagedView("reports_completed", { append: true })
+                }
               />
             )}
 
@@ -522,6 +855,16 @@ function HodDeskInner() {
               <HodHistoryView
                 historyEvents={historyEvents}
                 onSelectEvent={handleOpenEventDetail}
+                searchQuery={historySearch}
+                onSearchChange={handleHistorySearchChange}
+                statusFilter={historyStatusFilter}
+                onStatusFilterChange={setHistoryStatusFilter}
+                totalCount={summary?.history ?? null}
+                hasMore={pagedViews.history.hasMore}
+                isLoadingMore={pagedViews.history.isLoadingMore}
+                onLoadMore={() =>
+                  void fetchPagedView("history", { append: true })
+                }
               />
             )}
 

@@ -9,6 +9,7 @@ import {
   Eye,
   FileCheck2,
   IndianRupee,
+  Loader2,
   MapPin,
   RefreshCw,
   Users,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
 import { CategoryBadge } from "@/features/events";
+import { Button } from "@/components/ui/button";
 
 interface HodInboxViewProps {
   pendingEvents: CampusEvent[];
@@ -29,6 +31,10 @@ interface HodInboxViewProps {
   onNavigateHistory: () => void;
   reportCount: number;
   historyCount: number;
+  totalCount?: number | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 export function formatStage2StatusLabel(status: string): string {
@@ -58,6 +64,10 @@ export function HodInboxView({
   onNavigateHistory,
   reportCount,
   historyCount,
+  totalCount = null,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: HodInboxViewProps) {
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto overflow-x-hidden bg-white">
@@ -72,7 +82,7 @@ export function HodInboxView({
             aria-atomic="true"
             className="text-[11px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 font-medium tabular-nums border border-zinc-200/60 shrink-0"
           >
-            {pendingEvents.length} pending
+            {totalCount ?? pendingEvents.length} pending
           </span>
         </div>
 
@@ -229,6 +239,31 @@ export function HodInboxView({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {(hasMore || (totalCount !== null && totalCount > pendingEvents.length)) && (
+        <div className="px-4 py-3.5 sm:px-6 border-t border-zinc-100 bg-white flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
+          <span className="text-xs text-zinc-500 tabular-nums">
+            {totalCount !== null
+              ? `Showing ${pendingEvents.length} of ${totalCount}`
+              : `Showing ${pendingEvents.length} loaded`}
+          </span>
+          {hasMore && onLoadMore && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onLoadMore}
+              disabled={isLoadingMore}
+              leftIcon={
+                isLoadingMore ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : undefined
+              }
+            >
+              {isLoadingMore ? "Loading…" : "Load more"}
+            </Button>
+          )}
         </div>
       )}
     </div>

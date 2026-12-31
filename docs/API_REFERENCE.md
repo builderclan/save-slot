@@ -106,6 +106,8 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 
 *Accessible to the department's `hod_user_id`, or `acting_hod_user_id` while `is_acting_hod_active = true`.*
 
+- `GET /api/hod/summary`: Returns exact scoped HOD/Acting HOD counts (`inbox`, `reports`, `reportsCompleted`, `history`, `departments`, and per-department `byEntity` totals) with `Cache-Control: private, no-store`.
+- `GET /api/hod/events`: Keyset cursor-paginated HOD events list (`(start_time, id)` cursor, `Cache-Control: private, no-store`). Supports `view` (`inbox | reports | reports_completed | history`, default `inbox`), `status` (`all | active | completed | declined`, for `view=history`), `search`, `sortDir` (`asc | desc`; defaults to `asc` for `inbox`, `desc` otherwise), `limit` (default `20`, max `100`), and `cursor`. Hydrates `stage2_approvals` only for the returned page.
 - `GET /api/hod/queue`: Dept & Joint events in `pending_stage2` or `pending_report_verification` needing this department's action.
 - `POST /api/hod/events/[id]/approve` & `POST /api/hod/events/[id]/reject`: Records sign-off on `event_stage2_approvals` + `event_approvals`; advances to `pending_executive` only when every required co-host has approved.
 - `PATCH /api/hod/events/[id]/report/verify`: Quick-verifies closure report (locks `completed` once all participating hosts verify) or returns it for revision (`request_revision`).
