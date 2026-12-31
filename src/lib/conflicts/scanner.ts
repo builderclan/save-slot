@@ -389,14 +389,13 @@ export function findSafeSlots(input: FindSafeSlotsInput): SafeSlotSuggestion[] {
     !hasAudienceConflict &&
     isSlotCompliant(requestedStart, requestedEnd)
   ) {
-    const altLimit = safeSlots.length === 0 ? 2 : 2;
     const alts = rankAlternativeVenues(
       targetVenue,
       activeVenues,
       windowBookings,
       requestedStart,
       requestedEnd,
-    ).slice(0, altLimit);
+    ).slice(0, 2);
 
     for (const altV of alts) {
       safeSlots.push({

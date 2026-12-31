@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
 import { venues, events } from "@/db/schema";
 import { formatVenue } from "@/db/adapters";

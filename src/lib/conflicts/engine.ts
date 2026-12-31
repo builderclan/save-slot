@@ -31,7 +31,6 @@ import {
 import {
   doAudiencesOverlap,
   getOverlappingAudience,
-  getPotentiallyOverlappingCohorts,
   resolveEventAudience,
 } from "./audience";
 import {
@@ -47,7 +46,6 @@ export {
   ACTIVE_BOOKING_STATUSES,
   doAudiencesOverlap,
   getOverlappingAudience,
-  getPotentiallyOverlappingCohorts,
 };
 
 export interface SchedulingPolicy {
