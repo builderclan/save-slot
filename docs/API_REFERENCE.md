@@ -115,6 +115,8 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 
 *Accessible to users assigned as `fic` on the community in `community_members`.*
 
+- `GET /api/fic/summary`: Returns exact scoped FIC counts (`inbox`, `reports`, `reportsCompleted`, `history`, `communities`, and per-community `byEntity` totals) with `Cache-Control: private, no-store`.
+- `GET /api/fic/events`: Keyset cursor-paginated FIC events list (`(start_time, id)` cursor, `Cache-Control: private, no-store`). Supports `view` (`inbox | reports | reports_completed | history`, default `inbox`), `status` (`all | active | completed | declined`, for `view=history`), `search`, `sortDir` (`asc | desc`; defaults to `asc` for `inbox`, `desc` otherwise), `limit` (default `20`, max `100`), and `cursor`. Hydrates `stage2_approvals` only for the returned page.
 - `GET /api/fic/queue`: Assigned Community & Joint events awaiting Stage 2 approval or closure report verification.
 - `POST /api/fic/events/[id]/approve`, `POST /api/fic/events/[id]/reject`, `PATCH /api/fic/events/[id]/report/verify`.
 
