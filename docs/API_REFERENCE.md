@@ -146,7 +146,7 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 
 ## 7. Admin IT & Operations (`/api/admin/*`)
 
-*Requires `admin` (read endpoints also allow `principal`/`vice_principal` where noted). Legacy `DELETE /api/admin/events/[id]` requires `admin`; `POST /api/admin/events/[id]/status` delegates to executive approval (`principal`/`vice_principal`).*
+*Requires `admin` (read endpoints also allow `principal`/`vice_principal` where noted). Legacy `DELETE /api/admin/events/[id]` requires `admin`.*
 
 - `GET /api/admin/summary`: Returns compact system overview counts (`departments`, `communities`, `users`, `venues`, `events` buckets, and `settings` campus hours) for `admin` and `principal` callers (`Cache-Control: private, no-store`).
 - `GET /api/admin/events/summary`: Returns exact event bucket counts (`total`, `activePublished`, `upcoming`, `happening`, `archived`, `pending`, `needsReschedule`, `other`) using the shared archive rule (`completed`, `cancelled`, `rejected`, or `published` with `end_time <= NOW()`).
@@ -155,7 +155,7 @@ Submits the post-event NAAC/NBA closure report (`event_reports` + confirmed `eve
 - `GET / POST /api/admin/departments` & `GET / PATCH / DELETE /api/admin/departments/[id]`: Manage departments (`CSE`, `ECE`, `EEE`, `AI`, `ME`, `CE`), assign `hod_user_id` & `acting_hod_user_id`, and emergency `is_acting_hod_active` toggle. `GET /api/admin/departments` includes grouped active `team_count` per department and supports opt-in cursor pagination (`limit` max `100`, `cursor`, `search` → `{ departments, nextCursor, hasMore }`); `GET /api/admin/departments/[id]` returns the department, active `teamMembers`, bounded `users` (limit 20 + `hasMoreUsers`), and recent `events` (limit 15).
 - `GET / POST / DELETE /api/admin/departments/[id]/members`: List, add/reactivate (`coordinator` | `staff`), and remove `department_members` for that department (accessible to `admin`, `principal`, `vice_principal`, and the scoped `hod` / acting HOD). Only `coordinator` members (plus HOD/Acting HOD and executives) can propose or manage department events; `staff` members have read-only access in `/lead`.
 - `GET / POST /api/admin/communities`, `GET / PATCH / DELETE /api/admin/communities/[id]`, & `POST / DELETE /api/admin/communities/[id]/members`: Manage Internal/External communities (`scope`, `code`) and link `lead` / `fic` users. `GET /api/admin/communities` supports opt-in cursor pagination (`limit` max `100`, `cursor`, `scope`, `search` → `{ communities, nextCursor, hasMore }`); `GET /api/admin/communities/[id]` returns the community along with bounded `members` (limit 30 + `hasMoreMembers`) and recent `events` (limit 15).
-- `GET / POST / PATCH /api/admin/venues` & `PATCH / DELETE /api/admin/venues/[id]`: Campus venue CRUD.
+- `GET / POST /api/admin/venues` & `PATCH / DELETE /api/admin/venues/[id]`: Campus venue CRUD.
 - `GET / POST /api/admin/users` & `GET / PATCH / DELETE /api/admin/users/[id]`: Create and manage staff/lead/approver accounts (`role`, `department_id`, `designation`). `GET /api/admin/users` supports opt-in cursor pagination (`limit` max `100`, `cursor`, `role`, `search` → `{ users, nextCursor, hasMore }`).
 
 ---
