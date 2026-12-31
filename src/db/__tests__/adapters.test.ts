@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { formatCampusEvent, formatCommunity, type DrizzleEventRow } from "../adapters";
+import {
+  formatCampusEvent,
+  formatCommunity,
+  formatPublicCampusEvent,
+  type DrizzleEventRow,
+} from "../adapters";
 
 describe("formatCampusEvent adapter", () => {
   it("maps creator and community lead_name accurately", () => {
@@ -157,5 +162,28 @@ describe("formatCommunity adapter", () => {
     expect(formatted.lead_name).toBe("Alex Chen");
     expect(formatted.lead_email).toBe("alex@aisat.ac.in");
     expect(formatted.fic_names).toEqual(["Prof. Arun Kumar", "Prof. Deepa George"]);
+  });
+});
+
+describe("formatPublicCampusEvent adapter", () => {
+  it("strips virtual_link and internal governance fields", () => {
+    const publicEvent = formatPublicCampusEvent({
+      id: "ev-public",
+      originType: "community",
+      title: "Online Seminar",
+      slug: "online-seminar",
+      description: "Public webinar",
+      category: "Tech",
+      startTime: new Date("2026-10-25T14:00:00Z"),
+      endTime: new Date("2026-10-25T15:00:00Z"),
+      locationName: "Online",
+      isVirtual: true,
+      virtualLink: "https://meet.example.com/secret-room",
+      status: "published",
+      estimatedBudget: 5000,
+    } as DrizzleEventRow);
+
+    expect(publicEvent.virtual_link).toBeUndefined();
+    expect(publicEvent.estimated_budget).toBeUndefined();
   });
 });
