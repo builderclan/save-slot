@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { GET, POST, PATCH } from "../route";
+import { GET, POST } from "../route";
 
 vi.mock("@/server/auth", () => ({
   getCurrentUser: vi.fn(),
@@ -13,10 +13,6 @@ const {
   mockInsert,
   mockInsertValues,
   mockInsertReturning,
-  mockUpdate,
-  mockUpdateSet,
-  mockUpdateWhere,
-  mockUpdateReturning,
 } = vi.hoisted(() => {
   const mockSelectOrderBy = vi.fn();
   const mockSelectWhere = vi.fn();
@@ -27,21 +23,12 @@ const {
   const mockInsertValues = vi.fn();
   const mockInsert = vi.fn();
 
-  const mockUpdateReturning = vi.fn();
-  const mockUpdateWhere = vi.fn();
-  const mockUpdateSet = vi.fn();
-  const mockUpdate = vi.fn();
-
   mockSelectWhere.mockReturnValue({ orderBy: mockSelectOrderBy });
   mockSelectFrom.mockReturnValue({ where: mockSelectWhere, orderBy: mockSelectOrderBy });
   mockSelect.mockReturnValue({ from: mockSelectFrom });
 
   mockInsertValues.mockReturnValue({ returning: mockInsertReturning });
   mockInsert.mockReturnValue({ values: mockInsertValues });
-
-  mockUpdateWhere.mockReturnValue({ returning: mockUpdateReturning });
-  mockUpdateSet.mockReturnValue({ where: mockUpdateWhere });
-  mockUpdate.mockReturnValue({ set: mockUpdateSet });
 
   return {
     mockSelect,
@@ -51,10 +38,6 @@ const {
     mockInsert,
     mockInsertValues,
     mockInsertReturning,
-    mockUpdate,
-    mockUpdateSet,
-    mockUpdateWhere,
-    mockUpdateReturning,
   };
 });
 
@@ -62,7 +45,6 @@ vi.mock("@/lib/db", () => {
   const mockDbClient = {
     select: mockSelect,
     insert: mockInsert,
-    update: mockUpdate,
   };
 
   return {
@@ -127,9 +109,6 @@ describe("Admin Venues API (/api/admin/venues)", () => {
     mockSelect.mockReturnValue({ from: mockSelectFrom });
     mockInsertValues.mockReturnValue({ returning: mockInsertReturning });
     mockInsert.mockReturnValue({ values: mockInsertValues });
-    mockUpdateWhere.mockReturnValue({ returning: mockUpdateReturning });
-    mockUpdateSet.mockReturnValue({ where: mockUpdateWhere });
-    mockUpdate.mockReturnValue({ set: mockUpdateSet });
   });
 
   describe("GET /api/admin/venues", () => {
@@ -214,72 +193,6 @@ describe("Admin Venues API (/api/admin/venues)", () => {
       expect(data.venue.name).toBe("Seminar Hall B");
       expect(data.venue.capacity).toBe(150);
       expect(data.venue.is_active).toBe(true);
-    });
-  });
-
-  describe("PATCH /api/admin/venues (Active Status Toggle)", () => {
-    it("returns 400 Bad Request when id is invalid UUID", async () => {
-      mockGetCurrentUser.mockResolvedValueOnce(adminSession);
-
-      const req = new Request("http://localhost/api/admin/venues", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: "invalid-uuid", is_active: false }),
-      });
-
-      const res = await PATCH(req);
-      expect(res.status).toBe(400);
-      const data = await res.json();
-      expect(data.error).toContain("Invalid venue ID");
-    });
-
-    it("returns 404 when venue does not exist", async () => {
-      mockGetCurrentUser.mockResolvedValueOnce(adminSession);
-      mockUpdateReturning.mockResolvedValueOnce([]);
-
-      const req = new Request("http://localhost/api/admin/venues", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: "a1b2c3d4-e5f6-4890-a123-ef1234567890",
-          is_active: false,
-        }),
-      });
-
-      const res = await PATCH(req);
-      expect(res.status).toBe(404);
-      const data = await res.json();
-      expect(data.error).toContain("Venue not found");
-    });
-
-    it("toggles venue active status successfully", async () => {
-      mockGetCurrentUser.mockResolvedValueOnce(adminSession);
-
-      const updatedVenue = {
-        id: "a1b2c3d4-e5f6-4890-a123-ef1234567890",
-        campusId: "campus-uuid-1",
-        name: "Turing Auditorium",
-        building: "CS",
-        capacity: 250,
-        isActive: false,
-      };
-
-      mockUpdateReturning.mockResolvedValueOnce([updatedVenue]);
-
-      const req = new Request("http://localhost/api/admin/venues", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: "a1b2c3d4-e5f6-4890-a123-ef1234567890",
-          is_active: false,
-        }),
-      });
-
-      const res = await PATCH(req);
-      expect(res.status).toBe(200);
-      const data = await res.json();
-      expect(data.success).toBe(true);
-      expect(data.venue.is_active).toBe(false);
     });
   });
 });

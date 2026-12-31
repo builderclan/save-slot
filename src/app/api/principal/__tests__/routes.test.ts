@@ -67,6 +67,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { POST as approvePost } from "../events/[id]/approve/route";
+import { POST as rejectPost } from "../events/[id]/reject/route";
 import { POST as collegeEventsPost } from "../college-events/route";
 import { PATCH as emergencyTogglePatch } from "../departments/[id]/acting-hod/route";
 import { getCurrentUser, type AuthSession } from "@/server/auth";
@@ -345,5 +346,156 @@ describe("Executive Desk API Routes (/api/principal/*)", () => {
       { params: badParams }
     );
     expect(toggleRes.status).toBe(400);
+  });
+
+  it("allows vice_principal to approve events and propagates 404/409/403 correctly", async () => {
+    const eventId = "77777777-7777-4777-a777-777777777777";
+
+    // Vice Principal allowed
+    mockGetCurrentUser.mockResolvedValueOnce(
+      makePrincipalSession({
+        profile: {
+          id: "vp-1",
+          email: "vp@aisat.ac.in",
+          full_name: "Vice Principal",
+          role: "vice_principal",
+        },
+        userId: "vp-1",
+        email: "vp@aisat.ac.in",
+        isPrincipal: true,
+        isVicePrincipal: true,
+      })
+    );
+    mockDecideExecutive.mockResolvedValueOnce({
+      ok: true,
+      data: { referenceNumber: "AISAT/2026-27/CSE/002" },
+    } as never);
+    const vpRes = await approvePost(
+      new Request(`http://localhost/api/principal/events/${eventId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(vpRes.status).toBe(200);
+
+    // Non-executive (admin / staff) forbidden
+    mockGetCurrentUser.mockResolvedValueOnce(
+      makePrincipalSession({ isPrincipal: false, isVicePrincipal: false, isAdmin: true })
+    );
+    const adminRes = await approvePost(
+      new Request(`http://localhost/api/principal/events/${eventId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(adminRes.status).toBe(403);
+
+    // Missing event -> 404
+    mockGetCurrentUser.mockResolvedValueOnce(makePrincipalSession());
+    mockDecideExecutive.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      error: "Event not found",
+    });
+    const notFoundRes = await approvePost(
+      new Request(`http://localhost/api/principal/events/${eventId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(notFoundRes.status).toBe(404);
+
+    // Venue/concurrent clash -> 409
+    mockGetCurrentUser.mockResolvedValueOnce(makePrincipalSession());
+    mockDecideExecutive.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      error: "Venue slot was concurrently booked.",
+    });
+    const conflictRes = await approvePost(
+      new Request(`http://localhost/api/principal/events/${eventId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(conflictRes.status).toBe(409);
+  });
+
+  it("validates and handles POST /api/principal/events/[id]/reject", async () => {
+    const eventId = "77777777-7777-4777-a777-777777777777";
+
+    // Non-executive -> 403
+    mockGetCurrentUser.mockResolvedValueOnce(
+      makePrincipalSession({ isPrincipal: false, isVicePrincipal: false, isStaff: true })
+    );
+    const forbiddenRes = await rejectPost(
+      new Request(`http://localhost/api/principal/events/${eventId}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rejectionReason: "Venue booked for exams" }),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(forbiddenRes.status).toBe(403);
+
+    // Too-short rejection reason -> 400
+    mockGetCurrentUser.mockResolvedValueOnce(makePrincipalSession());
+    const badReasonRes = await rejectPost(
+      new Request(`http://localhost/api/principal/events/${eventId}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rejectionReason: "No" }),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(badReasonRes.status).toBe(400);
+
+    // Missing event -> 404
+    mockGetCurrentUser.mockResolvedValueOnce(makePrincipalSession());
+    mockDecideExecutive.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      error: "Event not found",
+    });
+    const notFoundRes = await rejectPost(
+      new Request(`http://localhost/api/principal/events/${eventId}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rejectionReason: "Venue booked for exams" }),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(notFoundRes.status).toBe(404);
+
+    // Valid rejection -> 200
+    mockGetCurrentUser.mockResolvedValueOnce(makePrincipalSession());
+    mockDecideExecutive.mockResolvedValueOnce({
+      ok: true,
+      data: { id: eventId, status: "rejected" },
+    } as never);
+    const okRes = await rejectPost(
+      new Request(`http://localhost/api/principal/events/${eventId}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rejectionReason: "Venue booked for exams" }),
+      }),
+      { params: Promise.resolve({ id: eventId }) }
+    );
+    expect(okRes.status).toBe(200);
+    expect(mockDecideExecutive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId,
+        decision: "reject",
+        remarks: "Venue booked for exams",
+      })
+    );
   });
 });
