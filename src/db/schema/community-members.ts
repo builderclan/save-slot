@@ -1,4 +1,5 @@
-import { pgTable, uuid, varchar, timestamp, unique } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, timestamp, unique, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { communities } from "./communities";
 import { users } from "./users";
 
@@ -21,6 +22,9 @@ export const communityMembers = pgTable(
       table.communityId,
       table.userId,
     ),
+    index("idx_community_members_user_id_active")
+      .on(table.userId)
+      .where(sql`${table.status} = 'active'`),
   ],
 );
 

@@ -9,6 +9,7 @@ import {
   timestamp,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { communities } from "./communities";
 import { departments } from "./departments";
 import { venues } from "./venues";
@@ -101,6 +102,15 @@ export const events = pgTable(
     index("idx_events_target_audience").using("gin", table.targetAudience),
     index("idx_events_audience").using("gin", table.audience),
     index("idx_events_ref_num").on(table.referenceNumber),
+    index("idx_events_created_by")
+      .on(table.createdBy)
+      .where(sql`${table.createdBy} IS NOT NULL`),
+    index("idx_events_coordinator_id")
+      .on(table.coordinatorId)
+      .where(sql`${table.coordinatorId} IS NOT NULL`),
+    index("idx_events_department_id")
+      .on(table.departmentId)
+      .where(sql`${table.departmentId} IS NOT NULL`),
   ],
 );
 
