@@ -14,6 +14,7 @@ import { CampusEvent, EventCategory } from "@/types/database";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { adminApi } from "@/features/admin/api";
+import { mergeById } from "@/lib/collections";
 import type { AdminEventSummary } from "../utils/event-archive";
 import { AdminRefreshButton } from "./admin-refresh-button";
 import { AdminEventsList } from "./admin-events-list";
@@ -62,11 +63,6 @@ const EMPTY_BUCKET: PageBucket = {
   hasMore: false,
   isLoadingMore: false,
 };
-
-function appendUnique(prev: CampusEvent[], next: CampusEvent[]): CampusEvent[] {
-  const seen = new Set(prev.map((e) => e.id));
-  return [...prev, ...next.filter((e) => !seen.has(e.id))];
-}
 
 export function AdminEventsView({
   eventSummary = null,
@@ -257,7 +253,7 @@ export function AdminEventsView({
       });
       if (requestIdRef.current !== reqId) return;
       setBucket((prev) => ({
-        events: appendUnique(prev.events, res.events || []),
+        events: mergeById(prev.events, res.events || []),
         nextCursor: res.nextCursor || null,
         hasMore: Boolean(res.hasMore),
         isLoadingMore: false,

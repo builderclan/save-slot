@@ -10,6 +10,7 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
 import { communities } from "./communities";
 import { departments } from "./departments";
 import { venues } from "./venues";
@@ -58,7 +59,7 @@ export const events = pgTable(
     tags: text("tags").array().default([]),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
     endTime: timestamp("end_time", { withTimezone: true }).notNull(),
-    timezone: varchar("timezone", { length: 50 }).default("Asia/Kolkata"),
+    timezone: varchar("timezone", { length: 50 }).default(DEFAULT_CAMPUS_TIMEZONE),
     locationName: varchar("location_name", { length: 255 }).notNull(),
     isVirtual: boolean("is_virtual").default(false),
     virtualLink: text("virtual_link"),

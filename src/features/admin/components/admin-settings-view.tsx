@@ -63,6 +63,8 @@ function getPreviewAcademicYear(startMonth: number): string {
   return `${startYear}-${endShort}`;
 }
 
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
+
 function getSettingsBaseline(s: CollegeSettings | null) {
   return {
     collegeName: s?.college_name || "",
@@ -70,7 +72,7 @@ function getSettingsBaseline(s: CollegeSettings | null) {
     letterheadSubtitle: s?.letterhead_subtitle || "",
     logoUrl: s?.logo_url || "",
     academicYearStartMonth: String(s?.academic_year_start_month || 7),
-    timezone: s?.timezone || "Asia/Kolkata",
+    timezone: s?.timezone || DEFAULT_CAMPUS_TIMEZONE,
     allowSundays: s?.allow_sundays ?? false,
     campusOpenTime:
       s?.campus_open_time === undefined ? "08:00" : s.campus_open_time ?? "",
@@ -90,7 +92,7 @@ export function AdminSettingsView({
   const [logoUrl, setLogoUrl] = useState("");
   const [logoLoadError, setLogoLoadError] = useState(false);
   const [academicYearStartMonth, setAcademicYearStartMonth] = useState("7");
-  const [timezone, setTimezone] = useState("Asia/Kolkata");
+  const [timezone, setTimezone] = useState(DEFAULT_CAMPUS_TIMEZONE);
   const [allowSundays, setAllowSundays] = useState(false);
   const [campusOpenTime, setCampusOpenTime] = useState("08:00");
   const [campusCloseTime, setCampusCloseTime] = useState("18:00");

@@ -8,8 +8,8 @@ import {
   eachDayOfInterval,
   isSameDay,
   isToday,
-  parseISO,
 } from "date-fns";
+import { toDate } from "../utils";
 import { MapPin, Clock, Calendar as CalendarIcon } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { CATEGORY_STYLES, CategoryBadge } from "./category-badge";
@@ -20,10 +20,6 @@ interface WeekViewProps {
   onSelectEvent: (event: CampusEvent) => void;
   currentDate?: Date;
   onDateChange?: (date: Date) => void;
-}
-
-function toDate(val: string | Date): Date {
-  return typeof val === "string" ? parseISO(val) : new Date(val);
 }
 
 export function WeekView({

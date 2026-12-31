@@ -1,4 +1,6 @@
-export const DEFAULT_CAMPUS_TIMEZONE = "Asia/Kolkata";
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
+
+export { DEFAULT_CAMPUS_TIMEZONE };
 
 export const DEFAULT_SCHEDULING_POLICY = {
   timezone: DEFAULT_CAMPUS_TIMEZONE,

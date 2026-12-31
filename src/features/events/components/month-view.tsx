@@ -11,8 +11,8 @@ import {
   isSameMonth,
   isSameDay,
   isToday,
-  parseISO,
 } from "date-fns";
+import { toDate } from "../utils";
 import { X, Calendar as CalendarIcon, Clock, MapPin } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { CATEGORY_STYLES, CategoryBadge } from "./category-badge";
@@ -23,10 +23,6 @@ interface MonthViewProps {
   onSelectEvent: (event: CampusEvent) => void;
   currentDate?: Date;
   onDateChange?: (date: Date) => void;
-}
-
-function toDate(val: string | Date): Date {
-  return typeof val === "string" ? parseISO(val) : new Date(val);
 }
 
 export function MonthView({

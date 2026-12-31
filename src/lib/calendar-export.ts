@@ -92,6 +92,8 @@ export interface IcsFeedEvent {
   venue?: { name: string; building?: string | null } | null;
 }
 
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
+
 /**
  * Builds an RFC 5545 iCalendar subscription feed for one or more public events.
  */
@@ -102,7 +104,7 @@ export function buildIcsFeed(
   const calendarName = (
     options.calendarName || `${campusConfig.shortName} Campus Calendar`
   ).replace(/[\r\n]/g, " ");
-  const timezone = (options.timezone || campusConfig.timezone || "Asia/Kolkata").replace(
+  const timezone = (options.timezone || campusConfig.timezone || DEFAULT_CAMPUS_TIMEZONE).replace(
     /[\r\n]/g,
     ""
   );

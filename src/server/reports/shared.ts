@@ -99,6 +99,8 @@ export interface PublicVerifyPayload {
   }>;
 }
 
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
+
 export function defaultCollegeSettings(): CollegeSettings {
   return {
     id: 1,
@@ -107,6 +109,6 @@ export function defaultCollegeSettings(): CollegeSettings {
     letterhead_subtitle: "Affiliated to APJ Abdul Kalam Technological University",
     logo_url: null,
     academic_year_start_month: 7,
-    timezone: "Asia/Kolkata",
+    timezone: DEFAULT_CAMPUS_TIMEZONE,
   };
 }

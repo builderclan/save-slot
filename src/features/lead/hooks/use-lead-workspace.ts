@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { parseISO } from "date-fns";
 import type {
   CampusEvent,
@@ -14,28 +14,12 @@ import {
   type OverdueReportNotice,
   type WorkspaceEventCounts,
 } from "@/features/events/api";
-
-const DEFAULT_PAGE_LIMIT = 20;
-
-function mergeById(existing: CampusEvent[], incoming: CampusEvent[]): CampusEvent[] {
-  const indexById = new Map<string, number>();
-  const merged = [...existing];
-  for (let i = 0; i < merged.length; i += 1) {
-    indexById.set(merged[i].id, i);
-  }
-  for (const item of incoming) {
-    const existingIdx = indexById.get(item.id);
-    if (existingIdx !== undefined) {
-      merged[existingIdx] = item;
-    } else {
-      indexById.set(item.id, merged.length);
-      merged.push(item);
-    }
-  }
-  return merged;
-}
 import { venuesApi } from "@/features/venues/api";
 import { useAuth, type AuthUser } from "@/context/auth-context";
+import { mergeById } from "@/lib/collections";
+import { usePendingSearchParams } from "@/hooks/use-pending-search-params";
+
+const DEFAULT_PAGE_LIMIT = 20;
 
 export type LeadStatusFilter =
   | "all"
@@ -219,7 +203,7 @@ export function filterWorkspaceCommunityEvents(
 
 export function useLeadWorkspace() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, updateUrlParams } = usePendingSearchParams("/lead");
   const { user, loading: authLoading } = useAuth();
 
   const [events, setEvents] = useState<CampusEvent[]>([]);
@@ -300,7 +284,6 @@ export function useLeadWorkspace() {
 
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingParamsRef = useRef<URLSearchParams | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
 
   const canAccessWorkspace = Boolean(
@@ -337,10 +320,6 @@ export function useLeadWorkspace() {
     };
   }, []);
 
-  useEffect(() => {
-    pendingParamsRef.current = new URLSearchParams(searchParams.toString());
-  }, [searchParams]);
-
   // Advance `now` when the next unreported published event finishes so Report due updates live
   const loadEventsRef = useRef<() => Promise<boolean>>(async () => false);
   useEffect(() => {
@@ -360,34 +339,6 @@ export function useLeadWorkspace() {
     }, delay);
     return () => clearTimeout(timer);
   }, [events, now]);
-
-  const updateUrlParams = useCallback(
-    (
-      updates: Record<string, string | null>,
-      mode: "push" | "replace" = "replace",
-    ) => {
-      const base =
-        pendingParamsRef.current ??
-        new URLSearchParams(searchParams.toString());
-      const params = new URLSearchParams(base.toString());
-      for (const [key, value] of Object.entries(updates)) {
-        if (!value) {
-          params.delete(key);
-        } else {
-          params.set(key, value);
-        }
-      }
-      pendingParamsRef.current = params;
-      const qs = params.toString();
-      const target = qs ? `/lead?${qs}` : "/lead";
-      if (mode === "push") {
-        router.push(target, { scroll: false });
-      } else {
-        router.replace(target, { scroll: false });
-      }
-    },
-    [router, searchParams],
-  );
 
   useEffect(() => {
     if (!authLoading && (!user || !canAccessWorkspace)) {
