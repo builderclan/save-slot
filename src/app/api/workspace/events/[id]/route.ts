@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
+import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
-import { eventMentors, eventStage2Approvals, events } from "@/db/schema";
+import {
+  communityMembers,
+  eventApprovals,
+  eventMentors,
+  eventStage2Approvals,
+  events,
+} from "@/db/schema";
 import { formatCampusEvent } from "@/db/adapters";
 import { isValidUuid, WorkspaceEventSchema } from "@/lib/validations";
 import { validateAudienceDepartments } from "@/lib/validations/validate-audience";
@@ -22,6 +29,7 @@ import {
   getStage2NotificationUserIds,
 } from "@/server/notifications";
 import {
+  canAccessWorkspaceEvent,
   canManageHostOrigin,
   canManageWorkspaceEvent,
   hasWorkspaceAccess,
@@ -41,6 +49,116 @@ const DELETABLE_STATUSES = [
   "needs_reschedule",
   "pending_stage2",
 ] as const;
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const session = await getCurrentUser();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Unauthorized access" },
+        { status: 401, headers: PRIVATE_NO_STORE_HEADERS },
+      );
+    }
+    if (!hasWorkspaceAccess(session)) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403, headers: PRIVATE_NO_STORE_HEADERS },
+      );
+    }
+
+    const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json(
+        { error: "Invalid event ID" },
+        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
+      );
+    }
+
+    const row = await withDbRetry((client) =>
+      client.query.events.findFirst({
+        where: eq(events.id, id),
+        with: {
+          community: {
+            columns: {
+              id: true,
+              name: true,
+              slug: true,
+              code: true,
+              scope: true,
+              category: true,
+            },
+            with: {
+              members: {
+                where: eq(communityMembers.role, "lead"),
+                with: {
+                  user: {
+                    columns: { id: true, fullName: true, email: true },
+                  },
+                },
+              },
+            },
+          },
+          department: {
+            columns: {
+              id: true,
+              name: true,
+              code: true,
+              isActingHodActive: true,
+              isActive: true,
+            },
+          },
+          venue: {
+            columns: { id: true, name: true, building: true, capacity: true },
+          },
+          creator: {
+            columns: { id: true, fullName: true, email: true, role: true },
+          },
+          reviewer: {
+            columns: { id: true, fullName: true, email: true, role: true },
+          },
+          stage2Approvals: {
+            with: {
+              department: { columns: { id: true, name: true, code: true } },
+              community: { columns: { id: true, name: true, code: true } },
+            },
+          },
+          approvals: {
+            orderBy: [asc(eventApprovals.createdAt)],
+          },
+          mentors: true,
+          report: true,
+        },
+      }),
+    );
+
+    if (!row) {
+      return NextResponse.json(
+        { error: "Event not found" },
+        { status: 404, headers: PRIVATE_NO_STORE_HEADERS },
+      );
+    }
+    if (!canAccessWorkspaceEvent(session, row)) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403, headers: PRIVATE_NO_STORE_HEADERS },
+      );
+    }
+
+    return NextResponse.json(
+      { event: formatCampusEvent(row) },
+      { headers: PRIVATE_NO_STORE_HEADERS },
+    );
+  } catch (err: unknown) {
+    console.error("[GET /api/workspace/events/[id]] Error:", err);
+    return NextResponse.json(
+      { error: "Failed to load event" },
+      { status: 500, headers: PRIVATE_NO_STORE_HEADERS },
+    );
+  }
+}
 
 export async function PUT(
   request: Request,

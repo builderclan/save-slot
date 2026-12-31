@@ -16,6 +16,8 @@ vi.mock("@/server/workspace", () => ({
   canManageHostOrigin: vi.fn(),
   canAccessWorkspaceEvent: vi.fn(() => true),
   fetchWorkspaceEvents: vi.fn(),
+  fetchWorkspaceEventsPage: vi.fn(),
+  getReadableDepartmentIds: vi.fn(() => []),
   slugifyTitle: vi.fn(() => "mock-event-1234"),
   verifyHostEntitiesExist: vi.fn(async () => null),
   validateSubmissionPreconditions: vi.fn(),
@@ -64,6 +66,7 @@ import { getCurrentUser, type AuthSession } from "@/server/auth";
 import {
   canManageHostOrigin,
   fetchWorkspaceEvents,
+  fetchWorkspaceEventsPage,
   validateSubmissionPreconditions,
 } from "@/server/workspace";
 import { getOverdueClosureEvents } from "@/server/reports/overdue";
@@ -73,6 +76,7 @@ import { submitOrResubmitProposalToStage2Tx } from "@/server/workflows";
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
 const mockCanManageHostOrigin = vi.mocked(canManageHostOrigin);
 const mockFetchWorkspaceEvents = vi.mocked(fetchWorkspaceEvents);
+const mockFetchWorkspaceEventsPage = vi.mocked(fetchWorkspaceEventsPage);
 const mockValidatePreconditions = vi.mocked(validateSubmissionPreconditions);
 const mockGetOverdue = vi.mocked(getOverdueClosureEvents);
 const mockAssertSlot = vi.mocked(assertVenueSlotAvailableForTx);
@@ -127,6 +131,54 @@ describe("Workspace Events API (/api/workspace/events)", () => {
     expect(body.events).toEqual([]);
     expect(body.overdueReports).toHaveLength(1);
     expect(body.overdueReports[0].id).toBe("past-1");
+    expect(mockFetchWorkspaceEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it("GET returns 400 on invalid query parameters or malformed cursor", async () => {
+    mockGetCurrentUser.mockResolvedValue(makeStaffSession());
+    expect(
+      (
+        await GET(
+          new Request("http://localhost/api/workspace/events?status=invalid"),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await GET(
+          new Request("http://localhost/api/workspace/events?cursor=bad"),
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it("GET returns paginated events, counts, and cursor when pagination params are passed", async () => {
+    mockGetCurrentUser.mockResolvedValue(makeStaffSession());
+    mockGetOverdue.mockResolvedValue([]);
+    mockFetchWorkspaceEventsPage.mockResolvedValueOnce({
+      rows: [],
+      nextCursor: "next-cur",
+      hasMore: true,
+      counts: {
+        all: 25,
+        action: 2,
+        pending: 5,
+        draft: 3,
+        published: 7,
+        completed: 6,
+        cancelled: 2,
+      },
+    });
+
+    const res = await GET(
+      new Request("http://localhost/api/workspace/events?limit=20&status=pending"),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.hasMore).toBe(true);
+    expect(body.nextCursor).toBe("next-cur");
+    expect(body.counts.all).toBe(25);
+    expect(mockFetchWorkspaceEventsPage).toHaveBeenCalledTimes(1);
   });
 
   it("POST blocks submission with 403 OVERDUE_REPORTS_BLOCK when overdue closure reports exist", async () => {
