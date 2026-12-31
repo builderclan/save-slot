@@ -79,11 +79,24 @@ export interface IcsFeedOptions {
   now?: Date;
 }
 
+export interface IcsFeedEvent {
+  id: string;
+  title: string;
+  description: string;
+  start_time: string;
+  end_time: string;
+  location_name: string;
+  external_registration_url?: string | null;
+  community?: { name: string } | null;
+  department?: { name?: string | null; code?: string | null } | null;
+  venue?: { name: string; building?: string | null } | null;
+}
+
 /**
  * Builds an RFC 5545 iCalendar subscription feed for one or more public events.
  */
 export function buildIcsFeed(
-  events: CampusEvent[],
+  events: IcsFeedEvent[],
   options: IcsFeedOptions = {}
 ): string {
   const calendarName = (

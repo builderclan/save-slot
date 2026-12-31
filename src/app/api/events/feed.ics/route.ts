@@ -4,14 +4,12 @@ import {
   asc,
   eq,
   gte,
-  getTableColumns,
   inArray,
   type SQL,
 } from "drizzle-orm";
 import { withDbRetry } from "@/lib/db";
 import { events, communities, departments, venues } from "@/db/schema";
-import { formatPublicCampusEvent } from "@/db/adapters";
-import { buildIcsFeed } from "@/lib/calendar-export";
+import { buildIcsFeed, type IcsFeedEvent } from "@/lib/calendar-export";
 import { campusConfig } from "@/lib/config/campus";
 import { isValidUuid } from "@/lib/validations";
 
@@ -79,31 +77,23 @@ export async function GET(request: Request) {
     const rows = await withDbRetry((client) =>
       client
         .select({
-          ...getTableColumns(events),
+          id: events.id,
+          title: events.title,
+          description: events.description,
+          startTime: events.startTime,
+          endTime: events.endTime,
+          locationName: events.locationName,
+          externalRegistrationUrl: events.externalRegistrationUrl,
           community: {
-            id: communities.id,
             name: communities.name,
-            slug: communities.slug,
-            code: communities.code,
-            scope: communities.scope,
-            category: communities.category,
-            logoUrl: communities.logoUrl,
           },
           department: {
-            id: departments.id,
             name: departments.name,
             code: departments.code,
-            isActingHodActive: departments.isActingHodActive,
-            isActive: departments.isActive,
           },
           venue: {
-            id: venues.id,
             name: venues.name,
             building: venues.building,
-            capacity: venues.capacity,
-            address: venues.address,
-            notes: venues.notes,
-            isActive: venues.isActive,
           },
         })
         .from(events)
@@ -115,7 +105,31 @@ export async function GET(request: Request) {
         .limit(300)
     );
 
-    const publicEvents = rows.map(formatPublicCampusEvent);
+    const publicEvents: IcsFeedEvent[] = rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      start_time:
+        row.startTime instanceof Date
+          ? row.startTime.toISOString()
+          : String(row.startTime),
+      end_time:
+        row.endTime instanceof Date
+          ? row.endTime.toISOString()
+          : String(row.endTime),
+      location_name: row.locationName,
+      external_registration_url: row.externalRegistrationUrl,
+      community: row.community?.name
+        ? { name: row.community.name }
+        : undefined,
+      department:
+        row.department?.name || row.department?.code
+          ? { name: row.department.name, code: row.department.code }
+          : undefined,
+      venue: row.venue?.name
+        ? { name: row.venue.name, building: row.venue.building }
+        : undefined,
+    }));
     const labelParts = [campusConfig.shortName];
     if (departmentId && departmentId !== "all" && publicEvents[0]?.department?.code) {
       labelParts.push(publicEvents[0].department.code);

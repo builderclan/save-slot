@@ -3,6 +3,7 @@ import {
   collegeSettings,
   communities,
   departments,
+  eventReports,
   events,
   venues,
 } from "@/db/schema";
@@ -252,23 +253,40 @@ export async function getSummaryRegister(
     }
 
     const [eventRows, distinctYearRows] = await Promise.all([
-      client.query.events.findMany({
-        ...(conditions.length > 0 ? { where: and(...conditions) } : {}),
-        orderBy: [desc(events.startTime)],
-        limit: 500,
-        with: {
-          community: {
-            columns: { id: true, name: true, code: true, scope: true },
-          },
-          department: {
-            columns: { id: true, name: true, code: true },
-          },
-          venue: {
-            columns: { id: true, name: true, building: true },
-          },
-          report: true,
-        },
-      }),
+      client
+        .select({
+          id: events.id,
+          referenceNumber: events.referenceNumber,
+          academicYear: events.academicYear,
+          title: events.title,
+          originType: events.originType,
+          category: events.category,
+          locationName: events.locationName,
+          startTime: events.startTime,
+          endTime: events.endTime,
+          status: events.status,
+          estimatedBudget: events.estimatedBudget,
+          fundingSource: events.fundingSource,
+          communityName: communities.name,
+          communityCode: communities.code,
+          communityScope: communities.scope,
+          departmentName: departments.name,
+          departmentCode: departments.code,
+          venueName: venues.name,
+          reportActualFundUsed: eventReports.actualFundUsed,
+          reportFundingSource: eventReports.fundingSource,
+          reportStudentCount: eventReports.studentCount,
+          reportFacultyCount: eventReports.facultyCount,
+          reportExternalCount: eventReports.externalCount,
+        })
+        .from(events)
+        .leftJoin(communities, eq(communities.id, events.communityId))
+        .leftJoin(departments, eq(departments.id, events.departmentId))
+        .leftJoin(venues, eq(venues.id, events.venueId))
+        .leftJoin(eventReports, eq(eventReports.eventId, events.id))
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(desc(events.startTime))
+        .limit(500),
       client
         .selectDistinct({ academicYear: events.academicYear })
         .from(events)
@@ -276,21 +294,21 @@ export async function getSummaryRegister(
     ]);
 
     const summaryRows: SummaryRegisterRow[] = eventRows.map((row) => {
-      const studentCount = Number(row.report?.studentCount ?? 0);
-      const facultyCount = Number(row.report?.facultyCount ?? 0);
-      const externalCount = Number(row.report?.externalCount ?? 0);
+      const studentCount = Number(row.reportStudentCount ?? 0);
+      const facultyCount = Number(row.reportFacultyCount ?? 0);
+      const externalCount = Number(row.reportExternalCount ?? 0);
       const hostName =
         row.originType === "college"
           ? settingsRow?.shortCode || "College"
           : row.originType === "department"
-          ? row.department?.name || "Department"
-          : row.community?.name || "Community";
+          ? row.departmentName || "Department"
+          : row.communityName || "Community";
       const hostCode =
         row.originType === "college"
           ? settingsRow?.shortCode || "COLLEGE"
           : row.originType === "department"
-          ? row.department?.code || null
-          : row.community?.code || null;
+          ? row.departmentCode || null
+          : row.communityCode || null;
 
       return {
         id: row.id,
@@ -300,9 +318,9 @@ export async function getSummaryRegister(
         origin_type: row.originType,
         host_name: hostName,
         host_code: hostCode,
-        community_scope: row.community?.scope ?? null,
+        community_scope: row.communityScope ?? null,
         category: row.category,
-        venue_name: row.venue?.name ?? row.locationName ?? null,
+        venue_name: row.venueName ?? row.locationName ?? null,
         start_time:
           row.startTime instanceof Date
             ? row.startTime.toISOString()
@@ -313,8 +331,8 @@ export async function getSummaryRegister(
             : String(row.endTime),
         status: row.status,
         estimated_budget: Number(row.estimatedBudget ?? 0),
-        actual_fund_used: Number(row.report?.actualFundUsed ?? 0),
-        funding_source: row.report?.fundingSource || row.fundingSource || "No Cost",
+        actual_fund_used: Number(row.reportActualFundUsed ?? 0),
+        funding_source: row.reportFundingSource || row.fundingSource || "No Cost",
         student_count: studentCount,
         faculty_count: facultyCount,
         external_count: externalCount,
