@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/server/auth";
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
 import { redirect } from "next/navigation";
 import { withDbRetry } from "@/lib/db";
 import {
@@ -53,7 +54,7 @@ export default async function PrincipalDeskPage() {
   let initialVenues: Venue[] = [];
   let initialStaffUsers: UserProfile[] = [];
   let hasInitialQueueData = false;
-  let campusTimezone = "Asia/Kolkata";
+  let campusTimezone = DEFAULT_CAMPUS_TIMEZONE;
 
   try {
     const eventWith = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type {
   AdminCommunityRow,
   AdminUserRow,
@@ -19,6 +19,8 @@ import type { NewCommunityData } from "../components/admin-add-community-modal";
 import type { NewUserData } from "../components/admin-add-user-modal";
 import { adminApi } from "@/features/admin/api";
 import { venuesApi } from "@/features/venues/api";
+import { mergeById, upsertById } from "@/lib/collections";
+import { usePendingSearchParams } from "@/hooks/use-pending-search-params";
 import { useAuth } from "@/context/auth-context";
 import {
   type AdminEventSummary,
@@ -40,12 +42,6 @@ function isValidAdminTab(tab: string | null): tab is AdminTab {
   return tab !== null && VALID_TABS.includes(tab as AdminTab);
 }
 
-function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
-  return items.some((existing) => existing.id === item.id)
-    ? items.map((existing) => (existing.id === item.id ? item : existing))
-    : [...items, item];
-}
-
 export interface AdminNotice {
   message: string;
   type: "success" | "error";
@@ -53,7 +49,7 @@ export interface AdminNotice {
 
 export function useAdminDashboard() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, updateUrlParams } = usePendingSearchParams("/admin");
   const { user, loading: authLoading, logout } = useAuth();
 
   const tabFromUrl = searchParams.get("tab");
@@ -644,46 +640,43 @@ export function useAdminDashboard() {
 
   const handleTabChange = useCallback(
     (tab: AdminTab, options?: { status?: "all" | "published" | "pending" | "rejected" }) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("tab", tab);
-      params.delete("dept");
-      params.delete("community");
-      if (options?.status && options.status !== "all") {
-        params.set("status", options.status);
-      } else {
-        params.delete("status");
-      }
-      router.push(`/admin?${params.toString()}`, { scroll: false });
+      updateUrlParams(
+        {
+          tab,
+          dept: null,
+          community: null,
+          status: options?.status && options.status !== "all" ? options.status : null,
+        },
+        "push",
+      );
     },
-    [router, searchParams],
+    [updateUrlParams],
   );
 
   const handleSelectDepartment = useCallback(
     (departmentId: string | null) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("tab", "departments");
-      if (departmentId) {
-        params.set("dept", departmentId);
-      } else {
-        params.delete("dept");
-      }
-      router.push(`/admin?${params.toString()}`, { scroll: false });
+      updateUrlParams(
+        {
+          tab: "departments",
+          dept: departmentId || null,
+        },
+        "push",
+      );
     },
-    [router, searchParams],
+    [updateUrlParams],
   );
 
   const handleSelectCommunity = useCallback(
     (communityId: string | null) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("tab", "communities");
-      if (communityId) {
-        params.set("community", communityId);
-      } else {
-        params.delete("community");
-      }
-      router.push(`/admin?${params.toString()}`, { scroll: false });
+      updateUrlParams(
+        {
+          tab: "communities",
+          community: communityId || null,
+        },
+        "push",
+      );
     },
-    [router, searchParams],
+    [updateUrlParams],
   );
 
   // Settings Handlers
@@ -1280,10 +1273,7 @@ export function useAdminDashboard() {
         }
         return;
       }
-      setUsers((prev) => {
-        const seen = new Set(prev.map((u) => u.id));
-        return [...prev, ...(v.users || []).filter((u) => !seen.has(u.id))];
-      });
+      setUsers((prev) => mergeById(prev, v.users || []));
       setUsersPage({
         nextCursor: v.nextCursor || null,
         hasMore: Boolean(v.hasMore),
@@ -1328,13 +1318,7 @@ export function useAdminDashboard() {
         }
         return;
       }
-      setCommunities((prev) => {
-        const seen = new Set(prev.map((c) => c.id));
-        return [
-          ...prev,
-          ...(v.communities || []).filter((c) => !seen.has(c.id)),
-        ];
-      });
+      setCommunities((prev) => mergeById(prev, v.communities || []));
       setCommunitiesPage({
         nextCursor: v.nextCursor || null,
         hasMore: Boolean(v.hasMore),
@@ -1375,13 +1359,7 @@ export function useAdminDashboard() {
         }
         return;
       }
-      setDepartments((prev) => {
-        const seen = new Set(prev.map((d) => d.id));
-        return [
-          ...prev,
-          ...(v.departments || []).filter((d) => !seen.has(d.id)),
-        ];
-      });
+      setDepartments((prev) => mergeById(prev, v.departments || []));
       setDepartmentsPage({
         nextCursor: v.nextCursor || null,
         hasMore: Boolean(v.hasMore),

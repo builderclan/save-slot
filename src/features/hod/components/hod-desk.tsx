@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePendingSearchParams } from "@/hooks/use-pending-search-params";
 import { CheckCircle2, FileCheck2, XCircle } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import type { CampusEvent, Department } from "@/types/database";
@@ -72,8 +72,7 @@ function isValidHodTab(tab: string | null): tab is HodDeskTab {
 
 function HodDeskInner() {
   const { user, refreshSession } = useAuth();
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, updateUrlParams } = usePendingSearchParams("/hod");
 
   const tabParam = searchParams.get("tab");
   const activeTab: HodDeskTab = isValidHodTab(tabParam) ? tabParam : "inbox";
@@ -406,34 +405,27 @@ function HodDeskInner() {
 
   const handleTabChange = useCallback(
     (tab: HodDeskTab) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("event");
-      if (tab === "inbox") {
-        params.delete("tab");
-      } else {
-        params.set("tab", tab);
-      }
-      const qs = params.toString();
-      router.replace(qs ? `/hod?${qs}` : "/hod", { scroll: false });
+      updateUrlParams(
+        {
+          event: null,
+          tab: tab === "inbox" ? null : tab,
+        },
+        "replace"
+      );
     },
-    [router, searchParams]
+    [updateUrlParams]
   );
 
   const handleOpenEventDetail = useCallback(
     (ev: CampusEvent) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("event", ev.id);
-      router.push(`/hod?${params.toString()}`, { scroll: false });
+      updateUrlParams({ event: ev.id }, "push");
     },
-    [router, searchParams]
+    [updateUrlParams]
   );
 
   const handleCloseEventDetail = useCallback(() => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("event");
-    const qs = params.toString();
-    router.replace(qs ? `/hod?${qs}` : "/hod", { scroll: false });
-  }, [router, searchParams]);
+    updateUrlParams({ event: null }, "replace");
+  }, [updateUrlParams]);
 
   const ownedIds = useMemo(
     () => new Set(scopedDepartments.map((d) => d.id)),

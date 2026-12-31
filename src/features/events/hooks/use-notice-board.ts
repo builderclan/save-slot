@@ -11,6 +11,7 @@ import {
   isWithinInterval,
   addDays,
 } from "date-fns";
+import { toDate } from "../utils";
 import { useCalendar } from "@/context/calendar-context";
 import { useAuth } from "@/context/auth-context";
 import { CampusEvent, Department, EventCategory, Venue } from "@/types/database";
@@ -28,9 +29,7 @@ export const NOTICE_BOARD_CATEGORIES: EventCategory[] = [
   "Workshop",
 ];
 
-export function toDate(val: string | Date): Date {
-  return typeof val === "string" ? parseISO(val) : new Date(val);
-}
+export { toDate };
 
 export interface UserSessionState {
   authenticated: boolean;

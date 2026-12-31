@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { format, parseISO, isSameDay } from "date-fns";
+import { format, isSameDay } from "date-fns";
+import { toDate } from "../utils";
 import {
   LayoutGrid,
   List as ListIcon,
@@ -22,10 +23,6 @@ interface BoardAgendaViewProps {
   onSelectEvent: (event: CampusEvent) => void;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
-}
-
-function toDate(val: string | Date): Date {
-  return typeof val === "string" ? parseISO(val) : new Date(val);
 }
 
 export function BoardAgendaView({

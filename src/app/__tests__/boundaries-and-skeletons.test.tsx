@@ -7,6 +7,10 @@ import AdminError from "../admin/error";
 import LeadError from "../lead/error";
 import PrincipalLoading from "../principal/loading";
 import PrincipalError from "../principal/error";
+import FicLoading from "../fic/loading";
+import FicError from "../fic/error";
+import HodLoading from "../hod/loading";
+import HodError from "../hod/error";
 import RootError from "../error";
 
 describe("Route Loading Skeletons & Error Boundaries", () => {
@@ -28,6 +32,16 @@ describe("Route Loading Skeletons & Error Boundaries", () => {
 
     it("renders principal desk loading skeleton without throwing", () => {
       const html = renderToString(<PrincipalLoading />);
+      expect(html).toContain("animate-pulse");
+    });
+
+    it("renders fic desk loading skeleton without throwing", () => {
+      const html = renderToString(<FicLoading />);
+      expect(html).toContain("animate-pulse");
+    });
+
+    it("renders hod desk loading skeleton without throwing", () => {
+      const html = renderToString(<HodLoading />);
       expect(html).toContain("animate-pulse");
     });
   });
@@ -84,6 +98,32 @@ describe("Route Loading Skeletons & Error Boundaries", () => {
       expect(html).toContain("DIGEST-PRIN-101");
       expect(html).toContain("Reload Desk");
       expect(html).toContain("Desk Home");
+    });
+
+    it("renders fic error boundary with retry and campus calendar link", () => {
+      const mockReset = vi.fn();
+      const mockError = Object.assign(new Error("FIC queue timeout"), {
+        digest: "DIGEST-FIC-202",
+      });
+
+      const html = renderToString(<FicError error={mockError} reset={mockReset} />);
+      expect(html).toContain("FIC Desk couldn&#x27;t load");
+      expect(html).toContain("DIGEST-FIC-202");
+      expect(html).toContain("Retry");
+      expect(html).toContain("Campus calendar");
+    });
+
+    it("renders hod error boundary with retry and campus calendar link", () => {
+      const mockReset = vi.fn();
+      const mockError = Object.assign(new Error("HOD queue timeout"), {
+        digest: "DIGEST-HOD-303",
+      });
+
+      const html = renderToString(<HodError error={mockError} reset={mockReset} />);
+      expect(html).toContain("HOD Desk couldn&#x27;t load");
+      expect(html).toContain("DIGEST-HOD-303");
+      expect(html).toContain("Retry");
+      expect(html).toContain("Campus calendar");
     });
   });
 });

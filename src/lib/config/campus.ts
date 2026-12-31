@@ -103,6 +103,8 @@ const rawDomain =
   process.env.NEXT_PUBLIC_CAMPUS_EMAIL_DOMAIN ||
   "campus.edu";
 
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
+
 const rawSiteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.NEXT_PUBLIC_APP_URL ||
@@ -112,7 +114,7 @@ export const campusConfig: CampusConfig = {
   name: rawName,
   shortName: rawShortName,
   slug: rawSlug,
-  timezone: process.env.NEXT_PUBLIC_CAMPUS_TIMEZONE || "Asia/Kolkata",
+  timezone: process.env.NEXT_PUBLIC_CAMPUS_TIMEZONE || DEFAULT_CAMPUS_TIMEZONE,
   domain: rawDomain,
   siteUrl: rawSiteUrl,
 };

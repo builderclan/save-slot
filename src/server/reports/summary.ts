@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { formatCollegeSettings } from "@/db/adapters";
 import { withDbRetry } from "@/lib/db";
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
 import { escapeLikePattern } from "@/lib/utils";
 import type { AuthSession } from "@/server/auth";
 import type { WorkflowActionResult } from "@/server/workflows";
@@ -103,7 +104,7 @@ export async function getSummaryRegister(
       .from(collegeSettings)
       .limit(1)
       .then((rows) => rows[0] ?? null);
-    const collegeTimezone = settingsRow?.timezone || "Asia/Kolkata";
+    const collegeTimezone = settingsRow?.timezone || DEFAULT_CAMPUS_TIMEZONE;
 
     const isGlobalViewer =
       session.isPrincipal || session.isVicePrincipal || session.isAdmin;

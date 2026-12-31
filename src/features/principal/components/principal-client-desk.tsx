@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   CampusEvent,
   Community,
@@ -52,6 +52,9 @@ import PrincipalLoading from "@/app/principal/loading";
 import { principalApi, type PrincipalSummaryResponse } from "../api";
 import { conflictsApi } from "@/features/conflicts/api";
 import { ApiException } from "@/lib/api-client";
+import { mergeById } from "@/lib/collections";
+import { isValidUuid } from "@/lib/validations";
+import { usePendingSearchParams } from "@/hooks/use-pending-search-params";
 
 type PagedViewKey = "inbox" | "reports" | "schedule" | "history";
 
@@ -79,18 +82,6 @@ function tabToPagedView(tab: PrincipalDeskTab): PagedViewKey | null {
   if (tab === "master-schedule") return "schedule";
   if (tab === "history") return "history";
   return null;
-}
-
-function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
-  const seen = new Set(existing.map((e) => e.id));
-  const merged = [...existing];
-  for (const item of incoming) {
-    if (!seen.has(item.id)) {
-      seen.add(item.id);
-      merged.push(item);
-    }
-  }
-  return merged;
 }
 
 interface PagedListState<T> {
@@ -162,7 +153,7 @@ function PrincipalClientDeskInner({
   user,
 }: PrincipalClientDeskProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, updateUrlParams } = usePendingSearchParams("/principal");
 
   // Mobile split view state
   const [mobileDetailView, setMobileDetailView] = useState(false);
@@ -177,52 +168,31 @@ function PrincipalClientDeskInner({
       : tabParam;
   const activeTab: PrincipalDeskTab = isValidPrincipalTab(resolvedTab) ? resolvedTab : "inbox";
   const detailEventId = searchParams.get("event");
-  const pendingParamsRef = useRef<URLSearchParams | null>(null);
-  const searchParamsStr = searchParams.toString();
-
-  useEffect(() => {
-    pendingParamsRef.current = null;
-  }, [searchParamsStr]);
-
-  const getNextParams = useCallback(
-    () => new URLSearchParams((pendingParamsRef.current ?? searchParams).toString()),
-    [searchParams],
-  );
 
   const handleTabChange = useCallback(
     (tab: PrincipalDeskTab) => {
-      const params = getNextParams();
-      params.delete("event");
-      if (tab === "inbox") {
-        params.delete("tab");
-      } else {
-        params.set("tab", tab);
-      }
-      pendingParamsRef.current = params;
-      const qs = params.toString();
-      router.replace(qs ? `/principal?${qs}` : "/principal", { scroll: false });
+      updateUrlParams(
+        {
+          event: null,
+          tab: tab === "inbox" ? null : tab,
+        },
+        "replace"
+      );
       setMobileDetailView(false);
     },
-    [getNextParams, router]
+    [updateUrlParams]
   );
 
   const handleOpenEventDetail = useCallback(
     (ev: CampusEvent) => {
-      const params = getNextParams();
-      params.set("event", ev.id);
-      pendingParamsRef.current = params;
-      router.push(`/principal?${params.toString()}`, { scroll: false });
+      updateUrlParams({ event: ev.id }, "push");
     },
-    [getNextParams, router]
+    [updateUrlParams]
   );
 
   const handleCloseEventDetail = useCallback(() => {
-    const params = getNextParams();
-    params.delete("event");
-    pendingParamsRef.current = params;
-    const qs = params.toString();
-    router.replace(qs ? `/principal?${qs}` : "/principal", { scroll: false });
-  }, [getNextParams, router]);
+    updateUrlParams({ event: null }, "replace");
+  }, [updateUrlParams]);
 
   const [events, setEvents] = useState<CampusEvent[]>(initialEvents);
   const [departments, setDepartments] = useState<Department[]>(initialDepartments);
@@ -371,9 +341,7 @@ function PrincipalClientDeskInner({
           reviewerId:
             view === "history" &&
             filters.historyReviewerFilter !== "all" &&
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-              filters.historyReviewerFilter,
-            )
+            isValidUuid(filters.historyReviewerFilter)
               ? filters.historyReviewerFilter
               : undefined,
           limit: DEFAULT_PAGE_LIMIT,

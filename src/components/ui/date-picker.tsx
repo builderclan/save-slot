@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ChevronDown,
 } from "lucide-react";
+import { useFloatingPortal } from "./hooks/use-floating-portal";
 import {
   format,
   parseISO,
@@ -63,12 +64,6 @@ export function DatePicker({
   const firstEnabledDayRef = useRef<HTMLButtonElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
-  const [coords, setCoords] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    width: number;
-  } | null>(null);
 
   // Parse current date or fallback
   const parsedValue = useMemo(() => {
@@ -95,85 +90,31 @@ export function DatePicker({
     }
   }, [parsedValue, isOpen]);
 
-  // Position calculation with auto-flip
-  const updatePosition = useCallback(() => {
-    if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-
-    if (rect.bottom < 0 || rect.top > window.innerHeight) {
-      setIsOpen(false);
-      return;
-    }
-
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
-    const openUpward = spaceBelow < 340 && spaceAbove > spaceBelow;
-
-    const isMobile = window.innerWidth < 440;
-    const popoverWidth = isMobile
-      ? Math.min(320, window.innerWidth - 24)
+  const handleClose = useCallback(() => setIsOpen(false), []);
+  const handleEscape = useCallback(() => {
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+  const getPopoverSize = useCallback((rect: DOMRect, viewportWidth: number) => {
+    const isMobile = viewportWidth < 440;
+    const width = isMobile
+      ? Math.min(320, viewportWidth - 24)
       : Math.max(280, Math.min(360, rect.width));
-    const popoverLeft = isMobile
-      ? Math.max(12, Math.round((window.innerWidth - popoverWidth) / 2))
-      : Math.max(12, Math.min(rect.left, window.innerWidth - popoverWidth - 12));
-
-    setCoords({
-      top: openUpward ? undefined : rect.bottom + 6,
-      bottom: openUpward ? window.innerHeight - rect.top + 6 : undefined,
-      left: popoverLeft,
-      width: popoverWidth,
-    });
+    const left = isMobile
+      ? Math.max(12, Math.round((viewportWidth - width) / 2))
+      : Math.max(12, Math.min(rect.left, viewportWidth - width - 12));
+    return { width, left };
   }, []);
 
-  useEffect(() => {
-    if (!isOpen) {
-      setCoords(null);
-      return;
-    }
-
-    updatePosition();
-
-    let rafId: number | null = null;
-    const handleScrollOrResize = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        updatePosition();
-      });
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        triggerRef.current &&
-        !triggerRef.current.contains(target) &&
-        menuRef.current &&
-        !menuRef.current.contains(target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setIsOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
-    window.addEventListener("resize", handleScrollOrResize);
-    window.addEventListener("scroll", handleScrollOrResize, { capture: true, passive: true });
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", handleScrollOrResize);
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, updatePosition]);
+  const coords = useFloatingPortal({
+    isOpen,
+    onClose: handleClose,
+    triggerRef,
+    menuRef,
+    flipThreshold: 340,
+    getPopoverSize,
+    onEscape: handleEscape,
+  });
 
   // Focus selected day or first enabled day on dialog open (once per open)
   const isPositioned = coords !== null;
