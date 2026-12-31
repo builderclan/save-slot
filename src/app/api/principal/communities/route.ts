@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
-import { withDbRetry } from "@/lib/db";
+import { extractPgErrorInfo, withDbRetry } from "@/lib/db";
 import { communities, communityMembers, users } from "@/db/schema";
 import { formatCommunity } from "@/db/adapters";
 import { CreateCommunitySchema } from "@/lib/validations";
@@ -72,6 +72,18 @@ export async function POST(request: Request) {
           }
         }
 
+        const leadId = data.leadUserId?.trim() || null;
+        if (leadId) {
+          const [leadUser] = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.id, leadId))
+            .limit(1);
+          if (!leadUser) {
+            return { ok: false as const, status: 400, error: "Invalid lead user selection." };
+          }
+        }
+
         const [created] = await tx
           .insert(communities)
           .values({
@@ -89,7 +101,6 @@ export async function POST(request: Request) {
           })
           .returning();
 
-        const leadId = data.leadUserId?.trim() || null;
         if (leadId) {
           await tx.insert(communityMembers).values({
             communityId: created.id,
@@ -131,6 +142,12 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (err: unknown) {
+    if (extractPgErrorInfo(err).code === "23505") {
+      return NextResponse.json(
+        { error: "A community with this slug or reference code already exists." },
+        { status: 400 }
+      );
+    }
     console.error("[POST /api/principal/communities] Error:", err);
     return NextResponse.json({ error: "Failed to create community" }, { status: 500 });
   }

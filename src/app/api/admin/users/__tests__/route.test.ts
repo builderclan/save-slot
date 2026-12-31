@@ -34,12 +34,14 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-vi.mock("@/lib/db", () => {
+vi.mock("@/lib/db", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db")>();
   const mockDbClient = {
     select: mockSelect,
     transaction: mockTransaction,
   };
   return {
+    ...actual,
     db: mockDbClient,
     withDbRetry: (op: (client: typeof mockDbClient) => Promise<unknown>) => op(mockDbClient),
   };

@@ -3,10 +3,10 @@ import { getCurrentUser } from "@/server/auth";
 import { recordAdminAudit } from "@/server/audit";
 import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { withDbRetry } from "@/lib/db";
-import { departmentMembers, departments, events, users } from "@/db/schema";
+import { departmentMembers, departments, eventStage2Approvals, events, users } from "@/db/schema";
 import { formatDepartment } from "@/db/adapters";
 import { isValidUuid, UpdateDepartmentSchema } from "@/lib/validations";
-import { aliasedTable, and, asc, desc, eq, inArray } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq } from "drizzle-orm";
 import {
   mapDepartmentConstraintError,
   validateHodAssignments,
@@ -201,21 +201,30 @@ export async function PATCH(
 
     // P/VP may only perform emergency Acting HOD toggle; structural edits belong to Admin
     if (!session.isAdmin) {
-      if (parsed.data.isActingHodActive === undefined) {
+      if (
+        parsed.data.isActingHodActive === undefined ||
+        parsed.data.actingHodUserId !== undefined
+      ) {
         return NextResponse.json({ error: "Unauthorized admin access" }, { status: 403 });
       }
-      const nextActingHodId =
-        parsed.data.actingHodUserId !== undefined
-          ? parsed.data.actingHodUserId?.trim() || null
-          : existing.actingHodUserId;
-      if (parsed.data.isActingHodActive && !nextActingHodId) {
-        return NextResponse.json(
-          { error: "Cannot activate Acting HOD without an assigned Acting HOD user." },
-          { status: 400 }
-        );
-      }
-      const toggled = await withDbRetry((client) =>
+      const toggleResult = await withDbRetry((client) =>
         client.transaction(async (tx) => {
+          const [lockedDept] = await tx
+            .select()
+            .from(departments)
+            .where(eq(departments.id, id))
+            .for("update")
+            .limit(1);
+          if (!lockedDept) {
+            return { ok: false as const, status: 404 as const, error: "Department not found" };
+          }
+          if (parsed.data.isActingHodActive && !lockedDept.actingHodUserId) {
+            return {
+              ok: false as const,
+              status: 400 as const,
+              error: "Cannot activate Acting HOD without an assigned Acting HOD user.",
+            };
+          }
           const [row] = await tx
             .update(departments)
             .set({
@@ -225,9 +234,6 @@ export async function PATCH(
             })
             .where(eq(departments.id, id))
             .returning();
-          if (!row) {
-            return null;
-          }
           await recordAdminAudit(tx, {
             actorSession: session,
             action: "department.acting_hod_toggled",
@@ -238,13 +244,19 @@ export async function PATCH(
               isActingHodActive: parsed.data.isActingHodActive,
             },
           });
-          return row;
+          return { ok: true as const, department: row };
         })
       );
-      if (!toggled) {
-        return NextResponse.json({ error: "Department not found" }, { status: 404 });
+      if (!toggleResult.ok) {
+        return NextResponse.json(
+          { error: toggleResult.error },
+          { status: toggleResult.status }
+        );
       }
-      return NextResponse.json({ success: true, department: formatDepartment(toggled) });
+      return NextResponse.json({
+        success: true,
+        department: formatDepartment(toggleResult.department),
+      });
     }
 
     const updateData: Partial<typeof departments.$inferInsert> = {};
@@ -396,57 +408,65 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid department ID" }, { status: 400 });
     }
 
-    const activeEvents = await withDbRetry((client) =>
-      client
-        .select({ id: events.id })
-        .from(events)
-        .where(
-          and(
-            eq(events.departmentId, id),
-            inArray(events.status, [
-              "pending_stage2",
-              "pending_executive",
-              "published",
-              "pending_report_verification",
-            ])
-          )
-        )
-        .limit(1)
-    );
-
-    if (activeEvents.length > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Cannot delete department with active or pending events. Deactivate the department instead.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const deleted = await withDbRetry((client) =>
+    const deleteResult = await withDbRetry((client) =>
       client.transaction(async (tx) => {
-        const rows = await tx
-          .delete(departments)
+        const [lockedDept] = await tx
+          .select({ id: departments.id, code: departments.code })
+          .from(departments)
           .where(eq(departments.id, id))
-          .returning({ id: departments.id, code: departments.code });
-        if (rows[0]) {
-          await recordAdminAudit(tx, {
-            actorSession: session,
-            action: "department.deleted",
-            targetType: "department",
-            targetId: id,
-            metadata: { code: rows[0].code },
-          });
+          .for("update")
+          .limit(1);
+
+        if (!lockedDept) {
+          return { ok: false as const, status: 404 as const, error: "Department not found" };
         }
-        return rows;
+
+        const [linkedEvent] = await tx
+          .select({ id: events.id })
+          .from(events)
+          .where(eq(events.departmentId, id))
+          .limit(1);
+
+        if (linkedEvent) {
+          return {
+            ok: false as const,
+            status: 400 as const,
+            error:
+              "Cannot delete department with linked events. Deactivate the department instead.",
+          };
+        }
+
+        const [linkedCoHost] = await tx
+          .select({ id: eventStage2Approvals.id })
+          .from(eventStage2Approvals)
+          .where(eq(eventStage2Approvals.departmentId, id))
+          .limit(1);
+
+        if (linkedCoHost) {
+          return {
+            ok: false as const,
+            status: 400 as const,
+            error:
+              "Cannot delete department with co-hosted event approval history. Deactivate the department instead.",
+          };
+        }
+
+        await tx.delete(departments).where(eq(departments.id, id));
+        await recordAdminAudit(tx, {
+          actorSession: session,
+          action: "department.deleted",
+          targetType: "department",
+          targetId: id,
+          metadata: { code: lockedDept.code },
+        });
+        return { ok: true as const };
       })
     );
 
-    if (deleted.length === 0) {
+    if (!deleteResult.ok) {
       return NextResponse.json(
-        { error: "Department not found" },
-        { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
+        { error: deleteResult.error },
+        { status: deleteResult.status, headers: PRIVATE_NO_STORE_HEADERS }
       );
     }
 
