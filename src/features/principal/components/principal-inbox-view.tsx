@@ -23,7 +23,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { CampusEvent, ConflictCheckResult } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
+import { CategoryBadge } from "@/features/events/components/category-badge";
 import { Button } from "@/components/ui/button";
 
 export const CATEGORY_DEFAULT_IMAGES: Record<string, string> = {

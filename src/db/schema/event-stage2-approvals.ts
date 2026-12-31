@@ -5,6 +5,7 @@ import {
   boolean,
   text,
   timestamp,
+  index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -51,6 +52,12 @@ export const eventStage2Approvals = pgTable(
       .where(sql`${table.departmentId} IS NOT NULL`),
     uniqueIndex("idx_stage2_unique_comm")
       .on(table.eventId, table.communityId)
+      .where(sql`${table.communityId} IS NOT NULL`),
+    index("idx_event_stage2_approvals_dept_id")
+      .on(table.departmentId)
+      .where(sql`${table.departmentId} IS NOT NULL`),
+    index("idx_event_stage2_approvals_comm_id")
+      .on(table.communityId)
       .where(sql`${table.communityId} IS NOT NULL`),
   ],
 );

@@ -13,7 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import type { CampusEvent } from "@/types/database";
-import { CategoryBadge } from "@/features/events";
+import { CategoryBadge } from "@/features/events/components/category-badge";
 import { RevisionRemarksModal } from "@/components/revision-remarks-modal";
 import { Button } from "@/components/ui/button";
 import { principalApi } from "../api";

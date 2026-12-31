@@ -133,7 +133,14 @@ export function DatePicker({
 
     updatePosition();
 
-    const handleScrollOrResize = () => updatePosition();
+    let rafId: number | null = null;
+    const handleScrollOrResize = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updatePosition();
+      });
+    };
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -155,11 +162,12 @@ export function DatePicker({
     };
 
     window.addEventListener("resize", handleScrollOrResize);
-    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("scroll", handleScrollOrResize, { capture: true, passive: true });
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleScrollOrResize);
       window.removeEventListener("scroll", handleScrollOrResize, true);
       document.removeEventListener("mousedown", handleClickOutside);

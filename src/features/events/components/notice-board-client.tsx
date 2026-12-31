@@ -550,10 +550,12 @@ export function NoticeBoardClient({
       </Suspense>
 
       {/* Event Detail Modal */}
-      <EventDetailModal
-        event={selectedEvent}
-        onClose={handleCloseDetailModal}
-      />
+      {selectedEvent && (
+        <EventDetailModal
+          event={selectedEvent}
+          onClose={handleCloseDetailModal}
+        />
+      )}
 
       {/* Proposal Modal for Community Leads */}
       {isProposeOpen && (

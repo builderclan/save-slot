@@ -98,6 +98,20 @@ function overlapsWindow(
   return bookingStart < slotEnd.getTime() && bookingEnd > slotStart.getTime();
 }
 
+const bookingBoundsCache = new WeakMap<CampusEvent, [number, number]>();
+
+function getBookingBounds(booking: CampusEvent): [number, number] {
+  let bounds = bookingBoundsCache.get(booking);
+  if (!bounds) {
+    bounds = [
+      new Date(booking.start_time).getTime(),
+      new Date(booking.end_time).getTime(),
+    ];
+    bookingBoundsCache.set(booking, bounds);
+  }
+  return bounds;
+}
+
 function hasVenueClashInMemory(
   venueId: string,
   slotStart: Date,
@@ -106,12 +120,8 @@ function hasVenueClashInMemory(
 ): boolean {
   return bookings.some((b) => {
     if (b.venue_id !== venueId) return false;
-    return overlapsWindow(
-      new Date(b.start_time).getTime(),
-      new Date(b.end_time).getTime(),
-      slotStart,
-      slotEnd,
-    );
+    const [bStart, bEnd] = getBookingBounds(b);
+    return overlapsWindow(bStart, bEnd, slotStart, slotEnd);
   });
 }
 
@@ -122,14 +132,8 @@ function hasAudienceClashInMemory(
   bookings: CampusEvent[],
 ): boolean {
   return bookings.some((b) => {
-    if (
-      !overlapsWindow(
-        new Date(b.start_time).getTime(),
-        new Date(b.end_time).getTime(),
-        slotStart,
-        slotEnd,
-      )
-    ) {
+    const [bStart, bEnd] = getBookingBounds(b);
+    if (!overlapsWindow(bStart, bEnd, slotStart, slotEnd)) {
       return false;
     }
     return doAudiencesOverlap(audience, b.audience ?? b.target_audience);
