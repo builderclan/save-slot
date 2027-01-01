@@ -47,6 +47,7 @@ const STATUS_STYLES: Record<string, { label: string; dot: string; text: string }
   needs_reschedule: { label: "Needs Reschedule", dot: "bg-orange-500", text: "text-orange-700" },
   rejected: { label: "Rejected", dot: "bg-rose-600", text: "text-rose-700" },
   cancelled: { label: "Cancelled", dot: "bg-zinc-400", text: "text-zinc-500" },
+  draft: { label: "Draft", dot: "bg-zinc-400", text: "text-zinc-600" },
 };
 
 function formatStatusLabel(status: string): string {
