@@ -112,6 +112,25 @@ function buildPendingMySignoffSql(scope: Stage2Scope, ownedIds: string[]): SQL {
 
 const HAS_REPORT_SQL = sql`EXISTS (SELECT 1 FROM "event_reports" AS "er" WHERE "er"."event_id" = "events"."id")`;
 
+function buildPendingMyReportSignoffSql(scope: Stage2Scope, ownedIds: string[]): SQL {
+  const entityType = scope === "hod" ? "department" : "community";
+  const fkCol =
+    scope === "hod"
+      ? sql.raw(`"s2"."department_id"`)
+      : sql.raw(`"s2"."community_id"`);
+  const idList = sql.join(
+    ownedIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  return sql`("events"."status" = 'pending_report_verification' AND EXISTS (
+    SELECT 1 FROM "event_stage2_approvals" AS "s2"
+    WHERE "s2"."event_id" = "events"."id"
+      AND "s2"."entity_type" = ${entityType}
+      AND "s2"."report_verify_status" <> 'verified'
+      AND ${fkCol} IN (${idList})
+  ))`;
+}
+
 export async function handleStage2SummaryGet(scope: Stage2Scope) {
   const session = await getCurrentUser();
   if (!session) {
@@ -145,6 +164,7 @@ export async function handleStage2SummaryGet(scope: Stage2Scope) {
 
   const scopeSql = buildScopeMembershipSql(scope, ownedIds);
   const pendingSql = buildPendingMySignoffSql(scope, ownedIds);
+  const pendingReportSql = buildPendingMyReportSignoffSql(scope, ownedIds);
   const entityType = scope === "hod" ? "department" : "community";
   const entityCol =
     scope === "hod"
@@ -158,7 +178,7 @@ export async function handleStage2SummaryGet(scope: Stage2Scope) {
           inbox: sql<number>`COUNT(*) FILTER (WHERE ${pendingSql})::int`.mapWith(
             Number,
           ),
-          reports: sql<number>`COUNT(*) FILTER (WHERE "events"."status" = 'pending_report_verification' AND ${HAS_REPORT_SQL})::int`.mapWith(
+          reports: sql<number>`COUNT(*) FILTER (WHERE ${pendingReportSql} AND ${HAS_REPORT_SQL})::int`.mapWith(
             Number,
           ),
           reportsCompleted: sql<number>`COUNT(*) FILTER (WHERE "events"."status" = 'completed' AND ${HAS_REPORT_SQL})::int`.mapWith(
@@ -287,11 +307,12 @@ export async function handleStage2EventsGet(
 
   const conditions: SQL[] = [buildScopeMembershipSql(scope, ownedIds)];
   const pendingSql = buildPendingMySignoffSql(scope, ownedIds);
+  const pendingReportSql = buildPendingMyReportSignoffSql(scope, ownedIds);
 
   if (view === "inbox") {
     conditions.push(pendingSql);
   } else if (view === "reports") {
-    conditions.push(eq(events.status, "pending_report_verification"));
+    conditions.push(pendingReportSql);
     conditions.push(HAS_REPORT_SQL);
   } else if (view === "reports_completed") {
     conditions.push(eq(events.status, "completed"));
