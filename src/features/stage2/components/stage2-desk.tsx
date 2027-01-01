@@ -722,7 +722,7 @@ function Stage2DeskInner<TExtraTab extends string, TEntity>({
       ev.report?.updated_at ?? ev.report?.submitted_at ?? null;
     try {
       setEventBusy(targetId, true);
-      await stage2Api.verifyReport(
+      const result = await stage2Api.verifyReport(
         scope,
         targetId,
         decision,
@@ -748,7 +748,9 @@ function Stage2DeskInner<TExtraTab extends string, TEntity>({
       }
       showNotice(
         decision === "verify"
-          ? `Closure report for "${ev.title}" verified.`
+          ? result.allVerified
+            ? `Closure report for "${ev.title}" verified by all hosts and forwarded to Principal/VP.`
+            : `Closure report for "${ev.title}" host verification saved; awaiting remaining hosts.`
           : `Returned "${ev.title}" closure report for revision.`
       );
     } catch (err: unknown) {
