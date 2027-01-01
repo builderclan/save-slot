@@ -8,7 +8,7 @@ export function isValidUuid(value: string): boolean {
 }
 
 export const LoginSchema = z.object({
-  email: z.string().trim().email("Please enter a valid college email address"),
+  email: z.string().trim().pipe(z.email("Please enter a valid college email address")),
   password: z.string().min(1, "Password is required"),
 });
 
@@ -101,7 +101,7 @@ export const TargetAudienceItemSchema = z.union([
 export const SafeUrlSchema = z
   .string()
   .trim()
-  .url("Invalid URL format")
+  .pipe(z.url("Invalid URL format"))
   .refine((url) => /^https?:\/\//i.test(url), {
     message: "URL must start with http:// or https://",
   });
@@ -208,13 +208,11 @@ export const CreateDepartmentSchema = z.object({
       "Code must be 2–20 uppercase letters/numbers (e.g. CSE, ECE)",
     ),
   hodUserId: z
-    .string()
     .uuid("Invalid HOD user ID")
     .optional()
     .nullable()
     .or(z.literal("")),
   actingHodUserId: z
-    .string()
     .uuid("Invalid Acting HOD user ID")
     .optional()
     .nullable()
@@ -231,13 +229,11 @@ export const UpdateDepartmentSchema = z.object({
     .regex(/^[A-Z0-9]{2,20}$/, "Code must be 2–20 uppercase letters/numbers")
     .optional(),
   hodUserId: z
-    .string()
     .uuid("Invalid HOD user ID")
     .optional()
     .nullable()
     .or(z.literal("")),
   actingHodUserId: z
-    .string()
     .uuid("Invalid Acting HOD user ID")
     .optional()
     .nullable()
@@ -260,7 +256,7 @@ export const CreateVenueSchema = z.object({
 
 export const ConflictCheckSchema = z
   .object({
-    venueId: z.string().uuid("Invalid venue ID"),
+    venueId: z.uuid("Invalid venue ID"),
     startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
       message: "Invalid start time ISO format",
     }),
@@ -270,7 +266,7 @@ export const ConflictCheckSchema = z
     category: z.string().optional(),
     audience: EventAudienceSchema.optional(),
     targetAudience: z.array(TargetAudienceItemSchema).optional(),
-    excludeEventId: z.string().uuid().optional(),
+    excludeEventId: z.uuid().optional(),
   })
   .refine((data) => Date.parse(data.startTime) !== Date.parse(data.endTime), {
     message: "End time must be different from start time.",
@@ -285,13 +281,13 @@ export const ConflictCheckSchema = z
   );
 
 export const CommunityAssignmentItemSchema = z.object({
-  communityId: z.string().uuid("Invalid community ID"),
+  communityId: z.uuid("Invalid community ID"),
   role: z.enum(["lead", "fic", "member"]),
 });
 
 export const CreateUserSchema = z.object({
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
-  email: z.string().trim().email("Please enter a valid college email address"),
+  email: z.string().trim().pipe(z.email("Please enter a valid college email address")),
   password: z
     .string()
     .min(10, "Password must be at least 10 characters long")
@@ -305,13 +301,11 @@ export const CreateUserSchema = z.object({
     .nullable()
     .or(z.literal("")),
   departmentId: z
-    .string()
     .uuid("Invalid department ID")
     .optional()
     .nullable()
     .or(z.literal("")),
   communityId: z
-    .string()
     .uuid("Invalid community ID")
     .optional()
     .nullable()
@@ -335,13 +329,11 @@ export const UpdateUserSchema = z.object({
     .nullable()
     .or(z.literal("")),
   departmentId: z
-    .string()
     .uuid("Invalid department ID")
     .optional()
     .nullable()
     .or(z.literal("")),
   communityId: z
-    .string()
     .uuid("Invalid community ID")
     .optional()
     .nullable()
@@ -365,7 +357,7 @@ export const UpdateVenueFullSchema = z.object({
 });
 
 export const ForgotPasswordSchema = z.object({
-  email: z.string().trim().email("Please enter a valid college email address"),
+  email: z.string().trim().pipe(z.email("Please enter a valid college email address")),
 });
 
 export const ResetPasswordSchema = z
@@ -411,12 +403,11 @@ export const CreateCommunitySchema = z.object({
   website: SafeUrlSchema.optional().nullable().or(z.literal("")),
   instagram: z.string().trim().optional().nullable().or(z.literal("")),
   leadUserId: z
-    .string()
     .uuid("Invalid community lead ID")
     .optional()
     .nullable()
     .or(z.literal("")),
-  ficUserIds: z.array(z.string().uuid("Invalid FIC user ID")).optional(),
+  ficUserIds: z.array(z.uuid("Invalid FIC user ID")).optional(),
 });
 
 export const UpdateCommunityFullSchema = z.object({
@@ -448,22 +439,21 @@ export const UpdateCommunityFullSchema = z.object({
   website: SafeUrlSchema.optional().nullable().or(z.literal("")),
   instagram: z.string().trim().optional().nullable(),
   leadUserId: z
-    .string()
     .uuid("Invalid community lead ID")
     .optional()
     .nullable()
     .or(z.literal("")),
-  ficUserIds: z.array(z.string().uuid("Invalid FIC user ID")).optional(),
+  ficUserIds: z.array(z.uuid("Invalid FIC user ID")).optional(),
   status: z.enum(["approved", "pending", "rejected"]).optional(),
 });
 
 export const AssignCommunityMemberSchema = z.object({
-  userId: z.string().uuid("Invalid user ID"),
+  userId: z.uuid("Invalid user ID"),
   role: z.enum(["lead", "fic", "member"]),
 });
 
 export const AssignDepartmentMemberSchema = z.object({
-  userId: z.string().uuid("Invalid user ID"),
+  userId: z.uuid("Invalid user ID"),
   role: z.enum(["coordinator", "staff"]),
 });
 
@@ -480,19 +470,17 @@ export const EventMentorInputSchema = z.object({
 
 export const CoHostEntitySchema = z.object({
   entityType: z.enum(["department", "community"]),
-  id: z.string().uuid("Invalid co-host ID"),
+  id: z.uuid("Invalid co-host ID"),
 });
 
 export const WorkspaceEventSchema = z
   .object({
     originType: z.enum(["community", "department"]).default("community"),
     communityId: z
-      .string()
       .uuid("Invalid community selection")
       .optional()
       .nullable(),
     departmentId: z
-      .string()
       .uuid("Invalid department selection")
       .optional()
       .nullable(),
@@ -511,7 +499,7 @@ export const WorkspaceEventSchema = z
     targetAudience: z.array(TargetAudienceItemSchema).optional(),
     isVirtual: z.boolean().optional().default(false),
     virtualLink: SafeUrlSchema.optional().nullable().or(z.literal("")),
-    venueId: z.string().uuid("Invalid venue selection").optional().nullable(),
+    venueId: z.uuid("Invalid venue selection").optional().nullable(),
     startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
       message: "Invalid start time timestamp",
     }),
@@ -594,7 +582,7 @@ export const CollegeEventCreateSchema = z
       .array(TargetAudienceItemSchema)
       .min(1, "Select at least one target audience")
       .default(["All Students"]),
-    venueId: z.string().uuid("Invalid venue selection"),
+    venueId: z.uuid("Invalid venue selection"),
     startTime: z.string().refine((val) => !isNaN(Date.parse(val)), {
       message: "Invalid start time timestamp",
     }),
@@ -612,7 +600,6 @@ export const CollegeEventCreateSchema = z
     estimatedBudget: z.coerce.number().min(0).default(0),
     fundingSource: z.string().trim().min(2).max(100).default("College Fund"),
     coordinatorId: z
-      .string()
       .uuid("Invalid coordinator ID")
       .optional()
       .nullable()
@@ -620,7 +607,7 @@ export const CollegeEventCreateSchema = z
     mentors: z.array(EventMentorInputSchema).max(20).optional().default([]),
     overrideLeadTime: z.boolean().optional().default(false),
     overrideReason: z.string().trim().max(500).optional().nullable(),
-    forceRescheduleEventIds: z.array(z.string().uuid()).optional().default([]),
+    forceRescheduleEventIds: z.array(z.uuid()).optional().default([]),
     rescheduleReason: z.string().trim().max(500).optional().nullable(),
   })
   .refine(

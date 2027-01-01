@@ -39,7 +39,7 @@ const principalEventsQuerySchema = z.object({
   category: z.string().max(64).default("all"),
   search: z.string().max(200).default(""),
   outcome: z.enum(["all", "published", "rejected"]).default("all"),
-  reviewerId: z.string().uuid().optional(),
+  reviewerId: z.uuid().optional(),
   includeCompleted: z.enum(["true", "false"]).optional(),
   sortDir: z.enum(["asc", "desc"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
