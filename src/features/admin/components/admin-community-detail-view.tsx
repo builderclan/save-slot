@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { adminApi } from "@/features/admin/api";
 import { Select } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { getAdminEventStatusLabel } from "@/features/admin/types";
 import { toSafeExternalUrl } from "@/lib/utils";
 import type {
   AdminCommunityRow,
@@ -58,41 +60,6 @@ const SCOPE_OPTIONS = [
 
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c, label: c }));
 
-const EVENT_STATUS_STYLES: Record<string, { label: string; className: string }> = {
-  published: {
-    label: "Published",
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  },
-  pending_stage2: {
-    label: "Pending FIC",
-    className: "bg-amber-50 text-amber-800 border-amber-200",
-  },
-  pending_executive: {
-    label: "Pending Executive",
-    className: "bg-amber-50 text-amber-800 border-amber-200",
-  },
-  pending_report_verification: {
-    label: "Pending Report",
-    className: "bg-sky-50 text-sky-700 border-sky-200",
-  },
-  completed: {
-    label: "Completed",
-    className: "bg-zinc-100 text-zinc-700 border-zinc-200",
-  },
-  rejected: {
-    label: "Rejected",
-    className: "bg-rose-50 text-rose-700 border-rose-200",
-  },
-  cancelled: {
-    label: "Cancelled",
-    className: "bg-rose-50 text-rose-700 border-rose-200",
-  },
-  draft: {
-    label: "Draft",
-    className: "bg-zinc-100 text-zinc-600 border-zinc-200",
-  },
-};
-
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
@@ -103,15 +70,6 @@ function formatLocalizedDateTime(raw: string | null | undefined): string | null 
   const date = new Date(raw);
   if (Number.isNaN(date.getTime())) return null;
   return DATE_TIME_FORMATTER.format(date);
-}
-
-function getEventStatusBadge(status: string) {
-  return (
-    EVENT_STATUS_STYLES[status] ?? {
-      label: status.replaceAll("_", " "),
-      className: "bg-zinc-100 text-zinc-600 border-zinc-200",
-    }
-  );
 }
 
 function ScopeBadge({ scope }: { scope: CommunityScope }) {
@@ -912,7 +870,6 @@ export function AdminCommunityDetailPanel({
               ) : (
                 <ul className="divide-y divide-zinc-100">
                   {filteredEvents.map((ev) => {
-                    const badge = getEventStatusBadge(ev.status);
                     const formattedStart =
                       formatLocalizedDateTime(ev.start_time) ?? ev.start_time;
                     return (
@@ -935,11 +892,13 @@ export function AdminCommunityDetailPanel({
                             </span>
                           </div>
                         </div>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap shrink-0 ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
+                        <StatusBadge
+                          status={ev.status}
+                          size="sm"
+                          showIcon={false}
+                          label={getAdminEventStatusLabel(ev.status, "Pending FIC")}
+                          className="whitespace-nowrap shrink-0"
+                        />
                       </li>
                     );
                   })}

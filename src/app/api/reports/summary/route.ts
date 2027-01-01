@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     const scopeParam = searchParams.get("communityScope");
     const departmentIdParam = searchParams.get("departmentId") || undefined;
 
-    if (departmentIdParam && !z.string().uuid().safeParse(departmentIdParam).success) {
+    if (departmentIdParam && !z.uuid().safeParse(departmentIdParam).success) {
       return NextResponse.json({ error: "Invalid departmentId" }, { status: 400 });
     }
 

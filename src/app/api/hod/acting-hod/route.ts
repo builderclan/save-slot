@@ -9,7 +9,7 @@ import { safeRevalidatePath } from "@/lib/revalidate";
 import { dispatchNotifications } from "@/server/notifications";
 
 const HodToggleSchema = z.object({
-  departmentId: z.string().uuid("Invalid department ID").optional(),
+  departmentId: z.uuid("Invalid department ID").optional(),
   isActingHodActive: z.boolean(),
 });
 

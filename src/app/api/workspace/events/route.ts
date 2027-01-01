@@ -46,7 +46,7 @@ const workspaceListQuerySchema = z.object({
     .default("all"),
   category: z.string().max(64).default("all"),
   search: z.string().max(200).default(""),
-  communityId: z.string().uuid().optional(),
+  communityId: z.uuid().optional(),
   sortDir: z.enum(["asc", "desc"]).default("desc"),
   sort: z
     .enum(["priority", "date-desc", "date-asc", "created-desc", "title-asc"])
