@@ -301,7 +301,7 @@ export function Stage2ReportsView({
                           className="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-[0.98]"
                         >
                           <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{isBusy ? "Saving..." : "Verify Report"}</span>
+                          <span>{isBusy ? "Saving..." : "Forward to Principal/VP"}</span>
                         </button>
                       </>
                     ))}

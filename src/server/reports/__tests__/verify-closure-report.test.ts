@@ -114,6 +114,13 @@ describe("verifyClosureReport() reopening completed reports (#114)", () => {
     expect(mockUpdateSet).toHaveBeenCalledWith(
       expect.objectContaining({ updatedAt: expect.any(Date) })
     );
+    expect(mockUpdateSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reportVerifyStatus: "pending",
+        reportVerifiedBy: null,
+        reportVerifiedAt: null,
+      })
+    );
   });
 
   it("rejects HOD trying to reopen an already completed report with 409", async () => {

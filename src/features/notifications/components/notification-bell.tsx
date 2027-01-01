@@ -94,6 +94,13 @@ export function resolveNotificationHref(
     return `/principal?event=${eventId}`;
   }
 
+  if (item.type === "report_revision_requested") {
+    if (hasHod && !hasFic) return `/hod?event=${eventId}`;
+    if (hasFic && !hasHod) return `/fic?event=${eventId}`;
+    if (hasExecutive) return `/principal?event=${eventId}`;
+    if (hasWorkspace) return `/lead?event=${eventId}`;
+  }
+
   if (
     (item.type === "event_rejected" ||
       item.type === "event_bumped" ||

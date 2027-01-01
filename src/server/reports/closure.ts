@@ -209,9 +209,10 @@ export async function submitClosureReport(params: {
         .from(eventStage2Approvals)
         .where(eq(eventStage2Approvals.eventId, params.eventId));
 
+      const stage2RowList = Array.isArray(stage2Rows) ? stage2Rows : [];
       const stage2Recipients = await getStage2NotificationUserIds(
         tx,
-        stage2Rows.map((row) => ({
+        stage2RowList.map((row) => ({
           entityType: row.entityType === "community" ? "community" : "department",
           departmentId: row.departmentId,
           communityId: row.communityId,
@@ -364,12 +365,22 @@ export async function verifyClosureReport(params: {
               .update(events)
               .set({ status: "pending_report_verification", updatedAt: now })
               .where(eq(events.id, params.eventId));
-
-            await tx
-              .update(eventReports)
-              .set({ updatedAt: now })
-              .where(eq(eventReports.eventId, params.eventId));
           }
+
+          await tx
+            .update(eventReports)
+            .set({ updatedAt: now })
+            .where(eq(eventReports.eventId, params.eventId));
+
+          await tx
+            .update(eventStage2Approvals)
+            .set({
+              reportVerifyStatus: "pending",
+              reportVerifiedBy: null,
+              reportVerifiedAt: null,
+              reportRemarks: null,
+            })
+            .where(eq(eventStage2Approvals.eventId, params.eventId));
 
           await recordApprovalAudit(tx, {
             eventId: params.eventId,
@@ -382,6 +393,35 @@ export async function verifyClosureReport(params: {
           await dispatchNotifications(
             tx,
             recipientIds.map((userId) => ({
+              userId,
+              eventId: params.eventId,
+              type: "report_revision_requested",
+              title: "Closure Report Revision Requested",
+              message: `Executive review requested revisions for "${eventRow.title}": ${reason}`,
+            }))
+          );
+
+          const stage2Rows = await tx
+            .select({
+              entityType: eventStage2Approvals.entityType,
+              departmentId: eventStage2Approvals.departmentId,
+              communityId: eventStage2Approvals.communityId,
+            })
+            .from(eventStage2Approvals)
+            .where(eq(eventStage2Approvals.eventId, params.eventId));
+
+          const stage2RowList = Array.isArray(stage2Rows) ? stage2Rows : [];
+          const stage2Recipients = await getStage2NotificationUserIds(
+            tx,
+            stage2RowList.map((row) => ({
+              entityType: row.entityType === "community" ? "community" : "department",
+              departmentId: row.departmentId,
+              communityId: row.communityId,
+            }))
+          );
+          await dispatchNotifications(
+            tx,
+            stage2Recipients.map((userId) => ({
               userId,
               eventId: params.eventId,
               type: "report_revision_requested",
@@ -495,6 +535,18 @@ export async function verifyClosureReport(params: {
           }))
         );
 
+        const execUsers = await getExecutiveUserIds(tx);
+        await dispatchNotifications(
+          tx,
+          execUsers.map((userId) => ({
+            userId,
+            eventId: params.eventId,
+            type: "report_revision_requested",
+            title: "Closure Report Revision Requested",
+            message: `"${eventRow.title}" was returned for revisions by ${params.scope === "fic" ? "FIC" : "HOD"} review.`,
+          }))
+        );
+
         return {
           ok: true,
           data: { status: "pending_report_verification", allVerified: false },
@@ -530,23 +582,30 @@ export async function verifyClosureReport(params: {
       );
 
       if (allVerified) {
-        await tx
-          .update(events)
-          .set({ status: "completed", updatedAt: now })
-          .where(eq(events.id, params.eventId));
-
+        const execUsers = await getExecutiveUserIds(tx);
         await dispatchNotifications(
           tx,
-          recipientIds.map((userId) => ({
+          execUsers.map((userId) => ({
             userId,
             eventId: params.eventId,
-            type: "report_completed",
-            title: "Event Closure Report Verified",
-            message: `"${eventRow.title}" closure report was verified by all hosts and locked as completed.`,
+            type: "report_verify_pending",
+            title: "Closure Report Awaiting Final Approval",
+            message: `"${eventRow.title}" was verified by all participating hosts and awaits Principal/VP approval.`,
           }))
         );
 
-        return { ok: true, data: { status: "completed", allVerified: true } };
+        await recordApprovalAudit(tx, {
+          eventId: params.eventId,
+          stage: "report_forward",
+          action: "forwarded",
+          actorSession: params.actorSession,
+          remarks: "All participating hosts verified the closure report.",
+        });
+
+        return {
+          ok: true,
+          data: { status: "pending_report_verification", allVerified: true },
+        };
       }
 
       return {

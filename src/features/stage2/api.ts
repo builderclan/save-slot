@@ -107,7 +107,7 @@ export const stage2Api = {
     decision: "verify" | "request_revision",
     remarks?: string,
     reportVersion?: string | null
-  ): Promise<{ success: boolean; status: string }> {
+  ): Promise<{ success: boolean; status: string; allVerified: boolean }> {
     const endpoint =
       scope === "hod"
         ? `/api/hod/events/${eventId}/report/verify`
