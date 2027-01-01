@@ -116,6 +116,17 @@ export async function GET(request: Request) {
       conditions.push(eq(events.status, "pending_executive"));
     } else if (view === "reports") {
       conditions.push(eq(events.status, "pending_report_verification"));
+      conditions.push(
+        sql`(
+          "events"."origin_type" = 'college'
+          OR NOT EXISTS (
+            SELECT 1
+            FROM "event_stage2_approvals" AS "s2"
+            WHERE "s2"."event_id" = "events"."id"
+              AND "s2"."report_verify_status" <> 'verified'
+          )
+        )`,
+      );
     } else if (view === "schedule") {
       if (includeCompleted) {
         conditions.push(inArray(events.status, ["published", "completed"]));

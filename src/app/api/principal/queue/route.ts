@@ -181,15 +181,33 @@ export async function GET() {
       ]),
     );
 
+    const forwardedPendingReportRows = pendingReportRows.filter((row) =>
+      row.originType === "college" ||
+      (row.stage2Approvals?.length ?? 0) === 0 ||
+      row.stage2Approvals.every(
+        (approval) => approval.reportVerifyStatus === "verified",
+      )
+    );
+
     const seenEventIds = new Set<string>();
     const eventRows = [
       ...pendingEventRows,
-      ...pendingReportRows,
+      ...forwardedPendingReportRows,
       ...publishedEventRows,
       ...recentEventRows,
     ].filter((row) => {
       if (seenEventIds.has(row.id)) return false;
       seenEventIds.add(row.id);
+      if (
+        row.status === "pending_report_verification" &&
+        row.originType !== "college" &&
+        (row.stage2Approvals?.length ?? 0) > 0 &&
+        !row.stage2Approvals.every(
+          (approval) => approval.reportVerifyStatus === "verified",
+        )
+      ) {
+        return false;
+      }
       return true;
     });
 

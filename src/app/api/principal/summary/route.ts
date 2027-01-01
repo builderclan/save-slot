@@ -28,7 +28,18 @@ export async function GET() {
             inbox: sql<number>`COUNT(*) FILTER (WHERE ${events.status} = 'pending_executive')::int`.mapWith(
               Number,
             ),
-            reports: sql<number>`COUNT(*) FILTER (WHERE ${events.status} = 'pending_report_verification')::int`.mapWith(
+            reports: sql<number>`COUNT(*) FILTER (
+              WHERE ${events.status} = 'pending_report_verification'
+                AND (
+                  ${events.originType} = 'college'
+                  OR NOT EXISTS (
+                    SELECT 1
+                    FROM "event_stage2_approvals" AS "s2"
+                    WHERE "s2"."event_id" = "events"."id"
+                      AND "s2"."report_verify_status" <> 'verified'
+                  )
+                )
+            )::int`.mapWith(
               Number,
             ),
             masterScheduleActive: sql<number>`COUNT(*) FILTER (WHERE ${events.status} = 'published' AND ${events.endTime} > NOW())::int`.mapWith(
