@@ -24,6 +24,7 @@ import {
   formatAudienceLabels,
   legacyAudienceToSelection,
 } from "@/lib/conflicts/audience";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
 
 const VALID_ROLES: UserRole[] = [
   "admin",
@@ -58,6 +59,8 @@ export interface DrizzleCollegeSettingsRow {
   allowSundays?: boolean | null;
   campusOpenTime?: string | null;
   campusCloseTime?: string | null;
+  leadTimeEnabled?: boolean | null;
+  leadTimeDays?: number | null;
   updatedAt?: Date | string | null;
 }
 
@@ -75,6 +78,8 @@ export function formatCollegeSettings(row: DrizzleCollegeSettingsRow): CollegeSe
       row.campusOpenTime === undefined ? "08:00" : row.campusOpenTime,
     campus_close_time:
       row.campusCloseTime === undefined ? "18:00" : row.campusCloseTime,
+    lead_time_enabled: row.leadTimeEnabled ?? true,
+    lead_time_days: row.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS,
     updated_at: toIsoString(row.updatedAt),
   };
 }

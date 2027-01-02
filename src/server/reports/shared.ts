@@ -100,6 +100,7 @@ export interface PublicVerifyPayload {
 }
 
 import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
 
 export function defaultCollegeSettings(): CollegeSettings {
   return {
@@ -110,5 +111,7 @@ export function defaultCollegeSettings(): CollegeSettings {
     logo_url: null,
     academic_year_start_month: 7,
     timezone: DEFAULT_CAMPUS_TIMEZONE,
+    lead_time_enabled: true,
+    lead_time_days: DEFAULT_LEAD_TIME_DAYS,
   };
 }

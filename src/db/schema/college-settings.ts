@@ -27,6 +27,8 @@ export const collegeSettings = pgTable("college_settings", {
   allowSundays: boolean("allow_sundays").notNull().default(false),
   campusOpenTime: varchar("campus_open_time", { length: 5 }).default("08:00"),
   campusCloseTime: varchar("campus_close_time", { length: 5 }).default("18:00"),
+  leadTimeEnabled: boolean("lead_time_enabled").notNull().default(true),
+  leadTimeDays: integer("lead_time_days").notNull().default(7),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
