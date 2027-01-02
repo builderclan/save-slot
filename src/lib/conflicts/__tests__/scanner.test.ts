@@ -273,4 +273,63 @@ describe("Safe-Slot Scanner", () => {
     expect(slots[0].start_time.startsWith("2027-01-11")).toBe(true);
     expect(slots[0].fixes).toContain("Meets 7-day notice");
   });
+
+  it("uses custom requiredLeadTimeDays in Scenario A offset and strings", () => {
+    const slots = findSafeSlots({
+      targetVenue,
+      activeVenues: [targetVenue],
+      windowBookings: [],
+      requestedStart: new Date("2027-01-03T04:30:00.000Z"),
+      requestedEnd: new Date("2027-01-03T06:30:00.000Z"),
+      durationMinutes: 120,
+      audience: defaultAudience,
+      policy: defaultPolicy,
+      hasPastDate: false,
+      hasLeadTimeViolation: true,
+      hasVenueConflict: false,
+      hasAudienceConflict: false,
+      hasSundayViolation: false,
+      hasAfterHoursViolation: false,
+      leadTimeEnabled: true,
+      requiredLeadTimeDays: 14,
+      overlappingEvents: [],
+      now: new Date("2027-01-01T04:30:00.000Z"),
+    });
+
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots[0].start_time.startsWith("2027-01-16")).toBe(true);
+    expect(slots[0].fixes).toContain("Meets 14-day notice");
+    expect(slots[0].reason).toContain("14-day notice");
+    if (slots[1]) {
+      expect(slots[1].reason).toContain("14+ days campus notice");
+    }
+  });
+
+  it("omits notice pills and uses +1 day offset when leadTimeEnabled is false", () => {
+    const slots = findSafeSlots({
+      targetVenue,
+      activeVenues: [targetVenue],
+      windowBookings: [],
+      requestedStart: new Date("2026-12-30T04:30:00.000Z"),
+      requestedEnd: new Date("2026-12-30T06:30:00.000Z"),
+      durationMinutes: 120,
+      audience: defaultAudience,
+      policy: defaultPolicy,
+      hasPastDate: true,
+      hasLeadTimeViolation: false,
+      hasVenueConflict: false,
+      hasAudienceConflict: false,
+      hasSundayViolation: false,
+      hasAfterHoursViolation: false,
+      leadTimeEnabled: false,
+      requiredLeadTimeDays: 14,
+      overlappingEvents: [],
+      now: new Date("2027-01-01T04:30:00.000Z"),
+    });
+
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots[0].start_time.startsWith("2027-01-02")).toBe(true);
+    expect(slots[0].fixes?.some((f) => f.includes("notice"))).toBe(false);
+    expect(slots[0].reason).not.toContain("notice");
+  });
 });

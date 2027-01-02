@@ -1,9 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
-import {
-  DEFAULT_CAMPUS_TIMEZONE,
-  differenceInCampusCalendarDays,
-} from "@/lib/conflicts/timezone";
+import { differenceInCampusCalendarDays } from "@/lib/conflicts/timezone";
 import * as schema from "@/db/schema";
 import {
   collegeSettings,
@@ -19,6 +16,7 @@ import { withDbRetry } from "@/lib/db";
 import { formatEventReferenceNumber, getAcademicYear } from "@/lib/academic-year";
 import { AuthSession } from "@/server/auth";
 import { assertVenueSlotAvailableForTx } from "@/server/conflicts";
+import { getSchedulingPolicySnapshot } from "@/server/settings/policy";
 import {
   dispatchNotifications,
   getExecutiveUserIds,
@@ -532,23 +530,25 @@ export async function decideExecutiveEvent(params: {
         return { ok: true, data: { status: "rejected" } };
       }
 
-      // Check 7-day lead-time rule in campus timezone
-      const [policySettings] = await tx
-        .select({ timezone: collegeSettings.timezone })
-        .from(collegeSettings)
-        .limit(1);
+      // Check past-start safety and configurable lead-time rule in campus timezone
+      const policy = await getSchedulingPolicySnapshot(tx);
+      const isPastStart = eventRow.startTime.getTime() < now.getTime();
       const diffDays = differenceInCampusCalendarDays(
         eventRow.startTime,
         now,
-        policySettings?.timezone || DEFAULT_CAMPUS_TIMEZONE,
+        policy.timezone,
       );
-      const hasLeadViolation = diffDays < 7;
+      const hasShortNotice =
+        policy.leadTimeEnabled && diffDays < policy.leadTimeDays;
+      const hasLeadViolation = isPastStart || hasShortNotice;
       if (hasLeadViolation && !params.overrideLeadTime) {
         return {
           ok: false,
           status: 409,
           code: "LEAD_TIME_OVERRIDE_REQUIRED",
-          error: `Event starts in ${diffDays} day(s), under the 7-day notice policy. Explicit Principal/VP override confirmation is required.`,
+          error: isPastStart
+            ? "This event's start time is already in the past. Explicit Principal/VP override confirmation is required."
+            : `Event starts in ${diffDays} day(s), under the ${policy.leadTimeDays}-day notice policy. Explicit Principal/VP override confirmation is required.`,
         };
       }
 
@@ -585,7 +585,10 @@ export async function decideExecutiveEvent(params: {
           });
 
       const resolvedOverrideReason = hasLeadViolation
-        ? params.overrideReason?.trim() || "Executive 7-day notice policy override"
+        ? params.overrideReason?.trim() ||
+          (isPastStart
+            ? "Executive override for past-start event"
+            : `Executive ${policy.leadTimeDays}-day notice policy override`)
         : eventRow.overrideReason;
 
       await tx

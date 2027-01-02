@@ -317,6 +317,182 @@ describe("Phase 2 Server Core (workflows, notifications, overdue)", () => {
         expect(res.code).toBe("LEAD_TIME_OVERRIDE_REQUIRED");
       }
     });
+
+    it("enforces custom leadTimeDays when enabled", async () => {
+      const principalSession = makeSession({
+        userId: "principal-1",
+        profile: {
+          id: "principal-1",
+          email: "principal@aisat.ac.in",
+          full_name: "Principal",
+          role: "principal",
+        },
+        isPrincipal: true,
+      });
+
+      const tenDaysStart = addDays(new Date(), 10);
+      const tenDaysEnd = new Date(tenDaysStart.getTime() + 7200000);
+
+      makeSelectChain([
+        [
+          {
+            id: "ev-custom",
+            title: "Custom Notice Seminar",
+            status: "pending_executive",
+            originType: "department",
+            departmentId: "dept-cse",
+            communityId: null,
+            venueId: "venue-1",
+            startTime: tenDaysStart,
+            endTime: tenDaysEnd,
+            createdBy: "staff-1",
+          },
+        ],
+        [
+          {
+            timezone: "UTC",
+            leadTimeEnabled: true,
+            leadTimeDays: 14,
+          },
+        ],
+      ]);
+
+      const res = await decideExecutiveEvent({
+        eventId: "ev-custom",
+        actorSession: principalSession,
+        decision: "approve",
+        overrideLeadTime: false,
+      });
+
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.status).toBe(409);
+        expect(res.code).toBe("LEAD_TIME_OVERRIDE_REQUIRED");
+        expect(res.error).toContain("14-day notice policy");
+      }
+    });
+
+    it("skips override requirement and override audit row when leadTimeEnabled is false", async () => {
+      const principalSession = makeSession({
+        userId: "principal-1",
+        profile: {
+          id: "principal-1",
+          email: "principal@aisat.ac.in",
+          full_name: "Principal",
+          role: "principal",
+        },
+        isPrincipal: true,
+      });
+
+      const nearStart = addDays(new Date(), 2);
+      const nearEnd = new Date(nearStart.getTime() + 7200000);
+
+      makeSelectChain([
+        [
+          {
+            id: "ev-no-notice",
+            title: "Short Notice Seminar",
+            status: "pending_executive",
+            originType: "department",
+            departmentId: "dept-cse",
+            communityId: null,
+            venueId: null,
+            referenceNumber: "AISAT/2026-27/CSE/009",
+            academicYear: "2026-27",
+            startTime: nearStart,
+            endTime: nearEnd,
+            createdBy: "staff-1",
+            isLeadTimeOverridden: false,
+          },
+        ],
+        [
+          {
+            timezone: "UTC",
+            leadTimeEnabled: false,
+            leadTimeDays: 14,
+          },
+        ],
+        [{ code: "CSE" }],
+        [],
+      ]);
+
+      mockTxUpdate.mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([]),
+        }),
+      });
+      const insertValuesSpy = vi.fn().mockResolvedValue([]);
+      mockTxInsert.mockReturnValue({ values: insertValuesSpy });
+
+      const res = await decideExecutiveEvent({
+        eventId: "ev-no-notice",
+        actorSession: principalSession,
+        decision: "approve",
+        overrideLeadTime: true,
+      });
+
+      expect(res.ok).toBe(true);
+      const insertedPayloads = insertValuesSpy.mock.calls.flatMap((c) =>
+        Array.isArray(c[0]) ? c[0] : [c[0]],
+      );
+      expect(
+        insertedPayloads.some((row) => row && row.stage === "override"),
+      ).toBe(false);
+    });
+
+    it("still requires override for past-start proposals even when leadTimeEnabled is false", async () => {
+      const principalSession = makeSession({
+        userId: "principal-1",
+        profile: {
+          id: "principal-1",
+          email: "principal@aisat.ac.in",
+          full_name: "Principal",
+          role: "principal",
+        },
+        isPrincipal: true,
+      });
+
+      const pastStart = addDays(new Date(), -1);
+      const pastEnd = new Date(pastStart.getTime() + 7200000);
+
+      makeSelectChain([
+        [
+          {
+            id: "ev-past-pending",
+            title: "Expired Proposal",
+            status: "pending_executive",
+            originType: "department",
+            departmentId: "dept-cse",
+            communityId: null,
+            venueId: null,
+            startTime: pastStart,
+            endTime: pastEnd,
+            createdBy: "staff-1",
+          },
+        ],
+        [
+          {
+            timezone: "UTC",
+            leadTimeEnabled: false,
+            leadTimeDays: 14,
+          },
+        ],
+      ]);
+
+      const res = await decideExecutiveEvent({
+        eventId: "ev-past-pending",
+        actorSession: principalSession,
+        decision: "approve",
+        overrideLeadTime: false,
+      });
+
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.status).toBe(409);
+        expect(res.code).toBe("LEAD_TIME_OVERRIDE_REQUIRED");
+        expect(res.error).toContain("already in the past");
+      }
+    });
   });
 
   describe("dispatchNotifications() & getOverdueClosureEvents()", () => {

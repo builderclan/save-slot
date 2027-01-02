@@ -3,6 +3,7 @@ import {
   DEFAULT_CAMPUS_TIMEZONE,
   differenceInCampusCalendarDays,
 } from "@/lib/conflicts/timezone";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/server/auth";
 import { withDbRetry } from "@/lib/db";
@@ -65,21 +66,31 @@ export async function POST(request: Request) {
           };
         }
 
-        const [settings] = await tx.select().from(collegeSettings).limit(1);
+        const [settings] = await tx
+          .select()
+          .from(collegeSettings)
+          .where(eq(collegeSettings.id, 1))
+          .limit(1);
         const campusTimezone = settings?.timezone || DEFAULT_CAMPUS_TIMEZONE;
+        const leadTimeEnabled = settings?.leadTimeEnabled ?? true;
+        const leadTimeDays = settings?.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS;
         const diffDays = differenceInCampusCalendarDays(
           startTime,
           now,
           campusTimezone,
         );
-        const hasLeadViolation = diffDays < 7;
+        const isPastStart = startTime.getTime() < now.getTime();
+        const hasShortNotice = leadTimeEnabled && diffDays < leadTimeDays;
+        const hasLeadViolation = isPastStart || hasShortNotice;
 
         if (hasLeadViolation && !data.overrideLeadTime) {
           return {
             ok: false as const,
             status: 409,
             code: "LEAD_TIME_OVERRIDE_REQUIRED",
-            error: `This event starts in ${diffDays} day(s) (< 7 days notice). Confirm executive override to proceed.`,
+            error: isPastStart
+              ? "This event's start time is already in the past. Confirm executive override to proceed."
+              : `This event starts in ${diffDays} day(s) (< ${leadTimeDays} day${leadTimeDays === 1 ? "" : "s"} notice). Confirm executive override to proceed.`,
           };
         }
 
@@ -127,7 +138,10 @@ export async function POST(request: Request) {
 
         const coordinatorId = data.coordinatorId?.trim() || null;
         const resolvedOverrideReason = hasLeadViolation
-          ? data.overrideReason?.trim() || "Executive 7-day notice override for institutional College event"
+          ? data.overrideReason?.trim() ||
+            (isPastStart
+              ? "Executive override for past-start institutional College event"
+              : `Executive ${leadTimeDays}-day notice override for institutional College event`)
           : null;
 
         const [created] = await tx

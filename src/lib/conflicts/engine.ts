@@ -52,6 +52,8 @@ export interface SchedulingPolicy {
   allowSundays?: boolean;
   campusOpenTime?: string | null;
   campusCloseTime?: string | null;
+  leadTimeEnabled?: boolean;
+  leadTimeDays?: number;
 }
 
 const SEVERITY_RANK: Record<ConflictSeverity, number> = {
@@ -128,9 +130,14 @@ export async function checkEventConflicts(params: {
       ? DEFAULT_SCHEDULING_POLICY.campusCloseTime
       : params.schedulingPolicy.campusCloseTime;
 
+  const leadTimeEnabled = params.schedulingPolicy?.leadTimeEnabled ?? true;
+  const requiredLeadTimeDays =
+    params.schedulingPolicy?.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS;
+
   const diffDays = differenceInCampusCalendarDays(start, now, policyTz);
   const hasPastDate = start.getTime() < now.getTime();
-  const hasLeadTimeViolation = diffDays < DEFAULT_LEAD_TIME_DAYS;
+  const hasLeadTimeViolation =
+    leadTimeEnabled && diffDays < requiredLeadTimeDays;
 
   const startParts = getCampusDateParts(start, policyTz);
   const endParts = getCampusDateParts(end, policyTz);
@@ -162,13 +169,14 @@ export async function checkEventConflicts(params: {
   const scanStart = addDays(start, -1);
   const earliestSafeHorizonEnd = addDays(
     now,
-    DEFAULT_LEAD_TIME_DAYS + 1 + SAFE_SLOT_SCAN_DAYS + 2,
+    (leadTimeEnabled ? requiredLeadTimeDays + 1 : 1) + SAFE_SLOT_SCAN_DAYS + 2,
   );
   const requestedHorizonEnd = addDays(end, SAFE_SLOT_SCAN_DAYS + 2);
   const scanEnd =
-    requestedHorizonEnd.getTime() > earliestSafeHorizonEnd.getTime()
-      ? requestedHorizonEnd
-      : earliestSafeHorizonEnd;
+    (hasLeadTimeViolation || hasPastDate) &&
+    earliestSafeHorizonEnd.getTime() > requestedHorizonEnd.getTime()
+      ? earliestSafeHorizonEnd
+      : requestedHorizonEnd;
 
   // Fetch all active bookings in the scan window (no venue/audience pre-filter) so
   // rankAlternativeVenues never recommends an occupied room with a disjoint audience.
@@ -380,7 +388,9 @@ export async function checkEventConflicts(params: {
       code: "LEAD_TIME_VIOLATION",
       severity: "overrideable",
       title: "Short Advance Notice",
-      message: `Events must be submitted at least ${DEFAULT_LEAD_TIME_DAYS} days in advance (this date is in ${diffDays} day${
+      message: `Events must be submitted at least ${requiredLeadTimeDays} day${
+        requiredLeadTimeDays === 1 ? "" : "s"
+      } in advance (this date is in ${diffDays} day${
         diffDays === 1 ? "" : "s"
       }).`,
     });
@@ -448,6 +458,8 @@ export async function checkEventConflicts(params: {
           hasAudienceConflict,
           hasSundayViolation,
           hasAfterHoursViolation,
+          leadTimeEnabled,
+          requiredLeadTimeDays,
           overlappingEvents: combinedOverlapping,
           now,
         })
@@ -503,7 +515,9 @@ export async function checkEventConflicts(params: {
 
   if (hasLeadTimeViolation && !hasPastDate) {
     messages.push(
-      `Events must be submitted at least ${DEFAULT_LEAD_TIME_DAYS} days in advance (this date is in ${diffDays} day${
+      `Events must be submitted at least ${requiredLeadTimeDays} day${
+        requiredLeadTimeDays === 1 ? "" : "s"
+      } in advance (this date is in ${diffDays} day${
         diffDays === 1 ? "" : "s"
       }).`,
     );
@@ -552,6 +566,8 @@ export async function checkEventConflicts(params: {
     hasVenueConflict,
     hasAudienceConflict,
     hasLeadTimeViolation,
+    leadTimeEnabled,
+    requiredLeadTimeDays,
     hasSundayViolation,
     hasAfterHoursViolation,
     policyWarnings,

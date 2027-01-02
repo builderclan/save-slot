@@ -192,6 +192,8 @@ export interface FindSafeSlotsInput {
   hasAudienceConflict: boolean;
   hasSundayViolation: boolean;
   hasAfterHoursViolation: boolean;
+  leadTimeEnabled?: boolean;
+  requiredLeadTimeDays?: number;
   overlappingEvents: CampusEvent[];
   now: Date;
 }
@@ -212,6 +214,8 @@ export function findSafeSlots(input: FindSafeSlotsInput): SafeSlotSuggestion[] {
     hasAudienceConflict,
     hasSundayViolation,
     hasAfterHoursViolation,
+    leadTimeEnabled = true,
+    requiredLeadTimeDays = DEFAULT_LEAD_TIME_DAYS,
     overlappingEvents,
     now,
   } = input;
@@ -228,9 +232,10 @@ export function findSafeSlots(input: FindSafeSlotsInput): SafeSlotSuggestion[] {
   const startParts = getCampusDateParts(requestedStart, policyTz);
 
   if (hasLeadTimeViolation || hasPastDate) {
-    // SCENARIO A: Date is in the past or violates the 7-day advance notice rule.
-    // Scan forward from now + 8 days within campus working hours.
-    const baseSafeRaw = addDays(now, DEFAULT_LEAD_TIME_DAYS + 1);
+    // SCENARIO A: Date is in the past or violates the advance notice rule.
+    // Scan forward from now + (requiredLeadTimeDays + 1) days (or +1 day if disabled).
+    const baseOffsetDays = leadTimeEnabled ? requiredLeadTimeDays + 1 : 1;
+    const baseSafeRaw = addDays(now, baseOffsetDays);
     const baseParts = getCampusDateParts(baseSafeRaw, policyTz);
     const [startH, startM] = startParts.hhmm.split(":").map(Number);
     const [baseH, baseM] = baseParts.hhmm.split(":").map(Number);
@@ -274,7 +279,8 @@ export function findSafeSlots(input: FindSafeSlotsInput): SafeSlotSuggestion[] {
         !hasVenueClashInMemory(targetVenue.id, s, e, windowBookings)
       ) {
         const isFirstMatch = safeSlots.length === 0;
-        const fixes = ["Meets 7-day notice"];
+        const noticeFix = `Meets ${requiredLeadTimeDays}-day notice`;
+        const fixes = leadTimeEnabled ? [noticeFix] : [];
         if (hasVenueConflict) fixes.push("Avoids venue clash");
         else if (hasAudienceConflict) fixes.push("Avoids audience clash");
 
@@ -287,9 +293,13 @@ export function findSafeSlots(input: FindSafeSlotsInput): SafeSlotSuggestion[] {
           venue_name: targetVenue.name,
           start_time: s.toISOString(),
           end_time: e.toISOString(),
-          reason: isFirstMatch
-            ? `Complies with 7-day notice and working hours in ${targetVenue.name}.`
-            : `Clash-free working-day date with full 7+ days campus notice.`,
+          reason: leadTimeEnabled
+            ? isFirstMatch
+              ? `Complies with ${requiredLeadTimeDays}-day notice and working hours in ${targetVenue.name}.`
+              : `Clash-free working-day date with full ${requiredLeadTimeDays}+ days campus notice.`
+            : isFirstMatch
+              ? `Complies with working hours in ${targetVenue.name}.`
+              : `Clash-free upcoming working-day date.`,
           fixes,
         });
 
@@ -312,7 +322,7 @@ export function findSafeSlots(input: FindSafeSlotsInput): SafeSlotSuggestion[] {
               end_time: e.toISOString(),
               reason: `Policy-cleared alternative venue available during this time window (Capacity: ${alts[0].capacity}).`,
               fixes: [
-                "Meets 7-day notice",
+                ...(leadTimeEnabled ? [noticeFix] : []),
                 `Best-fit (${alts[0].capacity} seats)`,
               ],
             });
@@ -334,9 +344,11 @@ export function findSafeSlots(input: FindSafeSlotsInput): SafeSlotSuggestion[] {
             venue_name: alts[0].name,
             start_time: s.toISOString(),
             end_time: e.toISOString(),
-            reason: `Active alternative venue available with full 7+ days notice (Capacity: ${alts[0].capacity}).`,
+            reason: leadTimeEnabled
+              ? `Active alternative venue available with full ${requiredLeadTimeDays}+ days notice (Capacity: ${alts[0].capacity}).`
+              : `Active alternative venue available during this time window (Capacity: ${alts[0].capacity}).`,
             fixes: [
-              "Meets 7-day notice",
+              ...(leadTimeEnabled ? [`Meets ${requiredLeadTimeDays}-day notice`] : []),
               `Active venue (${alts[0].capacity} seats)`,
             ],
           });
