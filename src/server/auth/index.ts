@@ -2,8 +2,14 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { withDbRetry } from "@/lib/db";
-import { users, communities, communityMembers, departments, departmentMembers } from "@/db/schema";
-import { eq, and, or } from "drizzle-orm";
+import {
+  users,
+  communities,
+  communityMembers,
+  departments,
+  departmentMembers,
+} from "@/db/schema";
+import { eq, and, or, sql } from "drizzle-orm";
 import { formatUser } from "@/db/adapters";
 import {
   UserProfile,
@@ -44,110 +50,192 @@ export interface AuthSession {
   isLead: boolean;
 }
 
+interface RawMemberCommunityRow {
+  memberRole: string;
+  id: string;
+  name: string;
+  slug: string;
+  code: string;
+  scope: string;
+  category: string;
+  description: string | null;
+  logoUrl: string | null;
+}
+
+interface RawHodDepartmentRow {
+  id: string;
+  name: string;
+  code: string;
+  hodUserId: string | null;
+  actingHodUserId: string | null;
+  isActingHodActive: boolean;
+}
+
+interface RawDepartmentTeamRow {
+  memberRole: string;
+  id: string;
+  name: string;
+  code: string;
+}
+
+function parseJsonArray<T>(raw: unknown, fieldName: string): T[] {
+  if (raw == null) {
+    return [];
+  }
+  if (Array.isArray(raw)) {
+    return raw as T[];
+  }
+  if (typeof raw === "string") {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      throw new Error(`Expected JSON array for auth session field "${fieldName}"`);
+    }
+    return parsed as T[];
+  }
+  throw new Error(`Unexpected type for auth session field "${fieldName}"`);
+}
+
 /**
  * Resolves a user's profile and effective v1.0.0 governance roles from both
- * `users.role` and assignment tables (`departments`, `community_members`).
+ * `users.role` and assignment tables (`departments`, `community_members`,
+ * `department_members`) in a single type-safe Drizzle query using derived
+ * `json_agg` subqueries joined onto the user row.
  */
 export async function resolveAuthSessionForUser(
   userId: string,
   fallbackEmail?: string | null,
 ): Promise<AuthSession | null> {
-  const [userProfiles, memberComms, deptRoles, deptTeamRows] = await withDbRetry((client) =>
-    Promise.all([
-      client
-        .select({
-          id: users.id,
-          email: users.email,
-          fullName: users.fullName,
-          role: users.role,
-          designation: users.designation,
-          departmentId: users.departmentId,
-          avatarUrl: users.avatarUrl,
-          isActive: users.isActive,
-          createdAt: users.createdAt,
-        })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1),
-      client
-        .select({
-          memberRole: communityMembers.role,
-          id: communities.id,
-          name: communities.name,
-          slug: communities.slug,
-          code: communities.code,
-          scope: communities.scope,
-          category: communities.category,
-          description: communities.description,
-          logoUrl: communities.logoUrl,
-        })
-        .from(communityMembers)
-        .innerJoin(
-          communities,
-          eq(communities.id, communityMembers.communityId),
-        )
-        .where(
-          and(
-            eq(communityMembers.userId, userId),
-            eq(communityMembers.status, "active"),
+  const [row] = await withDbRetry((client) => {
+    const memberCommsSubq = client
+      .select({
+        memberComms: sql<unknown>`COALESCE(
+          json_agg(
+            json_build_object(
+              'memberRole', ${communityMembers.role},
+              'id', ${communities.id},
+              'name', ${communities.name},
+              'slug', ${communities.slug},
+              'code', ${communities.code},
+              'scope', ${communities.scope},
+              'category', ${communities.category},
+              'description', ${communities.description},
+              'logoUrl', ${communities.logoUrl}
+            )
+            ORDER BY ${communities.name} ASC, ${communities.id} ASC
           ),
+          '[]'::json
+        )`.as("member_comms"),
+      })
+      .from(communityMembers)
+      .innerJoin(communities, eq(communities.id, communityMembers.communityId))
+      .where(
+        and(
+          eq(communityMembers.userId, userId),
+          eq(communityMembers.status, "active"),
         ),
-      client
-        .select({
-          id: departments.id,
-          name: departments.name,
-          code: departments.code,
-          hodUserId: departments.hodUserId,
-          actingHodUserId: departments.actingHodUserId,
-          isActingHodActive: departments.isActingHodActive,
-        })
-        .from(departments)
-        .where(
-          and(
-            eq(departments.isActive, true),
-            or(
-              eq(departments.hodUserId, userId),
-              and(
-                eq(departments.isActingHodActive, true),
-                eq(departments.actingHodUserId, userId),
-              ),
+      )
+      .as("member_comms_subq");
+
+    const deptRolesSubq = client
+      .select({
+        deptRoles: sql<unknown>`COALESCE(
+          json_agg(
+            json_build_object(
+              'id', ${departments.id},
+              'name', ${departments.name},
+              'code', ${departments.code},
+              'hodUserId', ${departments.hodUserId},
+              'actingHodUserId', ${departments.actingHodUserId},
+              'isActingHodActive', ${departments.isActingHodActive}
+            )
+            ORDER BY ${departments.name} ASC, ${departments.id} ASC
+          ),
+          '[]'::json
+        )`.as("dept_roles"),
+      })
+      .from(departments)
+      .where(
+        and(
+          eq(departments.isActive, true),
+          or(
+            eq(departments.hodUserId, userId),
+            and(
+              eq(departments.isActingHodActive, true),
+              eq(departments.actingHodUserId, userId),
             ),
           ),
         ),
-      client
-        .select({
-          memberRole: departmentMembers.role,
-          id: departments.id,
-          name: departments.name,
-          code: departments.code,
-        })
-        .from(departmentMembers)
-        .innerJoin(
-          departments,
-          eq(departments.id, departmentMembers.departmentId),
-        )
-        .where(
-          and(
-            eq(departmentMembers.userId, userId),
-            eq(departmentMembers.status, "active"),
-            eq(departments.isActive, true),
+      )
+      .as("dept_roles_subq");
+
+    const deptTeamSubq = client
+      .select({
+        deptTeamRows: sql<unknown>`COALESCE(
+          json_agg(
+            json_build_object(
+              'memberRole', ${departmentMembers.role},
+              'id', ${departments.id},
+              'name', ${departments.name},
+              'code', ${departments.code}
+            )
+            ORDER BY ${departments.name} ASC, ${departments.id} ASC
           ),
+          '[]'::json
+        )`.as("dept_team_rows"),
+      })
+      .from(departmentMembers)
+      .innerJoin(departments, eq(departments.id, departmentMembers.departmentId))
+      .where(
+        and(
+          eq(departmentMembers.userId, userId),
+          eq(departmentMembers.status, "active"),
+          eq(departments.isActive, true),
         ),
-    ]),
-  );
+      )
+      .as("dept_team_subq");
 
-  if (!userProfiles || userProfiles.length === 0) {
-    return null;
-  }
+    return client
+      .select({
+        id: users.id,
+        email: users.email,
+        fullName: users.fullName,
+        role: users.role,
+        designation: users.designation,
+        departmentId: users.departmentId,
+        avatarUrl: users.avatarUrl,
+        isActive: users.isActive,
+        createdAt: users.createdAt,
+        memberComms: memberCommsSubq.memberComms,
+        deptRoles: deptRolesSubq.deptRoles,
+        deptTeamRows: deptTeamSubq.deptTeamRows,
+      })
+      .from(users)
+      .leftJoin(memberCommsSubq, sql`true`)
+      .leftJoin(deptRolesSubq, sql`true`)
+      .leftJoin(deptTeamSubq, sql`true`)
+      .where(and(eq(users.id, userId), eq(users.isActive, true)))
+      .limit(1);
+  });
 
-  const row = userProfiles[0];
-  if (row.isActive === false) {
+  if (!row || row.isActive === false) {
     return null;
   }
 
   const profile = formatUser(row);
+  const memberComms = parseJsonArray<RawMemberCommunityRow>(
+    row.memberComms,
+    "memberComms",
+  );
+  const deptRoles = parseJsonArray<RawHodDepartmentRow>(
+    row.deptRoles,
+    "deptRoles",
+  );
+  const deptTeamRows = parseJsonArray<RawDepartmentTeamRow>(
+    row.deptTeamRows,
+    "deptTeamRows",
+  );
 
-  const mapCommunity = (c: (typeof memberComms)[number]): Community => ({
+  const mapCommunity = (c: RawMemberCommunityRow): Community => ({
     id: c.id,
     name: c.name,
     slug: c.slug,
@@ -163,15 +251,15 @@ export async function resolveAuthSessionForUser(
     logo_url: c.logoUrl || undefined,
   });
 
-  const leadCommunities: Community[] = (memberComms || [])
+  const leadCommunities: Community[] = memberComms
     .filter((c) => c.memberRole === "lead")
     .map(mapCommunity);
 
-  const ficCommunities: Community[] = (memberComms || [])
+  const ficCommunities: Community[] = memberComms
     .filter((c) => c.memberRole === "fic")
     .map(mapCommunity);
 
-  const hodDepartments: HodDepartmentScope[] = (deptRoles || []).map((d) => ({
+  const hodDepartments: HodDepartmentScope[] = deptRoles.map((d) => ({
     id: d.id,
     name: d.name,
     code: d.code,
@@ -181,7 +269,7 @@ export async function resolveAuthSessionForUser(
       d.actingHodUserId === userId,
   }));
 
-  const teamDepartments: DepartmentTeamScope[] = (deptTeamRows || []).map((d) => ({
+  const teamDepartments: DepartmentTeamScope[] = deptTeamRows.map((d) => ({
     id: d.id,
     name: d.name,
     code: d.code,

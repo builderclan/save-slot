@@ -5,13 +5,17 @@ import {
   type AuthSession,
 } from "@/server/auth";
 
-const { mockSelect, mockFrom, mockWhere, mockLimit } = vi.hoisted(() => {
-  const mockLimit = vi.fn();
-  const mockWhere = vi.fn();
-  const mockFrom = vi.fn();
-  const mockSelect = vi.fn();
-  return { mockSelect, mockFrom, mockWhere, mockLimit };
-});
+const { mockSelect, mockFrom, mockWhere, mockLimit, mockLeftJoin, mockInnerJoin, mockAs } =
+  vi.hoisted(() => {
+    const mockLimit = vi.fn();
+    const mockWhere = vi.fn();
+    const mockFrom = vi.fn();
+    const mockSelect = vi.fn();
+    const mockLeftJoin = vi.fn();
+    const mockInnerJoin = vi.fn();
+    const mockAs = vi.fn();
+    return { mockSelect, mockFrom, mockWhere, mockLimit, mockLeftJoin, mockInnerJoin, mockAs };
+  });
 
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(),
@@ -34,61 +38,46 @@ vi.mock("@/lib/db", () => ({
 describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockLimit.mockResolvedValue([]);
+    mockAs.mockImplementation((alias: string) => ({ __alias: alias }));
+    mockWhere.mockReturnValue({ limit: mockLimit, as: mockAs });
+    mockInnerJoin.mockReturnValue({ where: mockWhere });
+    const outerChain = {
+      leftJoin: mockLeftJoin,
+      where: mockWhere,
+    };
+    mockLeftJoin.mockReturnValue(outerChain);
+    mockFrom.mockReturnValue({
+      innerJoin: mockInnerJoin,
+      leftJoin: mockLeftJoin,
+      where: mockWhere,
+    });
     mockSelect.mockReturnValue({ from: mockFrom });
-    mockFrom.mockReturnValue({ where: mockWhere });
   });
 
-  function setupSelectMocks({
+  function setupSelectMock({
     profileRow,
     memberRows = [],
     deptRows = [],
     deptTeamRows = [],
   }: {
     profileRow: Record<string, unknown> | null;
-    memberRows?: Array<Record<string, unknown>>;
-    deptRows?: Array<Record<string, unknown>>;
-    deptTeamRows?: Array<Record<string, unknown>>;
+    memberRows?: Array<Record<string, unknown>> | string;
+    deptRows?: Array<Record<string, unknown>> | string;
+    deptTeamRows?: Array<Record<string, unknown>> | string;
   }) {
-    // Call 1: users profile (.where().limit(1))
-    // Call 2: communityMembers innerJoin community (.where())
-    // Call 3: departments (.where())
-    // Call 4: departmentMembers innerJoin departments (.where())
-    let callIdx = 0;
-    mockSelect.mockImplementation(() => {
-      callIdx++;
-      if (callIdx === 1) {
-        return {
-          from: () => ({
-            where: () => ({
-              limit: vi.fn().mockResolvedValue(profileRow ? [profileRow] : []),
-            }),
-          }),
-        };
-      }
-      if (callIdx === 2) {
-        return {
-          from: () => ({
-            innerJoin: () => ({
-              where: vi.fn().mockResolvedValue(memberRows),
-            }),
-          }),
-        };
-      }
-      if (callIdx === 3) {
-        return {
-          from: () => ({
-            where: vi.fn().mockResolvedValue(deptRows),
-          }),
-        };
-      }
-      return {
-        from: () => ({
-          innerJoin: () => ({
-            where: vi.fn().mockResolvedValue(deptTeamRows),
-          }),
-        }),
-      };
-    });
+    mockLimit.mockResolvedValue(
+      profileRow
+        ? [
+            {
+              ...profileRow,
+              memberComms: memberRows,
+              deptRoles: deptRows,
+              deptTeamRows,
+            },
+          ]
+        : [],
+    );
   }
 
   describe("getDefaultRedirectPath()", () => {
@@ -167,23 +156,32 @@ describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
   });
 
   describe("resolveAuthSessionForUser()", () => {
-    it("returns null if user profile is deactivated (isActive === false)", async () => {
-      setupSelectMocks({
-        profileRow: {
-          id: "u-inactive",
-          email: "old@aisat.ac.in",
-          fullName: "Inactive Prof",
-          role: "staff",
-          isActive: false,
-        },
-      });
+    it("returns null when no active user row is found", async () => {
+      setupSelectMock({ profileRow: null });
 
-      const session = await resolveAuthSessionForUser("u-inactive", "old@aisat.ac.in");
+      const session = await resolveAuthSessionForUser("u-missing");
       expect(session).toBeNull();
+      expect(mockLeftJoin).toHaveBeenCalledTimes(3);
+      expect(mockLimit).toHaveBeenCalledTimes(1);
     });
 
-    it("grants effective FIC & Acting HOD authority to a single faculty (staff) account", async () => {
-      setupSelectMocks({
+    it("throws on malformed JSON subquery payload instead of silently dropping roles", async () => {
+      setupSelectMock({
+        profileRow: {
+          id: "u-bad-json",
+          email: "bad@aisat.ac.in",
+          fullName: "Bad JSON",
+          role: "staff",
+          isActive: true,
+        },
+        memberRows: "{not-json",
+      });
+
+      await expect(resolveAuthSessionForUser("u-bad-json")).rejects.toThrow();
+    });
+
+    it("grants effective FIC & Acting HOD authority to a single faculty (staff) account in one query", async () => {
+      setupSelectMock({
         profileRow: {
           id: "u-fac-1",
           email: "arun.cse@aisat.ac.in",
@@ -214,9 +212,19 @@ describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
             isActingHodActive: true,
           },
         ],
+        deptTeamRows: [
+          {
+            memberRole: "coordinator",
+            id: "dept-cse",
+            name: "Computer Science",
+            code: "CSE",
+          },
+        ],
       });
 
       const session = await resolveAuthSessionForUser("u-fac-1", "arun.cse@aisat.ac.in");
+      expect(mockLeftJoin).toHaveBeenCalledTimes(3);
+      expect(mockLimit).toHaveBeenCalledTimes(1);
       expect(session).not.toBeNull();
       expect(session?.isStaff).toBe(true);
       expect(session?.isFic).toBe(true);
@@ -231,10 +239,18 @@ describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
         code: "CSE",
         isActing: true,
       });
+      expect(session?.teamDepartments).toEqual([
+        {
+          id: "dept-cse",
+          name: "Computer Science",
+          code: "CSE",
+          memberRole: "coordinator",
+        },
+      ]);
     });
 
     it("does NOT grant Acting HOD when isActingHodActive is false", async () => {
-      setupSelectMocks({
+      setupSelectMock({
         profileRow: {
           id: "u-fac-2",
           email: "arun.cse@aisat.ac.in",
@@ -246,14 +262,113 @@ describe("Auth & Effective-Role Session Utilities (v1.0.0)", () => {
       });
 
       const session = await resolveAuthSessionForUser("u-fac-2", "arun.cse@aisat.ac.in");
+      expect(mockLeftJoin).toHaveBeenCalledTimes(3);
+      expect(mockLimit).toHaveBeenCalledTimes(1);
       expect(session?.isActingHod).toBe(false);
       expect(session?.isHod).toBe(false);
       expect(session?.hodDepartments).toHaveLength(0);
     });
 
-    it("does not leak unused limit/where refs", () => {
-      expect(mockLimit).toBeDefined();
-      expect(mockWhere).toBeDefined();
+    it("parses JSON-stringified subquery payloads and derives fallback community code", async () => {
+      setupSelectMock({
+        profileRow: {
+          id: "u-lead-1",
+          email: "lead@aisat.ac.in",
+          fullName: "Student Lead",
+          role: "lead",
+          isActive: true,
+        },
+        memberRows: JSON.stringify([
+          {
+            memberRole: "lead",
+            id: "comm-1",
+            name: "Coding Club",
+            slug: "coding-club",
+            code: null,
+            scope: "internal",
+            category: "Tech",
+          },
+        ]),
+        deptRows: "[]",
+        deptTeamRows: "[]",
+      });
+
+      const session = await resolveAuthSessionForUser("u-lead-1", "lead@aisat.ac.in");
+      expect(mockLeftJoin).toHaveBeenCalledTimes(3);
+      expect(mockLimit).toHaveBeenCalledTimes(1);
+      expect(session?.isLead).toBe(true);
+      expect(session?.leadCommunities[0]?.code).toBe("CODINGCLUB");
+    });
+
+    it("prevents admin and principal accounts from inheriting operational role flags", async () => {
+      setupSelectMock({
+        profileRow: {
+          id: "u-admin-1",
+          email: "admin@aisat.ac.in",
+          fullName: "IT Admin",
+          role: "admin",
+          isActive: true,
+        },
+        memberRows: [
+          {
+            memberRole: "fic",
+            id: "comm-1",
+            name: "IEEE",
+            slug: "ieee",
+            code: "IEEE",
+            scope: "external",
+            category: "Tech",
+          },
+        ],
+        deptRows: [
+          {
+            id: "dept-1",
+            name: "CSE",
+            code: "CSE",
+            hodUserId: "u-other",
+            actingHodUserId: "u-admin-1",
+            isActingHodActive: true,
+          },
+        ],
+      });
+
+      const adminSession = await resolveAuthSessionForUser("u-admin-1");
+      expect(adminSession?.isAdmin).toBe(true);
+      expect(adminSession?.isPrincipal).toBe(false);
+      expect(adminSession?.isHod).toBe(false);
+      expect(adminSession?.isActingHod).toBe(false);
+      expect(adminSession?.isFic).toBe(false);
+      expect(adminSession?.isStaff).toBe(false);
+      expect(adminSession?.isLead).toBe(false);
+
+      setupSelectMock({
+        profileRow: {
+          id: "u-vp-1",
+          email: "vp@aisat.ac.in",
+          fullName: "Vice Principal",
+          role: "vice_principal",
+          isActive: true,
+        },
+        memberRows: [
+          {
+            memberRole: "lead",
+            id: "comm-1",
+            name: "IEEE",
+            slug: "ieee",
+            code: "IEEE",
+            scope: "external",
+            category: "Tech",
+          },
+        ],
+      });
+
+      const vpSession = await resolveAuthSessionForUser("u-vp-1");
+      expect(vpSession?.isVicePrincipal).toBe(true);
+      expect(vpSession?.isPrincipal).toBe(true);
+      expect(vpSession?.isAdmin).toBe(false);
+      expect(vpSession?.isHod).toBe(false);
+      expect(vpSession?.isFic).toBe(false);
+      expect(vpSession?.isLead).toBe(false);
     });
   });
 });
