@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { CheckCircle2, AlertCircle, Ban, Trash2, X } from "lucide-react";
+import { Ban, Trash2 } from "lucide-react";
 import type { AdminUserRow, CampusEvent, Department, UserRole } from "@/types/database";
+import { NotificationBanner } from "@/components/ui/notification-banner";
 import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
 import { AdminEventsView } from "@/features/admin/components/admin-events-view";
 import { AdminOverviewView } from "@/features/admin/components/admin-overview-view";
@@ -223,36 +224,13 @@ function AdminConsoleContent() {
         />
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          {/* Inline Notice Banner */}
           {notice && (
-            <div className="px-4 sm:px-5 pt-3">
-              <div
-                role="status"
-                aria-live="polite"
-                className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 shadow-2xs ${
-                  notice.type === "error"
-                    ? "bg-rose-50 border-rose-200 text-rose-800"
-                    : "bg-emerald-50 border-emerald-200 text-emerald-800"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {notice.type === "error" ? (
-                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{notice.message}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setNotice(null)}
-                  className="p-0.5 rounded hover:bg-black/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
-                  aria-label="Dismiss notification"
-                >
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+            <NotificationBanner
+              variant="toast"
+              type={notice.type}
+              message={notice.message}
+              onClose={() => setNotice(null)}
+            />
           )}
 
           {activeTab === "overview" && (
