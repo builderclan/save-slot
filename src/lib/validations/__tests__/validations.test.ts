@@ -459,6 +459,36 @@ describe("Zod Validation Schemas", () => {
         UpdateCollegeSettingsSchema.safeParse({ timezone: "Not/A_Timezone" }).success
       ).toBe(false);
     });
+
+    it("validates leadTimeEnabled and strict integer leadTimeDays (1–365)", () => {
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({ leadTimeEnabled: false }).success
+      ).toBe(true);
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({
+          leadTimeEnabled: true,
+          leadTimeDays: 1,
+        }).success
+      ).toBe(true);
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({
+          leadTimeEnabled: true,
+          leadTimeDays: 7,
+        }).success
+      ).toBe(true);
+      expect(
+        UpdateCollegeSettingsSchema.safeParse({
+          leadTimeEnabled: true,
+          leadTimeDays: 365,
+        }).success
+      ).toBe(true);
+
+      for (const bad of [0, -1, 366, 1.5, "", null, "7"]) {
+        expect(
+          UpdateCollegeSettingsSchema.safeParse({ leadTimeDays: bad }).success
+        ).toBe(false);
+      }
+    });
   });
 });
 

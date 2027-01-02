@@ -1,4 +1,5 @@
 import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
+import { DEFAULT_LEAD_TIME_DAYS } from "./constants";
 
 export { DEFAULT_CAMPUS_TIMEZONE };
 
@@ -7,6 +8,8 @@ export const DEFAULT_SCHEDULING_POLICY = {
   allowSundays: true,
   campusOpenTime: null as string | null,
   campusCloseTime: null as string | null,
+  leadTimeEnabled: true,
+  leadTimeDays: DEFAULT_LEAD_TIME_DAYS,
 };
 
 const weekdayFmtCache = new Map<string, Intl.DateTimeFormat>();
@@ -89,6 +92,16 @@ export function formatInCampusTz(
 function dateKeyToUtcDayMs(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);
   return Date.UTC(y, m - 1, d);
+}
+
+/**
+ * Adds whole calendar days to a `"yyyy-MM-dd"` date key using pure UTC math
+ * so browsers/servers west of UTC never shift the date back a day.
+ */
+export function addDaysToDateKey(dateKey: string, days: number): string {
+  const date = new Date(`${dateKey}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 /**
