@@ -38,6 +38,7 @@ interface InternalEventDetailViewProps {
   backLabel: string;
   onBack?: () => void;
   embedded?: boolean;
+  footer?: React.ReactNode;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -90,6 +91,7 @@ export function InternalEventDetailView({
   backLabel,
   onBack,
   embedded = false,
+  footer,
 }: InternalEventDetailViewProps) {
   const [hydratedDossier, setHydratedDossier] = useState<{
     eventId: string;
@@ -575,6 +577,11 @@ export function InternalEventDetailView({
           </div>
         </aside>
       </div>
+      {footer && (
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
+          {footer}
+        </div>
+      )}
     </div>
   );
 }

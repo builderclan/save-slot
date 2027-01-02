@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { CheckCircle2, AlertCircle, X } from "lucide-react";
+import { CheckCircle2, AlertCircle, Ban, Trash2, X } from "lucide-react";
 import type { AdminUserRow, CampusEvent, Department, UserRole } from "@/types/database";
 import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
 import { AdminEventsView } from "@/features/admin/components/admin-events-view";
@@ -74,10 +74,15 @@ const AdminConfirmDeleteModal = dynamic(
   () => import("@/features/admin/components/admin-confirm-delete-modal").then((m) => m.AdminConfirmDeleteModal),
   { ssr: false }
 );
+const LeadCancelEventModal = dynamic(
+  () => import("@/features/lead/components/lead-cancel-event-modal").then((m) => m.LeadCancelEventModal),
+  { ssr: false }
+);
 
 function AdminConsoleContent() {
   const [teamDepartment, setTeamDepartment] = useState<Department | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CampusEvent | null>(null);
+  const [cancelTargetEvent, setCancelTargetEvent] = useState<CampusEvent | null>(null);
   const [detailRefreshTrigger, setDetailRefreshTrigger] = useState(0);
   const quickProvisionSessionRef = useRef(0);
   const [quickProvision, setQuickProvision] = useState<{
@@ -170,6 +175,7 @@ function AdminConsoleContent() {
     requestDeleteVenue,
     requestDeleteCommunity,
     requestDeleteDepartment,
+    handleCancelEvent,
     handleConfirmDelete,
     user,
   } = useAdminDashboard();
@@ -385,6 +391,57 @@ function AdminConsoleContent() {
                 backLabel="Master Calendar"
                 onBack={() => setSelectedEvent(null)}
                 embedded
+                footer={(() => {
+                  const canCancel =
+                    selectedEvent.status === "published" ||
+                    selectedEvent.status === "needs_reschedule";
+                  const canDelete =
+                    selectedEvent.status === "draft" ||
+                    selectedEvent.status === "rejected" ||
+                    selectedEvent.status === "cancelled";
+                  if (!canCancel && !canDelete) return null;
+                  const isBusy = actionInProgress === selectedEvent.id;
+                  return (
+                    <section className="pt-6 border-t border-zinc-200/80">
+                      <h2 className="text-xs font-semibold uppercase tracking-wider text-rose-700 mb-3">
+                        Danger Zone
+                      </h2>
+                      <div className="rounded-xl border border-rose-200/80 bg-rose-50/30 px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-semibold text-zinc-900">
+                            {canCancel ? "Cancel event" : "Delete event"}
+                          </div>
+                          <p className="text-[11px] text-zinc-600 mt-0.5 leading-relaxed">
+                            {canCancel
+                              ? "Releases the campus venue slot immediately while keeping the reference number and approval audit trail. Once cancelled, it can be permanently deleted."
+                              : "Permanently removes this event record from the calendar. This action cannot be undone."}
+                          </p>
+                        </div>
+                        {canCancel ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setCancelTargetEvent(selectedEvent)}
+                            className="px-3 py-1.5 h-8 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 shrink-0"
+                          >
+                            <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Cancel Event</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => requestDeleteEvent(selectedEvent)}
+                            className="px-3 py-1.5 h-8 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Delete Event</span>
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  );
+                })()}
               />
             ) : (
               <AdminEventsView
@@ -491,16 +548,46 @@ function AdminConsoleContent() {
         isSubmitting={isSubmittingModal}
       />
 
+      <LeadCancelEventModal
+        isOpen={Boolean(cancelTargetEvent)}
+        event={cancelTargetEvent}
+        isSubmitting={Boolean(
+          cancelTargetEvent && actionInProgress === cancelTargetEvent.id,
+        )}
+        onClose={() => setCancelTargetEvent(null)}
+        onConfirm={async (reason) => {
+          if (!cancelTargetEvent) return;
+          const updated = await handleCancelEvent(cancelTargetEvent.id, reason);
+          if (updated) {
+            setSelectedEvent((prev) =>
+              prev && prev.id === updated.id
+                ? {
+                    ...prev,
+                    status: updated.status,
+                    cancellation_reason: updated.cancellation_reason,
+                  }
+                : prev,
+            );
+            setCancelTargetEvent(null);
+          }
+        }}
+      />
+
       <AdminConfirmDeleteModal
         isOpen={Boolean(deleteTarget)}
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={async () => {
+          const deletedEventId =
+            deleteTarget?.type === "event" ? deleteTarget.id : null;
           const deletedDeptId =
             deleteTarget?.type === "department" ? deleteTarget.id : null;
           const deletedCommunityId =
             deleteTarget?.type === "community" ? deleteTarget.id : null;
           const deleted = await handleConfirmDelete();
+          if (deleted && deletedEventId && deletedEventId === selectedEvent?.id) {
+            setSelectedEvent(null);
+          }
           if (deleted && deletedDeptId && deletedDeptId === selectedDepartmentId) {
             handleSelectDepartment(null);
           }

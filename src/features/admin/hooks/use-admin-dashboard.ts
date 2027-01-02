@@ -1113,6 +1113,40 @@ export function useAdminDashboard() {
     }
   }, [deleteTarget, showNotice]);
 
+  const handleCancelEvent = useCallback(
+    async (
+      eventId: string,
+      cancellationReason: string,
+    ): Promise<CampusEvent | null> => {
+      setActionInProgress(eventId);
+      try {
+        const res = await adminApi.cancelEvent(eventId, cancellationReason);
+        const cancelEpoch = ++sectionEpochsRef.current.events;
+        void adminApi
+          .getEventSummary()
+          .then((freshSummary) => {
+            if (sectionEpochsRef.current.events === cancelEpoch) {
+              setEventSummary(freshSummary);
+            }
+          })
+          .catch(() => {
+            // Keep previous summary rather than flashing counts to zero
+          });
+        showNotice("Event cancelled and venue slot released.");
+        return res.event;
+      } catch (err) {
+        showNotice(
+          err instanceof Error ? err.message : "Failed to cancel event",
+          "error",
+        );
+        return null;
+      } finally {
+        setActionInProgress(null);
+      }
+    },
+    [showNotice],
+  );
+
   const publishedCount = useMemo(
     () =>
       eventSummary
@@ -1463,6 +1497,7 @@ export function useAdminDashboard() {
     requestDeleteVenue,
     requestDeleteCommunity,
     requestDeleteDepartment,
+    handleCancelEvent,
     handleConfirmDelete,
     user,
     logout,
