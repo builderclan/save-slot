@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -27,18 +28,9 @@ import {
 } from "./calendar-nav-controls";
 import { UserAvatar } from "@/components/ui";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { SubscribeCalendarButton } from "@/features/events/components/subscribe-calendar-button";
+import { useCalendar } from "@/context/calendar-context";
 import { campusConfig } from "@/lib/config/campus";
-
-function getRoleDisplayLabel(user: NonNullable<ReturnType<typeof useAuth>["user"]>): string {
-  if (user.role === "principal") return "College Principal";
-  if (user.role === "vice_principal") return "Vice Principal";
-  if (user.role === "admin") return "Campus Admin";
-  if (user.isActingHod) return "Acting HOD";
-  if (user.role === "hod" || user.isHod) return "Head of Department";
-  if (user.role === "fic" || user.isFic) return "Faculty-in-Charge";
-  if (user.role === "staff") return "Department Staff";
-  return "Community Lead";
-}
 
 function getRoleShortBadge(user: NonNullable<ReturnType<typeof useAuth>["user"]>): string {
   if (user.role === "principal") return "Principal";
@@ -54,6 +46,7 @@ function getRoleShortBadge(user: NonNullable<ReturnType<typeof useAuth>["user"]>
 export function Navbar() {
   const pathname = usePathname();
   const { user, loading, logout, isLoggingOut } = useAuth();
+  const calendar = useCalendar();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -66,6 +59,23 @@ export function Navbar() {
     setMobileMenuOpen(false);
     setUserMenuOpen(false);
   }, [pathname]);
+
+  // Close mobile menu on Escape and lock background scroll while open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   // Manage focus, Arrow/Home/End navigation, outside click, and Escape for user menu
   useEffect(() => {
@@ -158,12 +168,12 @@ export function Navbar() {
         SaveSlot • Campus Events & Scheduling • {campusConfig.name} ({campusConfig.shortName})
       </h1>
 
-      <div className="w-full px-3 lg:px-6 h-full relative flex items-center justify-between gap-2 lg:gap-4">
+      <div className="w-full px-2.5 sm:px-3 lg:px-6 h-full relative flex items-center justify-between gap-1.5 sm:gap-2 lg:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
         {/* Left: Brand + Date Controls if on Calendar Home */}
-        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0 xl:justify-self-start">
           {/* Brand & Campus Badge */}
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-            <div className="relative w-8 h-8 rounded-xl overflow-hidden shrink-0 shadow-2xs ring-1 ring-zinc-900/10 transition-transform group-hover:scale-105 bg-white">
+            <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-xl overflow-hidden shrink-0 shadow-2xs ring-1 ring-zinc-900/10 transition-transform group-hover:scale-105 bg-white">
               <Image
                 src="/icon.png"
                 alt="SaveSlot"
@@ -179,7 +189,7 @@ export function Navbar() {
                   Save<span className="text-indigo-600">Slot</span>
                 </span>
                 <span
-                  className="hidden xl:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-zinc-200 bg-zinc-50 text-zinc-600 font-medium"
+                  className="hidden lg:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-zinc-200 bg-zinc-50 text-zinc-600 font-medium"
                   title={campusConfig.name}
                 >
                   {campusConfig.shortName}
@@ -193,7 +203,7 @@ export function Navbar() {
         </div>
 
         {/* Center: Navigation / View Switcher */}
-        <div className="hidden md:flex items-center justify-center shrink-0">
+        <div className="hidden md:flex items-center justify-center shrink-0 xl:justify-self-center">
           {isCalendarHome ? (
             <CalendarViewSwitcher user={user} />
           ) : (
@@ -305,13 +315,22 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Right side: Notification Bell + Desktop Auth */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Right side: Subscribe (calendar home) + Notification Bell + Desktop Auth */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 xl:justify-self-end">
+          {isCalendarHome && calendar && (
+            <SubscribeCalendarButton
+              selectedOrigin={calendar.feedContext.selectedOrigin}
+              selectedDepartmentId={calendar.feedContext.selectedDepartmentId}
+              departments={calendar.feedContext.departments}
+              compactOnMobile
+            />
+          )}
+
           {user && <NotificationBell />}
 
           {/* Auth session / logout / login (Desktop) */}
           {loading ? (
-            <div className="w-16 sm:w-24 h-8 rounded-xl bg-zinc-100 animate-pulse" />
+            <div className="hidden lg:block w-24 h-8 rounded-lg bg-zinc-100 animate-pulse shrink-0" />
           ) : user ? (
             <div ref={userMenuRef} className="hidden sm:block relative">
               <button
@@ -392,7 +411,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="hidden sm:flex h-8 px-2.5 lg:px-3 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-900 text-xs font-medium transition-colors items-center gap-1.5 cursor-pointer shrink-0 active:scale-[0.98] whitespace-nowrap"
+              className="hidden lg:flex h-8 px-3 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-900 text-xs font-medium transition-colors items-center gap-1.5 cursor-pointer shrink-0 active:scale-[0.98] whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5 text-zinc-500" />
               <span>Staff Login</span>
@@ -412,173 +431,233 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile & Tablet Drawer Menu */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-zinc-200/80 bg-white/98 backdrop-blur-md px-4 py-4 space-y-3 shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
-          {/* User info banner if logged in */}
-          {user ? (
-            <div className="p-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <UserAvatar
-                  name={formatDisplayName(user.fullName)}
-                  email={user.email}
-                  role={user.role}
-                  avatarUrl={user.avatarUrl}
-                  size={36}
-                />
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-zinc-900 truncate">
-                    {formatDisplayName(user.fullName)}
-                  </div>
-                  <div className="text-[11px] text-zinc-500 truncate">
-                    {user.email} · <span className="capitalize font-medium">{getRoleDisplayLabel(user)}</span>
+      {/* Mobile & Tablet Navigation Drawer */}
+      {mobileMenuOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+        <div className="lg:hidden fixed inset-x-0 top-14 bottom-0 z-50">
+          {/* Backdrop Scrim */}
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+            className="absolute inset-0 bg-zinc-950/25 ss-backdrop-enter"
+          />
+
+          {/* Solid White Panel (zero calendar bleed-through) */}
+          <div className="relative bg-white border-b border-zinc-200/90 shadow-lg max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain animate-in fade-in slide-in-from-top-2 duration-150">
+            {/* User Header */}
+            {user && (
+              <div className="px-4 py-3.5 border-b border-zinc-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <UserAvatar
+                    name={formatDisplayName(user.fullName)}
+                    email={user.email}
+                    role={user.role}
+                    avatarUrl={user.avatarUrl}
+                    size={36}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-zinc-900 truncate leading-tight">
+                      {formatDisplayName(user.fullName)}
+                    </div>
+                    <div className="text-xs text-zinc-500 truncate leading-tight mt-0.5">
+                      {user.email}
+                    </div>
                   </div>
                 </div>
+                <span className="shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200/80 whitespace-nowrap">
+                  {getRoleShortBadge(user)}
+                </span>
               </div>
+            )}
 
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-zinc-600 text-xs font-medium transition-all flex items-center gap-1 shrink-0 active:scale-95"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
-              </button>
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium flex items-center justify-center gap-2 shadow-2xs transition-colors active:scale-[0.98]"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Campus Staff Login</span>
-            </Link>
-          )}
-
-          {/* Navigation Links */}
-          <nav className="space-y-1 pt-1" aria-label="Mobile navigation">
-            <Link
-              href="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                pathname === "/"
-                  ? "bg-zinc-100 text-zinc-900"
-                  : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-              }`}
-            >
-              <CalendarIcon className="w-4 h-4 text-zinc-500" />
-              <span>Public Notice Board Calendar</span>
-            </Link>
-
-            {(user?.isLead || user?.isStaff) && (
+            {/* Primary Navigation Links */}
+            <nav className="p-2 space-y-0.5" aria-label="Mobile navigation">
               <Link
-                href="/lead"
+                href="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  pathname.startsWith("/lead")
-                    ? "bg-indigo-50 text-indigo-700"
-                    : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
+                className={`h-10 flex items-center gap-3 px-3 rounded-lg text-sm transition-colors ${
+                  pathname === "/"
+                    ? "bg-zinc-100 text-zinc-900 font-semibold"
+                    : "text-zinc-700 font-medium hover:bg-zinc-50 hover:text-zinc-900"
                 }`}
               >
-                <LayoutGrid className="w-4 h-4 text-indigo-500" />
-                <span>{user?.isLead ? "Lead Workspace" : "Proposer Workspace"}</span>
-                {user.leadCommunities?.[0] && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-100/70 text-indigo-700 font-normal ml-auto">
-                    {user.leadCommunities[0].name}
+                <CalendarIcon
+                  className={`w-4 h-4 shrink-0 ${pathname === "/" ? "text-zinc-900" : "text-zinc-400"}`}
+                  aria-hidden="true"
+                />
+                <span>Calendar</span>
+              </Link>
+
+              {(user?.isPrincipal || user?.isVicePrincipal) && (
+                <Link
+                  href="/principal"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`h-10 flex items-center gap-3 px-3 rounded-lg text-sm transition-colors ${
+                    pathname.startsWith("/principal")
+                      ? "bg-zinc-100 text-zinc-900 font-semibold"
+                      : "text-zinc-700 font-medium hover:bg-zinc-50 hover:text-zinc-900"
+                  }`}
+                >
+                  <GraduationCap
+                    className={`w-4 h-4 shrink-0 ${pathname.startsWith("/principal") ? "text-zinc-900" : "text-zinc-400"}`}
+                    aria-hidden="true"
+                  />
+                  <span>{user?.role === "vice_principal" ? "Vice Principal Desk" : "Principal Desk"}</span>
+                </Link>
+              )}
+
+              {(user?.isHod || user?.isActingHod) && (
+                <Link
+                  href="/hod"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`h-10 flex items-center gap-3 px-3 rounded-lg text-sm transition-colors ${
+                    pathname.startsWith("/hod")
+                      ? "bg-zinc-100 text-zinc-900 font-semibold"
+                      : "text-zinc-700 font-medium hover:bg-zinc-50 hover:text-zinc-900"
+                  }`}
+                >
+                  <Building2
+                    className={`w-4 h-4 shrink-0 ${pathname.startsWith("/hod") ? "text-zinc-900" : "text-zinc-400"}`}
+                    aria-hidden="true"
+                  />
+                  <span>HOD Desk</span>
+                </Link>
+              )}
+
+              {user?.isFic && (
+                <Link
+                  href="/fic"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`h-10 flex items-center gap-3 px-3 rounded-lg text-sm transition-colors ${
+                    pathname.startsWith("/fic")
+                      ? "bg-zinc-100 text-zinc-900 font-semibold"
+                      : "text-zinc-700 font-medium hover:bg-zinc-50 hover:text-zinc-900"
+                  }`}
+                >
+                  <UserCheck
+                    className={`w-4 h-4 shrink-0 ${pathname.startsWith("/fic") ? "text-zinc-900" : "text-zinc-400"}`}
+                    aria-hidden="true"
+                  />
+                  <span>FIC Desk</span>
+                </Link>
+              )}
+
+              {(user?.isLead || user?.isStaff) && (
+                <Link
+                  href="/lead"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`h-10 flex items-center justify-between gap-3 px-3 rounded-lg text-sm transition-colors ${
+                    pathname.startsWith("/lead")
+                      ? "bg-zinc-100 text-zinc-900 font-semibold"
+                      : "text-zinc-700 font-medium hover:bg-zinc-50 hover:text-zinc-900"
+                  }`}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <LayoutGrid
+                      className={`w-4 h-4 shrink-0 ${pathname.startsWith("/lead") ? "text-zinc-900" : "text-zinc-400"}`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{user?.isLead ? "Lead Workspace" : "Workspace"}</span>
                   </span>
-                )}
-              </Link>
-            )}
+                  {user.leadCommunities?.[0] && (
+                    <span className="text-xs text-zinc-500 font-normal truncate max-w-[120px]">
+                      {user.leadCommunities[0].name}
+                    </span>
+                  )}
+                </Link>
+              )}
 
-            {(user?.isHod || user?.isActingHod) && (
-              <Link
-                href="/hod"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  pathname.startsWith("/hod")
-                    ? "bg-teal-50 text-teal-800"
-                    : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                }`}
-              >
-                <Building2 className="w-4 h-4 text-teal-600" />
-                <span>HOD Approval Desk</span>
-              </Link>
-            )}
+              {user?.isAdmin && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`h-10 flex items-center gap-3 px-3 rounded-lg text-sm transition-colors ${
+                    pathname.startsWith("/admin")
+                      ? "bg-zinc-100 text-zinc-900 font-semibold"
+                      : "text-zinc-700 font-medium hover:bg-zinc-50 hover:text-zinc-900"
+                  }`}
+                >
+                  <Shield
+                    className={`w-4 h-4 shrink-0 ${pathname.startsWith("/admin") ? "text-zinc-900" : "text-zinc-400"}`}
+                    aria-hidden="true"
+                  />
+                  <span>Admin Console</span>
+                </Link>
+              )}
 
-            {user?.isFic && (
-              <Link
-                href="/fic"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  pathname.startsWith("/fic")
-                    ? "bg-cyan-50 text-cyan-800"
-                    : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                }`}
-              >
-                <UserCheck className="w-4 h-4 text-cyan-600" />
-                <span>FIC Approval Desk</span>
-              </Link>
-            )}
+              {(user?.isPrincipal ||
+                user?.isVicePrincipal ||
+                user?.isAdmin ||
+                user?.isHod ||
+                user?.isActingHod ||
+                user?.isFic) && (
+                <Link
+                  href="/reports/summary"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`h-10 flex items-center gap-3 px-3 rounded-lg text-sm transition-colors ${
+                    pathname.startsWith("/reports")
+                      ? "bg-zinc-100 text-zinc-900 font-semibold"
+                      : "text-zinc-700 font-medium hover:bg-zinc-50 hover:text-zinc-900"
+                  }`}
+                >
+                  <BarChart2
+                    className={`w-4 h-4 shrink-0 ${pathname.startsWith("/reports") ? "text-zinc-900" : "text-zinc-400"}`}
+                    aria-hidden="true"
+                  />
+                  <span>Reports</span>
+                </Link>
+              )}
+            </nav>
 
-            {(user?.isPrincipal || user?.isVicePrincipal) && (
-              <Link
-                href="/principal"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  pathname.startsWith("/principal")
-                    ? "bg-purple-50 text-purple-900"
-                    : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                }`}
-              >
-                <GraduationCap className="w-4 h-4 text-purple-600" />
-                <span>{user?.role === "vice_principal" ? "Vice Principal Approval Desk" : "Principal Approval Desk"}</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-purple-100/70 text-purple-800 font-semibold ml-auto">
-                  Executive
-                </span>
-              </Link>
-            )}
+            {/* Account Actions */}
+            <div className="p-2 border-t border-zinc-100 space-y-0.5">
+              {user ? (
+                <>
+                  {user.isAdmin && (
+                    <Link
+                      href="/admin?tab=settings"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="h-10 flex items-center gap-3 px-3 rounded-lg text-sm font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors"
+                    >
+                      <Settings className="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
+                      <span>College Settings</span>
+                    </Link>
+                  )}
 
-            {user?.isAdmin && (
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  pathname.startsWith("/admin")
-                    ? "bg-amber-50 text-amber-900"
-                    : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                }`}
-              >
-                <Shield className="w-4 h-4 text-amber-600" />
-                <span>Admin Operations Console</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100/70 text-amber-800 font-semibold ml-auto">
-                  Admin
-                </span>
-              </Link>
-            )}
+                  <Link
+                    href="/forgot-password"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="h-10 flex items-center gap-3 px-3 rounded-lg text-sm font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors"
+                  >
+                    <KeyRound className="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
+                    <span>Reset Password</span>
+                  </Link>
 
-            {(user?.isPrincipal ||
-              user?.isVicePrincipal ||
-              user?.isAdmin ||
-              user?.isHod ||
-              user?.isActingHod ||
-              user?.isFic) && (
-              <Link
-                href="/reports/summary"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  pathname.startsWith("/reports")
-                    ? "bg-indigo-50 text-indigo-900"
-                    : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
-                }`}
-              >
-                <BarChart2 className="w-4 h-4 text-indigo-600" />
-                <span>Summary Reports Register</span>
-              </Link>
-            )}
-          </nav>
-        </div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="w-full h-10 flex items-center gap-3 px-3 rounded-lg text-sm font-medium text-zinc-700 hover:text-rose-600 hover:bg-rose-50/70 transition-colors cursor-pointer disabled:opacity-50 text-left"
+                  >
+                    <LogOut className="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
+                    <span>{isLoggingOut ? "Signing out…" : "Sign out"}</span>
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full h-10 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors active:scale-[0.98]"
+                >
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
+                  <span>Staff Login</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </header>
   );

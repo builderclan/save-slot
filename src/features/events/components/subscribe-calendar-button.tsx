@@ -9,6 +9,7 @@ interface SubscribeCalendarButtonProps {
   selectedOrigin: NoticeBoardOriginFilter;
   selectedDepartmentId: string;
   departments: Department[];
+  compactOnMobile?: boolean;
 }
 
 export function buildFeedQueryPath(
@@ -40,6 +41,7 @@ export function SubscribeCalendarButton({
   selectedOrigin,
   selectedDepartmentId,
   departments,
+  compactOnMobile = false,
 }: SubscribeCalendarButtonProps) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -108,10 +110,14 @@ export function SubscribeCalendarButton({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="h-8 px-2.5 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] whitespace-nowrap"
+        aria-label={compactOnMobile ? "Subscribe to calendar" : undefined}
+        title="Subscribe via iCal"
+        className={`h-8 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
+          compactOnMobile ? "w-8 lg:w-auto lg:px-2.5" : "px-2.5"
+        }`}
       >
-        <CalendarPlus className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
-        <span>Subscribe</span>
+        <CalendarPlus className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
+        <span className={compactOnMobile ? "hidden lg:inline" : undefined}>Subscribe</span>
       </button>
 
       {open && (
