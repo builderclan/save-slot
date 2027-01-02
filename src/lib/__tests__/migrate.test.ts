@@ -65,7 +65,7 @@ DB_PORT=5432
       expect(files.length).toBeGreaterThanOrEqual(20);
       expect(files[0]).toBe("001_initial_schema.sql");
       expect(files[1]).toBe("002_optional_registration_url.sql");
-      expect(files[files.length - 1]).toBe("023_optimize_hot_path_indexes.sql");
+      expect(files[files.length - 1]).toBe("024_add_lead_time_settings.sql");
 
       // Verify all items are .sql
       for (const file of files) {
@@ -301,6 +301,10 @@ DB_PORT=5432
                 name: "022_harden_rls_policies.sql",
                 applied_at: "2026-12-26T10:00:00.000Z",
               },
+              {
+                name: "023_optimize_hot_path_indexes.sql",
+                applied_at: "2026-12-28T10:00:00.000Z",
+              },
             ],
           });
         }
@@ -310,7 +314,7 @@ DB_PORT=5432
       const mockClient = { query: mockQuery };
       const res = await runMigrations({ client: mockClient });
 
-      expect(res.appliedCount).toBe(1); // Only 023 was pending
+      expect(res.appliedCount).toBe(1); // Only 024 was pending
       expect(queryLog).toContain("BEGIN;");
       expect(queryLog).toContain("COMMIT;");
       expect(queryLog.some((q) => q.includes("pg_advisory_lock"))).toBe(true);

@@ -12,7 +12,6 @@ import { useFloatingPortal } from "./hooks/use-floating-portal";
 import {
   format,
   parseISO,
-  addDays,
   addMonths,
   subMonths,
   startOfMonth,
@@ -26,11 +25,20 @@ import {
   startOfDay,
   isValid,
 } from "date-fns";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
+import {
+  addDaysToDateKey,
+  getCampusDateParts,
+} from "@/lib/conflicts/timezone";
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
 
 export interface DatePickerProps {
   value: string; // "yyyy-MM-dd"
   onChange: (dateStr: string) => void;
   minDate?: string; // "yyyy-MM-dd"
+  leadTimeEnabled?: boolean;
+  leadTimeDays?: number;
+  timezone?: string;
   label?: string;
   badge?: React.ReactNode;
   hint?: string;
@@ -46,6 +54,9 @@ export function DatePicker({
   value,
   onChange,
   minDate,
+  leadTimeEnabled = true,
+  leadTimeDays = DEFAULT_LEAD_TIME_DAYS,
+  timezone = DEFAULT_CAMPUS_TIMEZONE,
   label,
   badge,
   hint,
@@ -83,12 +94,16 @@ export function DatePicker({
     return parsedValue || (parsedMinDate ? parsedMinDate : new Date());
   });
 
-  // When value changes externally and dialog opens, sync viewMonth
+  // When value or minDate changes externally, keep viewMonth on a reachable month
   useEffect(() => {
-    if (parsedValue) {
+    if (parsedValue && (!parsedMinDate || !isBefore(startOfDay(parsedValue), parsedMinDate))) {
       setViewMonth(parsedValue);
+    } else if (parsedMinDate) {
+      setViewMonth((prev) =>
+        isBefore(endOfMonth(prev), parsedMinDate) ? parsedMinDate : prev,
+      );
     }
-  }, [parsedValue, isOpen]);
+  }, [parsedValue, parsedMinDate, isOpen]);
 
   const handleClose = useCallback(() => setIsOpen(false), []);
   const handleEscape = useCallback(() => {
@@ -134,10 +149,32 @@ export function DatePicker({
     triggerRef.current?.focus();
   };
 
+  const campusTodayKey = getCampusDateParts(new Date(), timezone).dateKey;
+
+  const presetOptions = useMemo(() => {
+    if (!leadTimeEnabled) {
+      return [
+        { days: 0, label: "Today" },
+        { days: 7, label: "+1 Week" },
+        { days: 30, label: "+1 Month" },
+      ];
+    }
+
+    const earliest = leadTimeDays;
+    const second = earliest < 14 ? 14 : earliest + 7;
+    const third = second < 30 ? 30 : earliest + 30;
+    return [
+      { days: earliest, label: `+${earliest}d (Earliest)` },
+      { days: second, label: second === 14 ? "+2 Weeks" : `+${second}d` },
+      { days: third, label: third === 30 ? "+1 Month" : `+${third}d` },
+    ];
+  }, [leadTimeEnabled, leadTimeDays]);
+
   const handleApplyPreset = (daysToAdd: number) => {
-    const target = addDays(new Date(), daysToAdd);
+    const targetKey = addDaysToDateKey(campusTodayKey, daysToAdd);
+    const target = parseISO(targetKey);
     if (parsedMinDate && isBefore(startOfDay(target), parsedMinDate)) return;
-    onChange(format(target, "yyyy-MM-dd"));
+    onChange(targetKey);
     setIsOpen(false);
     triggerRef.current?.focus();
   };
@@ -222,12 +259,9 @@ export function DatePicker({
           >
             {/* Quick Preset Pills */}
             <div className="flex items-center gap-1.5 mb-3 pb-2.5 border-b border-zinc-100 overflow-x-auto">
-              {[
-                { days: 7, label: "+7 Days (Earliest)" },
-                { days: 14, label: "+2 Weeks" },
-                { days: 30, label: "+1 Month" },
-              ].map((p) => {
-                const target = addDays(new Date(), p.days);
+              {presetOptions.map((p) => {
+                const targetKey = addDaysToDateKey(campusTodayKey, p.days);
+                const target = parseISO(targetKey);
                 const isBlocked = parsedMinDate ? isBefore(startOfDay(target), parsedMinDate) : false;
                 return (
                   <button

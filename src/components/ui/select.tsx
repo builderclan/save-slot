@@ -241,6 +241,7 @@ export function Select<T extends string = string>({
           <div
             ref={menuRef}
             role="listbox"
+            aria-label={effectiveAriaLabel || label || placeholder}
             tabIndex={-1}
             style={{
               position: "fixed",
@@ -267,6 +268,11 @@ export function Select<T extends string = string>({
                     key={opt.value}
                     role="option"
                     aria-selected={isSelected}
+                    aria-label={
+                      opt.description
+                        ? `${opt.label} (${opt.description})`
+                        : opt.label
+                    }
                     onClick={() => !opt.disabled && handleSelect(opt.value)}
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     className={`px-3 py-2 rounded-lg text-xs cursor-pointer flex items-center justify-between transition-colors select-none ${

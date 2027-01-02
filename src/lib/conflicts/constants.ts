@@ -18,6 +18,8 @@ export const SOFT_HOLD_STATUSES = [
 ] as const;
 
 export const DEFAULT_LEAD_TIME_DAYS = 7;
+export const MIN_LEAD_TIME_DAYS = 1;
+export const MAX_LEAD_TIME_DAYS = 365;
 export const MAX_CONFLICT_RESULTS = 5;
 export const SAFE_SLOT_BUFFER_MINUTES = 30;
 export const SAFE_SLOT_SCAN_DAYS = 5;

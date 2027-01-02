@@ -127,6 +127,29 @@ describe("Admin College Settings API (/api/admin/settings)", () => {
     const data = await res.json();
     expect(data.settings.short_code).toBe("AISAT");
     expect(data.settings.academic_year_start_month).toBe(7);
+    expect(data.settings.lead_time_enabled).toBe(true);
+    expect(data.settings.lead_time_days).toBe(7);
+  });
+
+  it("allows Principal on GET (read-only settings access)", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("principal"));
+    mockSelectLimit.mockResolvedValueOnce([
+      {
+        id: 1,
+        collegeName: "AISAT",
+        shortCode: "AISAT",
+        academicYearStartMonth: 7,
+        timezone: "Asia/Kolkata",
+        leadTimeEnabled: false,
+        leadTimeDays: 14,
+      },
+    ]);
+
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.settings.lead_time_enabled).toBe(false);
+    expect(data.settings.lead_time_days).toBe(14);
   });
 
   it("blocks Principal from mutating settings on PATCH (IT Admin only)", async () => {
@@ -138,6 +161,70 @@ describe("Admin College Settings API (/api/admin/settings)", () => {
       })
     );
     expect(res.status).toBe(403);
+  });
+
+  it("persists leadTimeEnabled: false without overwriting leadTimeDays when omitted", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockUpdateReturning.mockResolvedValueOnce([
+      {
+        id: 1,
+        collegeName: "AISAT",
+        shortCode: "AISAT",
+        academicYearStartMonth: 7,
+        timezone: "Asia/Kolkata",
+        leadTimeEnabled: false,
+        leadTimeDays: 14,
+        updatedAt: new Date("2026-10-02T00:00:00Z"),
+      },
+    ]);
+
+    const res = await PATCH(
+      new Request("http://localhost/api/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ leadTimeEnabled: false }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const passedSet = mockUpdateSet.mock.calls[0][0];
+    expect(passedSet.leadTimeEnabled).toBe(false);
+    expect("leadTimeDays" in passedSet).toBe(false);
+    const data = await res.json();
+    expect(data.settings.lead_time_enabled).toBe(false);
+    expect(data.settings.lead_time_days).toBe(14);
+  });
+
+  it("updates leadTimeDays on PATCH as IT Admin", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(makeSession("admin"));
+    mockUpdateReturning.mockResolvedValueOnce([
+      {
+        id: 1,
+        collegeName: "AISAT",
+        shortCode: "AISAT",
+        academicYearStartMonth: 7,
+        timezone: "Asia/Kolkata",
+        leadTimeEnabled: true,
+        leadTimeDays: 14,
+        updatedAt: new Date("2026-10-02T00:00:00Z"),
+      },
+    ]);
+
+    const res = await PATCH(
+      new Request("http://localhost/api/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ leadTimeEnabled: true, leadTimeDays: 14 }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const passedSet = mockUpdateSet.mock.calls[0][0];
+    expect(passedSet.leadTimeEnabled).toBe(true);
+    expect(passedSet.leadTimeDays).toBe(14);
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "settings.updated",
+        metadata: { changedFields: ["leadTimeEnabled", "leadTimeDays"] },
+      })
+    );
   });
 
   it("updates settings cleanly on PATCH as IT Admin", async () => {

@@ -6,6 +6,7 @@ import {
   DEFAULT_CAMPUS_TIMEZONE,
   differenceInCampusCalendarDays,
 } from "@/lib/conflicts/timezone";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
 import {
   formatAudienceLabels,
   legacyAudienceToSelection,
@@ -41,6 +42,8 @@ function getQueueNoticeBadge(
   isSelected: boolean,
   checkingActiveConflict: boolean,
   activeConflictResult: ConflictCheckResult | null,
+  leadTimeEnabled: boolean,
+  leadTimeDays: number,
 ): { label: string; className: string } {
   if (isSelected && !checkingActiveConflict && activeConflictResult) {
     if (activeConflictResult.hasConflict) {
@@ -79,7 +82,7 @@ function getQueueNoticeBadge(
     };
   }
 
-  if (leadNotice < 7) {
+  if (leadTimeEnabled && leadNotice < leadTimeDays) {
     return {
       label: `${leadNotice}d notice`,
       className: "text-amber-800 bg-amber-50 border-amber-200",
@@ -101,6 +104,8 @@ interface PrincipalInboxViewProps {
   activeConflictResult: ConflictCheckResult | null;
   activeConflictError?: string | null;
   campusTimezone?: string;
+  leadTimeEnabled?: boolean;
+  leadTimeDays?: number;
   onInspectLiveNotice: (event: CampusEvent) => void;
   onOpenReject: (event: CampusEvent) => void;
   onSuggestReschedule?: (event: CampusEvent, note: string) => void;
@@ -126,6 +131,8 @@ export function PrincipalInboxView({
   activeConflictResult,
   activeConflictError,
   campusTimezone = DEFAULT_CAMPUS_TIMEZONE,
+  leadTimeEnabled = true,
+  leadTimeDays = DEFAULT_LEAD_TIME_DAYS,
   onInspectLiveNotice,
   onOpenReject,
   onSuggestReschedule,
@@ -210,6 +217,12 @@ export function PrincipalInboxView({
               isSelected,
               checkingActiveConflict,
               activeConflictResult,
+              isSelected
+                ? (activeConflictResult?.leadTimeEnabled ?? leadTimeEnabled)
+                : leadTimeEnabled,
+              isSelected
+                ? (activeConflictResult?.requiredLeadTimeDays ?? leadTimeDays)
+                : leadTimeDays,
             );
 
             return (
@@ -367,10 +380,14 @@ export function PrincipalInboxView({
                     new Date(),
                     campusTimezone,
                   );
+                  const effectiveLeadEnabled =
+                    activeConflictResult?.leadTimeEnabled ?? leadTimeEnabled;
+                  const effectiveLeadDays =
+                    activeConflictResult?.requiredLeadTimeDays ?? leadTimeDays;
                   return (
                     <span
                       className={`text-xs font-medium px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
-                        days < 7
+                        effectiveLeadEnabled && days < effectiveLeadDays
                           ? "text-amber-800 bg-amber-50 border-amber-200"
                           : "text-emerald-700 bg-emerald-50 border-emerald-200"
                       }`}
@@ -418,18 +435,31 @@ export function PrincipalInboxView({
 
                 <div>
                   <div className="text-xs font-medium text-zinc-400">
-                    Venue &amp; Capacity
+                    {activeEvent.is_virtual ? "Format" : "Venue & Capacity"}
                   </div>
-                  <div className="font-semibold text-zinc-900 mt-1">
-                    {activeEvent.venue?.name || "Campus Venue"}
-                  </div>
-                  <div className="text-xs text-zinc-500 mt-0.5 flex flex-wrap items-center gap-x-1.5">
-                    <span>{activeEvent.venue?.building}</span>
-                    <span aria-hidden="true">•</span>
-                    <span className="whitespace-nowrap">
-                      Capacity: {activeEvent.venue?.capacity || "N/A"}
-                    </span>
-                  </div>
+                  {activeEvent.is_virtual ? (
+                    <>
+                      <div className="font-semibold text-zinc-900 mt-1">
+                        Online / Virtual
+                      </div>
+                      <div className="text-xs text-zinc-500 mt-0.5 truncate">
+                        {activeEvent.virtual_link || "No physical room lock"}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-semibold text-zinc-900 mt-1">
+                        {activeEvent.venue?.name || "Campus Venue"}
+                      </div>
+                      <div className="text-xs text-zinc-500 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                        <span>{activeEvent.venue?.building}</span>
+                        <span aria-hidden="true">•</span>
+                        <span className="whitespace-nowrap">
+                          Capacity: {activeEvent.venue?.capacity || "N/A"}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div>
@@ -551,7 +581,7 @@ export function PrincipalInboxView({
                             <div className="flex-1">
                               <span className="font-semibold text-amber-950">Short Notice: </span>
                               <span className="text-amber-800">
-                                Submitted with {activeConflictResult.leadTimeDays}d notice (policy asks for 7d).
+                                {`Submitted with ${activeConflictResult.leadTimeDays}d notice (policy asks for ${activeConflictResult.requiredLeadTimeDays ?? leadTimeDays}d).`}
                               </span>
                             </div>
                           </div>
@@ -566,6 +596,36 @@ export function PrincipalInboxView({
                                   <li key={idx}>{warning}</li>
                                 ))}
                               </ul>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
+                ) : activeEvent.is_virtual ? (
+                  (() => {
+                    const days = differenceInCampusCalendarDays(
+                      parseISO(activeEvent.start_time),
+                      new Date(),
+                      campusTimezone,
+                    );
+                    const isShortNotice = leadTimeEnabled && days < leadTimeDays;
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50/70 px-3.5 py-2.5 rounded-lg border border-emerald-200/80">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                          <span className="font-medium">
+                            Online / Virtual • No physical venue reservation required
+                          </span>
+                        </div>
+                        {isShortNotice && (
+                          <div className="px-3.5 py-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs flex items-start gap-2">
+                            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="flex-1">
+                              <span className="font-semibold text-amber-950">Short Notice: </span>
+                              <span className="text-amber-800">
+                                {`Submitted with ${days}d notice (policy asks for ${leadTimeDays}d).`}
+                              </span>
                             </div>
                           </div>
                         )}

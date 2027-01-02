@@ -35,17 +35,31 @@ function makeSession(overrides: Partial<AuthSession> = {}): AuthSession {
   };
 }
 
-function makeClient(timezone?: string) {
+function makeClient(
+  settings?:
+    | string
+    | {
+        timezone?: string;
+        leadTimeEnabled?: boolean;
+        leadTimeDays?: number;
+      },
+) {
+  const row =
+    typeof settings === "string"
+      ? { timezone: settings, leadTimeEnabled: true, leadTimeDays: 7 }
+      : settings;
   return {
     select: () => ({
       from: () => ({
-        limit: vi.fn().mockResolvedValue(timezone ? [{ timezone }] : []),
+        where: () => ({
+          limit: vi.fn().mockResolvedValue(row ? [row] : []),
+        }),
       }),
     }),
   } as unknown as Parameters<typeof validateSubmissionPreconditions>[0];
 }
 
-describe("validateSubmissionPreconditions (campus timezone 7-day rule)", () => {
+describe("validateSubmissionPreconditions (campus timezone & configurable notice rule)", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -67,6 +81,7 @@ describe("validateSubmissionPreconditions (campus timezone 7-day rule)", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.status).toBe(400);
+      expect(result.code).toBe("LEAD_TIME_VIOLATION");
       expect(result.error).toContain("7 days advance notice");
     }
   });
@@ -85,5 +100,49 @@ describe("validateSubmissionPreconditions (campus timezone 7-day rule)", () => {
     );
 
     expect(result).toEqual({ ok: true });
+  });
+
+  it("skips notice check when leadTimeEnabled is false, but still rejects past dates", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
+
+    const upcomingSoon = new Date("2026-10-01T12:00:00Z");
+    const allowed = await validateSubmissionPreconditions(
+      makeClient({ timezone: "Asia/Kolkata", leadTimeEnabled: false, leadTimeDays: 14 }),
+      makeSession(),
+      upcomingSoon
+    );
+    expect(allowed).toEqual({ ok: true });
+
+    const pastDate = new Date("2026-10-01T08:00:00Z");
+    const blocked = await validateSubmissionPreconditions(
+      makeClient({ timezone: "Asia/Kolkata", leadTimeEnabled: false, leadTimeDays: 14 }),
+      makeSession(),
+      pastDate
+    );
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.status).toBe(400);
+      expect(blocked.code).toBe("PAST_DATE");
+    }
+  });
+
+  it("enforces custom leadTimeDays when enabled", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
+
+    const tenDaysOut = new Date("2026-10-11T10:00:00Z");
+    const result = await validateSubmissionPreconditions(
+      makeClient({ timezone: "UTC", leadTimeEnabled: true, leadTimeDays: 14 }),
+      makeSession(),
+      tenDaysOut
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.status).toBe(400);
+      expect(result.code).toBe("LEAD_TIME_VIOLATION");
+      expect(result.error).toContain("14 days advance notice");
+    }
   });
 });

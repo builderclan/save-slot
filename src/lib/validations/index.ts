@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  MAX_LEAD_TIME_DAYS,
+  MIN_LEAD_TIME_DAYS,
+} from "@/lib/conflicts/constants";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -144,6 +148,19 @@ export const UpdateCollegeSettingsSchema = z.object({
     })
     .optional(),
   allowSundays: z.boolean().optional(),
+  leadTimeEnabled: z.boolean().optional(),
+  leadTimeDays: z
+    .number({ message: "Notice period must be a whole number" })
+    .int("Notice period must be a whole number")
+    .min(
+      MIN_LEAD_TIME_DAYS,
+      `Notice period must be at least ${MIN_LEAD_TIME_DAYS} day`,
+    )
+    .max(
+      MAX_LEAD_TIME_DAYS,
+      `Notice period cannot exceed ${MAX_LEAD_TIME_DAYS} days`,
+    )
+    .optional(),
   campusOpenTime: z
     .string()
     .trim()

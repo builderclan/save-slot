@@ -187,4 +187,48 @@ describe("StepSchedule conflict states", () => {
     expect(html).toContain("Venue Already Booked");
     expect(html).not.toContain("Tentative Hold in Venue");
   });
+
+  it("renders custom notice days and disabled notice states accurately", () => {
+    const customHtml = renderStep({
+      leadTimeEnabled: true,
+      leadTimeDays: 14,
+      conflictResult: {
+        hasConflict: false,
+        hasLeadTimeViolation: false,
+        leadTimeEnabled: true,
+        requiredLeadTimeDays: 14,
+        leadTimeDays: 18,
+        severity: "none",
+        message: "Verified.",
+        safeSlots: [],
+      },
+    });
+    expect(customHtml).toContain("14 days notice");
+    expect(customHtml).toContain("meets the 14-day notice rule");
+
+    const disabledVirtualHtml = renderStep({
+      isVirtual: true,
+      leadTimeEnabled: false,
+      leadTimeDays: 14,
+    });
+    expect(disabledVirtualHtml).toContain("No notice limit");
+    expect(disabledVirtualHtml).toContain("Advance notice policy is currently disabled.");
+
+    const disabledSafeHtml = renderStep({
+      leadTimeEnabled: false,
+      leadTimeDays: 14,
+      conflictResult: {
+        hasConflict: false,
+        hasLeadTimeViolation: false,
+        leadTimeEnabled: false,
+        requiredLeadTimeDays: 14,
+        leadTimeDays: 1,
+        severity: "none",
+        message: "Verified.",
+        safeSlots: [],
+      },
+    });
+    expect(disabledSafeHtml).toContain("No notice limit");
+    expect(disabledSafeHtml).not.toContain("notice rule");
+  });
 });

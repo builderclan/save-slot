@@ -202,6 +202,72 @@ describe("Conflict Detection Engine v2 (checkEventConflicts)", () => {
     expect(result.safeSlots[0].fixes).toContain("Meets 7-day notice");
   });
 
+  it("skips lead-time violation when leadTimeEnabled is false while still blocking PAST_DATE", async () => {
+    const tomorrow = addDays(new Date(), 1);
+    const startTime = new Date(tomorrow.setHours(10, 0, 0, 0)).toISOString();
+    const endTime = new Date(tomorrow.setHours(12, 0, 0, 0)).toISOString();
+
+    queueQueryResults([mockVenue], []);
+    const result = await checkEventConflicts({
+      venueId,
+      startTime,
+      endTime,
+      schedulingPolicy: { leadTimeEnabled: false, leadTimeDays: 14 },
+    });
+
+    expect(result.hasLeadTimeViolation).toBe(false);
+    expect(result.leadTimeEnabled).toBe(false);
+    expect(result.requiredLeadTimeDays).toBe(14);
+    expect(result.severity).toBe("none");
+
+    const yesterday = addDays(new Date(), -1);
+    const pastStart = new Date(yesterday.setHours(10, 0, 0, 0)).toISOString();
+    const pastEnd = new Date(yesterday.setHours(12, 0, 0, 0)).toISOString();
+
+    queueQueryResults([mockVenue], []);
+    const pastResult = await checkEventConflicts({
+      venueId,
+      startTime: pastStart,
+      endTime: pastEnd,
+      schedulingPolicy: { leadTimeEnabled: false, leadTimeDays: 14 },
+    });
+
+    expect(pastResult.severity).toBe("blocker");
+    expect(pastResult.reasons?.some((r) => r.code === "PAST_DATE")).toBe(true);
+    expect(pastResult.hasLeadTimeViolation).toBe(false);
+  });
+
+  it("enforces custom leadTimeDays (14 and 2 days) and reports them in messages", async () => {
+    const tenDaysOut = addDays(new Date(), 10);
+    const startTime = new Date(tenDaysOut.setHours(10, 0, 0, 0)).toISOString();
+    const endTime = new Date(tenDaysOut.setHours(12, 0, 0, 0)).toISOString();
+
+    queueQueryResults([mockVenue], []);
+    const strict = await checkEventConflicts({
+      venueId,
+      startTime,
+      endTime,
+      schedulingPolicy: { leadTimeEnabled: true, leadTimeDays: 14 },
+    });
+    expect(strict.hasLeadTimeViolation).toBe(true);
+    expect(strict.requiredLeadTimeDays).toBe(14);
+    expect(strict.message).toContain("at least 14 days in advance");
+
+    const threeDaysOut = addDays(new Date(), 3);
+    const s2 = new Date(threeDaysOut.setHours(10, 0, 0, 0)).toISOString();
+    const e2 = new Date(threeDaysOut.setHours(12, 0, 0, 0)).toISOString();
+
+    queueQueryResults([mockVenue], []);
+    const relaxed = await checkEventConflicts({
+      venueId,
+      startTime: s2,
+      endTime: e2,
+      schedulingPolicy: { leadTimeEnabled: true, leadTimeDays: 2 },
+    });
+    expect(relaxed.hasLeadTimeViolation).toBe(false);
+    expect(relaxed.requiredLeadTimeDays).toBe(2);
+  });
+
   it("uses calendar-day notice so 7 calendar days in advance is compliant", async () => {
     const calendarDate = addDays(new Date(), 7);
     calendarDate.setUTCHours(8, 0, 0, 0);

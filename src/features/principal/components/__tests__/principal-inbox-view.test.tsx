@@ -241,4 +241,28 @@ describe("PrincipalInboxView conflict & policy rendering", () => {
     );
     expect(cleanHtml).not.toContain("Suggest Safe Slot");
   });
+
+  it("renders Online / Virtual format and Short Notice banner for virtual events without a conflict check result", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2027-01-02T10:00:00.000Z"));
+      const virtualEvent = {
+        ...makeEvent(),
+        is_virtual: true,
+        venue_id: null,
+        venue: undefined,
+        start_time: "2027-01-05T10:00:00.000Z", // 3 days out (< 7d)
+        end_time: "2027-01-05T12:00:00.000Z",
+      };
+      const html = renderInbox(null, null, virtualEvent);
+      expect(html).toContain("Online / Virtual");
+      expect(html).not.toContain("Capacity: N/A");
+      expect(html).toContain("No physical venue reservation required");
+      expect(html).toContain("Short Notice:");
+      expect(html).toContain("policy asks for");
+      expect(html).toContain("7d");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

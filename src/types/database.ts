@@ -55,6 +55,8 @@ export interface CollegeSettings {
   allow_sundays?: boolean;
   campus_open_time?: string | null;
   campus_close_time?: string | null;
+  lead_time_enabled?: boolean;
+  lead_time_days?: number;
   updated_at?: string;
 }
 
@@ -397,6 +399,8 @@ export interface ConflictCheckResult {
   hasVenueConflict?: boolean;
   hasAudienceConflict?: boolean;
   hasLeadTimeViolation: boolean;
+  leadTimeEnabled?: boolean;
+  requiredLeadTimeDays?: number;
   hasSundayViolation?: boolean;
   hasAfterHoursViolation?: boolean;
   policyWarnings?: string[];

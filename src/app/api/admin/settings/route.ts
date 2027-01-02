@@ -97,6 +97,12 @@ export async function PATCH(request: Request) {
     if (parsed.data.allowSundays !== undefined) {
       updateData.allowSundays = parsed.data.allowSundays;
     }
+    if (parsed.data.leadTimeEnabled !== undefined) {
+      updateData.leadTimeEnabled = parsed.data.leadTimeEnabled;
+    }
+    if (parsed.data.leadTimeDays !== undefined) {
+      updateData.leadTimeDays = parsed.data.leadTimeDays;
+    }
     if (parsed.data.campusOpenTime !== undefined) {
       updateData.campusOpenTime = parsed.data.campusOpenTime?.trim() || null;
     }

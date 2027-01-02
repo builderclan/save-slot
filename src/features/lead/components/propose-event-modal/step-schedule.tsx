@@ -10,9 +10,14 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { format, addDays } from "date-fns";
 import { Select, DatePicker, TimePicker } from "@/components/ui";
 import { ConflictCheckResult, SafeSlotSuggestion, Venue } from "@/types/database";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
+import {
+  addDaysToDateKey,
+  getCampusDateParts,
+} from "@/lib/conflicts/timezone";
+import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
 import { VenueDayTimeline } from "./venue-day-timeline";
 
 interface StepScheduleProps {
@@ -35,6 +40,9 @@ interface StepScheduleProps {
   checkingConflict: boolean;
   conflictResult: ConflictCheckResult | null;
   conflictError?: string | null;
+  leadTimeEnabled?: boolean;
+  leadTimeDays?: number;
+  campusTimezone?: string;
   onRetryConflictCheck?: () => void;
   onApplySafeSlot: (slot: SafeSlotSuggestion) => void;
   onClearErrors: () => void;
@@ -61,11 +69,25 @@ export function StepSchedule({
   checkingConflict,
   conflictResult,
   conflictError,
+  leadTimeEnabled = true,
+  leadTimeDays = DEFAULT_LEAD_TIME_DAYS,
+  campusTimezone = DEFAULT_CAMPUS_TIMEZONE,
   onRetryConflictCheck,
   onApplySafeSlot,
   onClearErrors,
   errors = {},
 }: StepScheduleProps) {
+  const effectiveLeadEnabled =
+    conflictResult?.leadTimeEnabled ?? leadTimeEnabled;
+  const effectiveLeadDays =
+    conflictResult?.requiredLeadTimeDays ?? leadTimeDays;
+  const campusTodayKey = getCampusDateParts(
+    new Date(),
+    campusTimezone,
+  ).dateKey;
+  const minDateKey = effectiveLeadEnabled
+    ? addDaysToDateKey(campusTodayKey, effectiveLeadDays)
+    : campusTodayKey;
   const overnightEnabled = endsNextDay ?? isOvernight;
   const hasInvalidDuration = Boolean(
     startTimeStr && endTimeStr && !overnightEnabled && endTimeStr <= startTimeStr
@@ -161,8 +183,17 @@ export function StepSchedule({
         <div>
           <DatePicker
             label="Event Date"
-            badge={<span className="text-[11px] text-zinc-400 font-normal">≥ 7 days notice</span>}
-            minDate={format(addDays(new Date(), 7), "yyyy-MM-dd")}
+            badge={
+              <span className="text-[11px] text-zinc-400 font-normal">
+                {effectiveLeadEnabled
+                  ? `≥ ${effectiveLeadDays} day${effectiveLeadDays === 1 ? "" : "s"} notice`
+                  : "No notice limit"}
+              </span>
+            }
+            minDate={minDateKey}
+            leadTimeEnabled={effectiveLeadEnabled}
+            leadTimeDays={effectiveLeadDays}
+            timezone={campusTimezone}
             value={dateStr}
             onChange={(val) => setDateStr(val)}
           />
@@ -242,7 +273,9 @@ export function StepSchedule({
               <div className="space-y-0.5">
                 <div className="font-semibold text-xs sm:text-sm">No Room Lock Required</div>
                 <div className="text-xs leading-relaxed opacity-90">
-                  Online events skip physical venue reservation. The 7-day notice policy still applies at submission.
+                  {effectiveLeadEnabled
+                    ? `Online events skip physical venue reservation. The ${effectiveLeadDays}-day notice policy still applies at submission.`
+                    : "Online events skip physical venue reservation. Advance notice policy is currently disabled."}
                 </div>
               </div>
             </div>
@@ -304,7 +337,10 @@ export function StepSchedule({
                 <div className="p-3.5 rounded-xl border border-emerald-200/90 bg-emerald-50 text-emerald-900 text-xs flex items-center gap-2.5 shadow-2xs">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>
-                    <strong>Safe Slot Verified:</strong> Venue is available, no audience clash, and meets the 7-day notice rule ({conflictResult.leadTimeDays} days ahead).
+                    <strong>Safe Slot Verified:</strong>{" "}
+                    {effectiveLeadEnabled
+                      ? `Venue is available, no audience clash, and meets the ${effectiveLeadDays}-day notice rule (${conflictResult.leadTimeDays} days ahead).`
+                      : `Venue is available and no audience clash detected (${conflictResult.leadTimeDays} days ahead).`}
                   </span>
                 </div>
               ) : !conflictResult.hasConflict &&

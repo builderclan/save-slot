@@ -3,7 +3,9 @@ import type {
   EventApprovalEntry,
   EventStage2Approval,
 } from "@/types/database";
-import { buildApprovalLogRows } from "../approval-log-table";
+import { renderToString } from "react-dom/server";
+import React from "react";
+import { ApprovalLogTable, buildApprovalLogRows } from "../approval-log-table";
 
 function makeStage2Approval(
   id: string,
@@ -120,5 +122,21 @@ describe("buildApprovalLogRows", () => {
       "Department A",
       "Former HOD A",
     ]);
+  });
+
+  it("formats notice override stage and action labels in ApprovalLogTable", () => {
+    const rows = buildApprovalLogRows(
+      [
+        {
+          ...makeAuditEntry("audit-ovr", "override", "principal-1", "Principal", "overridden" as EventApprovalEntry["action"]),
+          remarks: "Urgent institutional override",
+        },
+      ],
+      [],
+    );
+    const html = renderToString(React.createElement(ApprovalLogTable, { rows }));
+    expect(html).toContain("Notice Override");
+    expect(html).toContain("Overridden");
+    expect(html).toContain("text-amber-700");
   });
 });

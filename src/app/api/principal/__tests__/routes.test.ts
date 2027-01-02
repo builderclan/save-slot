@@ -153,7 +153,9 @@ describe("Executive Desk API Routes (/api/principal/*)", () => {
       }
       return {
         from: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue([{ shortCode: "AISAT", timezone: "Asia/Kolkata" }]),
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([{ shortCode: "AISAT", timezone: "Asia/Kolkata" }]),
+          }),
         }),
       };
     });
@@ -221,7 +223,9 @@ describe("Executive Desk API Routes (/api/principal/*)", () => {
       }
       return {
         from: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue([{ shortCode: "AISAT" }]),
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([{ shortCode: "AISAT" }]),
+          }),
         }),
       };
     });
@@ -281,6 +285,172 @@ describe("Executive Desk API Routes (/api/principal/*)", () => {
     expect(body.success).toBe(true);
     expect(body.event.origin_type).toBe("college");
     expect(body.bumpedEventIds).toEqual(["colliding-ev-1"]);
+  });
+
+  it("enforces custom leadTimeDays and skips override when leadTimeEnabled is false on College events", async () => {
+    mockGetCurrentUser.mockResolvedValue(makePrincipalSession());
+    const start = addDays(new Date(), 10);
+    const end = new Date(start.getTime() + 7200000);
+
+    let selectCount = 0;
+    mockSelect.mockImplementation(() => {
+      selectCount++;
+      if (selectCount === 1) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([
+                  { id: "11111111-1111-4111-8111-111111111111", name: "Turing Auditorium", isActive: true },
+                ]),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              { shortCode: "AISAT", timezone: "UTC", leadTimeEnabled: true, leadTimeDays: 14 },
+            ]),
+          }),
+        }),
+      };
+    });
+
+    const strictRes = await collegeEventsPost(
+      new Request("http://localhost/api/principal/college-events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Urgent Townhall",
+          category: "Academic",
+          venueId: "11111111-1111-4111-8111-111111111111",
+          startTime: start.toISOString(),
+          endTime: end.toISOString(),
+          description: "College-wide townhall meeting scheduled urgently.",
+        }),
+      })
+    );
+    expect(strictRes.status).toBe(409);
+    const strictBody = await strictRes.json();
+    expect(strictBody.code).toBe("LEAD_TIME_OVERRIDE_REQUIRED");
+    expect(strictBody.error).toContain("14 days notice");
+
+    // Disabled notice allows publishing 2 days out with zero collisions and no override
+    const soonStart = addDays(new Date(), 2);
+    const soonEnd = new Date(soonStart.getTime() + 7200000);
+    selectCount = 0;
+    mockSelect.mockImplementation(() => {
+      selectCount++;
+      if (selectCount === 1) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([
+                  { id: "11111111-1111-4111-8111-111111111111", name: "Turing Auditorium", isActive: true },
+                ]),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              { shortCode: "AISAT", timezone: "UTC", leadTimeEnabled: false, leadTimeDays: 14 },
+            ]),
+          }),
+        }),
+      };
+    });
+    mockFindCollisions.mockResolvedValue([]);
+    mockInsertValues.mockReturnValue({
+      returning: vi.fn().mockResolvedValue([
+        {
+          id: "college-ev-2",
+          originType: "college",
+          title: "Flash Briefing",
+          slug: "flash-briefing",
+          description: "Short notice institutional briefing for students.",
+          category: "Academic",
+          venueId: "11111111-1111-4111-8111-111111111111",
+          startTime: soonStart,
+          endTime: soonEnd,
+          locationName: "Turing Auditorium",
+          referenceNumber: "AISAT/2026-27/AISAT/002",
+          status: "published",
+        },
+      ]),
+    });
+
+    const disabledRes = await collegeEventsPost(
+      new Request("http://localhost/api/principal/college-events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Flash Briefing",
+          category: "Academic",
+          venueId: "11111111-1111-4111-8111-111111111111",
+          startTime: soonStart.toISOString(),
+          endTime: soonEnd.toISOString(),
+          description: "Short notice institutional briefing for students.",
+        }),
+      })
+    );
+    expect(disabledRes.status).toBe(201);
+
+    // Past-start College event still requires explicit override even when notice is disabled
+    const pastStart = addDays(new Date(), -1);
+    const pastEnd = new Date(pastStart.getTime() + 7200000);
+    selectCount = 0;
+    mockSelect.mockImplementation(() => {
+      selectCount++;
+      if (selectCount === 1) {
+        return {
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              for: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([
+                  { id: "11111111-1111-4111-8111-111111111111", name: "Turing Auditorium", isActive: true },
+                ]),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              { shortCode: "AISAT", timezone: "UTC", leadTimeEnabled: false, leadTimeDays: 14 },
+            ]),
+          }),
+        }),
+      };
+    });
+
+    const pastRes = await collegeEventsPost(
+      new Request("http://localhost/api/principal/college-events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Retrospective Briefing",
+          category: "Academic",
+          venueId: "11111111-1111-4111-8111-111111111111",
+          startTime: pastStart.toISOString(),
+          endTime: pastEnd.toISOString(),
+          description: "Past-start event must still require explicit executive override.",
+        }),
+      })
+    );
+    expect(pastRes.status).toBe(409);
+    const pastBody = await pastRes.json();
+    expect(pastBody.code).toBe("LEAD_TIME_OVERRIDE_REQUIRED");
+    expect(pastBody.error).toContain("already in the past");
   });
 
   it("allows Principal/VP emergency Acting HOD toggle", async () => {

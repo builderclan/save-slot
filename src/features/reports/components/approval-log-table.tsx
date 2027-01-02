@@ -116,6 +116,7 @@ const STAGE_LABEL: Record<string, string> = {
   stage2_hod: "Stage 2 (HOD)",
   stage2_fic: "Stage 2 (FIC)",
   executive: "Executive (Principal / VP)",
+  override: "Notice Override",
   report_fic: "Report (FIC)",
   report_hod: "Report (HOD)",
   report_executive: "Report (Principal)",
@@ -128,6 +129,7 @@ const ACTION_LABEL: Record<string, string> = {
   submitted: "Submitted",
   cancelled: "Cancelled",
   rescheduled: "Rescheduled",
+  overridden: "Overridden",
 };
 
 export function ApprovalLogTable({ rows }: ApprovalLogTableProps) {
@@ -162,6 +164,8 @@ export function ApprovalLogTable({ rows }: ApprovalLogTableProps) {
                     ? "text-emerald-700"
                     : row.action === "rejected" || row.action === "needs_revision"
                     ? "text-rose-700"
+                    : row.action === "overridden"
+                    ? "text-amber-700"
                     : "text-zinc-700"
                 }`}
               >

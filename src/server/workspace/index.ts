@@ -3,17 +3,14 @@ import { asc, desc, eq, inArray, or } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "@/db/schema";
 import {
-  collegeSettings,
   communities,
   communityMembers,
   departments,
   events,
 } from "@/db/schema";
-import {
-  DEFAULT_CAMPUS_TIMEZONE,
-  differenceInCampusCalendarDays,
-} from "@/lib/conflicts/timezone";
+import { differenceInCampusCalendarDays } from "@/lib/conflicts/timezone";
 import { AuthSession } from "@/server/auth";
+import { getSchedulingPolicySnapshot } from "@/server/settings/policy";
 import { getOverdueClosureEvents, OverdueReportSummary } from "@/server/reports/overdue";
 
 export {
@@ -298,8 +295,8 @@ export async function verifyHostEntitiesExist(
 }
 
 /**
- * Enforces the 7-day notice rule and immediate post-end_time overdue report gate
- * for non-executive proposers before entering Stage 2.
+ * Enforces upcoming-date safety, configurable advance notice rule, and immediate
+ * post-end_time overdue report gate for non-executive proposers before entering Stage 2.
  */
 export async function validateSubmissionPreconditions(
   client: DbClientOrTx,
@@ -311,7 +308,7 @@ export async function validateSubmissionPreconditions(
       ok: false;
       status: number;
       error: string;
-      code: "LEAD_TIME_VIOLATION" | "OVERDUE_REPORTS_BLOCK";
+      code: "PAST_DATE" | "LEAD_TIME_VIOLATION" | "OVERDUE_REPORTS_BLOCK";
       overdueReports?: OverdueReportSummary[];
     }
 > {
@@ -319,21 +316,29 @@ export async function validateSubmissionPreconditions(
     return { ok: true };
   }
 
-  const [settingsRow] = await client
-    .select({ timezone: collegeSettings.timezone })
-    .from(collegeSettings)
-    .limit(1);
+  const now = new Date();
+  if (startDate.getTime() < now.getTime()) {
+    return {
+      ok: false,
+      status: 400,
+      code: "PAST_DATE",
+      error:
+        "Event start time cannot be in the past. Please choose an upcoming date and time.",
+    };
+  }
+
+  const policy = await getSchedulingPolicySnapshot(client);
   const diffDays = differenceInCampusCalendarDays(
     startDate,
-    new Date(),
-    settingsRow?.timezone || DEFAULT_CAMPUS_TIMEZONE
+    now,
+    policy.timezone
   );
-  if (diffDays < 7) {
+  if (policy.leadTimeEnabled && diffDays < policy.leadTimeDays) {
     return {
       ok: false,
       status: 400,
       code: "LEAD_TIME_VIOLATION",
-      error: `Campus policy requires at least 7 days advance notice before event start (selected date is ${diffDays} day(s) out).`,
+      error: `Campus policy requires at least ${policy.leadTimeDays} day${policy.leadTimeDays === 1 ? "" : "s"} advance notice before event start (selected date is ${diffDays} day(s) out).`,
     };
   }
 
