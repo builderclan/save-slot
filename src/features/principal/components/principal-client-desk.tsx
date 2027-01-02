@@ -544,6 +544,7 @@ function PrincipalClientDeskInner({
 
   // Active conflict state for the selected pending event
   const [activeConflictResult, setActiveConflictResult] = useState<ConflictCheckResult | null>(null);
+  const [activeConflictEventId, setActiveConflictEventId] = useState<string | null>(null);
   const [activeConflictError, setActiveConflictError] = useState<string | null>(null);
   const [checkingActiveConflict, setCheckingActiveConflict] = useState(false);
 
@@ -697,10 +698,12 @@ function PrincipalClientDeskInner({
     async function verifyConflict() {
       if (!activeEvent || !activeEvent.venue_id) {
         setActiveConflictResult(null);
+        setActiveConflictEventId(null);
         setActiveConflictError(null);
         return;
       }
       setActiveConflictResult(null);
+      setActiveConflictEventId(null);
       setActiveConflictError(null);
       setCheckingActiveConflict(true);
       try {
@@ -718,11 +721,13 @@ function PrincipalClientDeskInner({
         });
         if (isMounted) {
           setActiveConflictResult(data);
+          setActiveConflictEventId(activeEvent.id);
         }
       } catch (err) {
         console.error("Conflict check error:", err);
         if (isMounted) {
           setActiveConflictResult(null);
+          setActiveConflictEventId(activeEvent.id);
           setActiveConflictError(
             err instanceof Error
               ? err.message
@@ -950,9 +955,16 @@ function PrincipalClientDeskInner({
             onSelectEvent={(id) => setSelectedEventId(id)}
             mobileDetailView={mobileDetailView}
             onSetMobileDetailView={setMobileDetailView}
-            checkingActiveConflict={checkingActiveConflict}
-            activeConflictResult={activeConflictResult}
-            activeConflictError={activeConflictError}
+            checkingActiveConflict={
+              checkingActiveConflict ||
+              (Boolean(activeEvent?.venue_id) && activeConflictEventId !== activeEvent?.id)
+            }
+            activeConflictResult={
+              activeConflictEventId === activeEvent?.id ? activeConflictResult : null
+            }
+            activeConflictError={
+              activeConflictEventId === activeEvent?.id ? activeConflictError : null
+            }
             campusTimezone={campusTimezone}
             onInspectLiveNotice={handleOpenEventDetail}
             onOpenReject={handleOpenReject}
