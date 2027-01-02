@@ -85,7 +85,17 @@ export const adminApi = {
     return apiClient.delete<{ success: boolean }>(`/api/admin/departments/${id}`);
   },
 
-  // Event cleanup (IT/Ops deletion only — zero approval powers)
+  // Event cleanup (IT/Ops cancel & delete — zero approval powers)
+  cancelEvent(
+    eventId: string,
+    cancellationReason: string
+  ): Promise<{ success: boolean; event: CampusEvent }> {
+    return apiClient.post<{ success: boolean; event: CampusEvent }>(
+      `/api/admin/events/${eventId}/cancel`,
+      { cancellationReason }
+    );
+  },
+
   deleteEvent(eventId: string): Promise<{ success: boolean }> {
     return apiClient.delete<{ success: boolean }>(`/api/admin/events/${eventId}`);
   },

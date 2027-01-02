@@ -231,6 +231,35 @@ describe("DELETE /api/admin/events/[id]", () => {
     );
   });
 
+  it("should delete cancelled events and record an audit log entry", async () => {
+    mockGetCurrentUser.mockResolvedValueOnce(adminSession);
+    mockSelectLimit.mockResolvedValueOnce([
+      {
+        id: eventUuid,
+        title: "Cancelled Event",
+        status: "cancelled",
+        referenceNumber: "AISAT/2026-27/CC/010",
+        originType: "community",
+      },
+    ]);
+
+    const req = new Request(`http://localhost/api/admin/events/${eventUuid}`, {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, { params: mockParams });
+    expect(res.status).toBe(200);
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(mockRecordAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: "event.deleted",
+        targetType: "event",
+        targetId: eventUuid,
+      })
+    );
+  });
+
   it("should return 500 when database deletion fails", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGetCurrentUser.mockResolvedValueOnce(adminSession);

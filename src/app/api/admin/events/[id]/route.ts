@@ -8,7 +8,7 @@ import { recordAdminAudit } from "@/server/audit";
 import { PRIVATE_NO_STORE_HEADERS } from "@/server/http";
 import { eq } from "drizzle-orm";
 
-const ADMIN_DELETABLE_STATUSES = new Set(["draft", "rejected"]);
+const ADMIN_DELETABLE_STATUSES = new Set(["draft", "rejected", "cancelled"]);
 
 export async function DELETE(
   _request: Request,
@@ -60,7 +60,7 @@ export async function DELETE(
           return {
             ok: false as const,
             status: 409 as const,
-            error: `Cannot hard-delete event in '${existing.status}' status. Only draft or rejected events can be deleted.`,
+            error: `Cannot hard-delete event in '${existing.status}' status. Only draft, rejected, or cancelled events can be deleted.`,
           };
         }
 

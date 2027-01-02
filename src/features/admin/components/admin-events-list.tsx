@@ -144,7 +144,10 @@ export function AdminEventsList({
       ev.status === "pending_report_verification";
     const canViewPublic =
       ev.status === "published" || ev.status === "completed";
-    const canDelete = ev.status === "draft" || ev.status === "rejected";
+    const canDelete =
+      ev.status === "draft" ||
+      ev.status === "rejected" ||
+      ev.status === "cancelled";
 
     return (
       <div
