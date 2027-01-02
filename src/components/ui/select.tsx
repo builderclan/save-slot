@@ -217,6 +217,7 @@ export function Select<T extends string = string>({
 
       {/* Hidden native select for form serialization, accessibility and SSR */}
       <select
+        id={`${selectId}-native`}
         tabIndex={-1}
         aria-hidden="true"
         aria-label={effectiveAriaLabel || label || placeholder}

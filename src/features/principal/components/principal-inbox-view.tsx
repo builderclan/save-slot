@@ -36,6 +36,61 @@ export const CATEGORY_DEFAULT_IMAGES: Record<string, string> = {
   Workshop: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800&auto=format&fit=crop&q=80",
 };
 
+function getQueueNoticeBadge(
+  leadNotice: number,
+  isSelected: boolean,
+  checkingActiveConflict: boolean,
+  activeConflictResult: ConflictCheckResult | null,
+): { label: string; className: string } {
+  if (isSelected && !checkingActiveConflict && activeConflictResult) {
+    if (activeConflictResult.hasConflict) {
+      return {
+        label: "Conflict",
+        className: "text-rose-800 bg-rose-50 border-rose-200",
+      };
+    }
+    if (activeConflictResult.severity === "blocker") {
+      return {
+        label: "Blocked",
+        className: "text-rose-800 bg-rose-50 border-rose-200",
+      };
+    }
+    if (activeConflictResult.hasAudienceConflict) {
+      return {
+        label: "Overlap",
+        className: "text-amber-800 bg-amber-50 border-amber-200",
+      };
+    }
+    if (activeConflictResult.hasLeadTimeViolation) {
+      return {
+        label: `${activeConflictResult.leadTimeDays ?? leadNotice}d notice`,
+        className: "text-amber-800 bg-amber-50 border-amber-200",
+      };
+    }
+    if ((activeConflictResult.policyWarnings?.length ?? 0) > 0) {
+      return {
+        label: "Policy notice",
+        className: "text-amber-800 bg-amber-50 border-amber-200",
+      };
+    }
+    return {
+      label: "✓ Safe Slot",
+      className: "text-emerald-800 bg-emerald-50 border-emerald-200",
+    };
+  }
+
+  if (leadNotice < 7) {
+    return {
+      label: `${leadNotice}d notice`,
+      className: "text-amber-800 bg-amber-50 border-amber-200",
+    };
+  }
+  return {
+    label: `${leadNotice}d notice`,
+    className: "text-zinc-600 bg-zinc-100 border-zinc-200",
+  };
+}
+
 interface PrincipalInboxViewProps {
   pendingEvents: CampusEvent[];
   activeEvent: CampusEvent | null;
@@ -150,6 +205,12 @@ export function PrincipalInboxView({
               new Date(),
               campusTimezone,
             );
+            const queueBadge = getQueueNoticeBadge(
+              leadNotice,
+              isSelected,
+              checkingActiveConflict,
+              activeConflictResult,
+            );
 
             return (
               <div
@@ -203,13 +264,9 @@ export function PrincipalInboxView({
                       <span className="truncate max-w-[120px]">{ev.venue?.name}</span>
                       <span className="text-xs text-zinc-300">•</span>
                       <span
-                        className={`text-xs font-semibold px-1.5 py-0.2 rounded border shrink-0 ${
-                          leadNotice < 7
-                            ? "text-amber-800 bg-amber-50 border-amber-200"
-                            : "text-emerald-800 bg-emerald-50 border-emerald-200"
-                        }`}
+                        className={`text-xs font-semibold px-1.5 py-0.2 rounded border shrink-0 whitespace-nowrap ${queueBadge.className}`}
                       >
-                        {leadNotice < 7 ? `${leadNotice}d notice` : "✓ Safe Slot"}
+                        {queueBadge.label}
                       </span>
                     </div>
                   </div>
@@ -228,13 +285,9 @@ export function PrincipalInboxView({
                       {ev.community?.name}
                     </span>
                     <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
-                        leadNotice < 7
-                          ? "text-amber-800 bg-amber-50 border-amber-200"
-                          : "text-emerald-800 bg-emerald-50 border-emerald-200"
-                      }`}
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${queueBadge.className}`}
                     >
-                      {leadNotice < 7 ? `${leadNotice}d notice` : "✓ Safe Slot"}
+                      {queueBadge.label}
                     </span>
                   </div>
 
@@ -539,6 +592,7 @@ export function PrincipalInboxView({
                     }
                     alt={activeEvent.title}
                     fill
+                    loading="eager"
                     sizes="(max-width: 1024px) 100vw, 800px"
                     className="object-cover group-hover:scale-102 transition-transform duration-200"
                   />

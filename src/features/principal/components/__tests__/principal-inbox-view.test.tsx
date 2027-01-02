@@ -152,7 +152,8 @@ describe("PrincipalInboxView conflict & policy rendering", () => {
 
       const istHtml = renderInbox(null, null, boundaryEvent, "Asia/Kolkata").replaceAll("<!-- -->", "");
       expect(istHtml).toContain("7d lead notice");
-      expect(istHtml).toContain("✓ Safe Slot");
+      expect(istHtml).toContain("7d notice");
+      expect(istHtml).not.toContain("✓ Safe Slot");
 
       const utcHtml = renderInbox(null, null, boundaryEvent, "UTC").replaceAll("<!-- -->", "");
       expect(utcHtml).toContain("6d lead notice");
@@ -160,6 +161,43 @@ describe("PrincipalInboxView conflict & policy rendering", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("matches the selected queue badge to live audience overlap, policy warnings, and clean results", () => {
+    const overlapHtml = renderInbox({
+      hasConflict: false,
+      hasAudienceConflict: true,
+      hasLeadTimeViolation: false,
+      policyWarnings: [],
+      leadTimeDays: 10,
+      message: "Overlaps with another department event.",
+      safeSlots: [],
+    });
+    expect(overlapHtml).toContain(">Overlap<");
+    expect(overlapHtml).not.toContain("✓ Safe Slot");
+
+    const policyHtml = renderInbox({
+      hasConflict: false,
+      hasAudienceConflict: false,
+      hasLeadTimeViolation: false,
+      policyWarnings: ["Event ends after campus closing time."],
+      leadTimeDays: 10,
+      message: "After-hours policy warning",
+      safeSlots: [],
+    });
+    expect(policyHtml).toContain(">Policy notice<");
+    expect(policyHtml).not.toContain("✓ Safe Slot");
+
+    const cleanHtml = renderInbox({
+      hasConflict: false,
+      hasAudienceConflict: false,
+      hasLeadTimeViolation: false,
+      policyWarnings: [],
+      leadTimeDays: 10,
+      message: "Clean",
+      safeSlots: [],
+    });
+    expect(cleanHtml).toContain("✓ Safe Slot");
   });
 
   it("renders Suggest Safe Slot only when flagged and safeSlots are available", () => {

@@ -211,22 +211,43 @@ export function MonthView({
               {/* Day header inside cell */}
               <div className="text-center mb-1 flex items-center justify-center">
                 {isSelected ? (
-                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-600 text-white font-semibold text-xs tabular-nums flex items-center justify-center shadow-2xs">
-                    {isDay1 ? format(day, "MMM d") : format(day, "d")}
+                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-600 text-white font-semibold text-xs tabular-nums flex items-center justify-center shadow-2xs whitespace-nowrap">
+                    {isDay1 ? (
+                      <>
+                        <span className="sm:hidden">{format(day, "d")}</span>
+                        <span className="hidden sm:inline">{format(day, "MMM d")}</span>
+                      </>
+                    ) : (
+                      format(day, "d")
+                    )}
                   </span>
                 ) : isCurrentDay ? (
-                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-50 text-indigo-700 font-semibold text-xs tabular-nums flex items-center justify-center border border-indigo-200/90">
-                    {isDay1 ? format(day, "MMM d") : format(day, "d")}
+                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-50 text-indigo-700 font-semibold text-xs tabular-nums flex items-center justify-center border border-indigo-200/90 whitespace-nowrap">
+                    {isDay1 ? (
+                      <>
+                        <span className="sm:hidden">{format(day, "d")}</span>
+                        <span className="hidden sm:inline">{format(day, "MMM d")}</span>
+                      </>
+                    ) : (
+                      format(day, "d")
+                    )}
                   </span>
                 ) : (
                   <span
-                    className={`h-6 px-1.5 min-w-6 text-xs font-medium tabular-nums rounded-md flex items-center justify-center ${
+                    className={`h-6 px-1.5 min-w-6 text-xs font-medium tabular-nums rounded-md flex items-center justify-center whitespace-nowrap ${
                       isCurrentMonth
                         ? "text-zinc-700 group-hover:text-indigo-600"
                         : "text-zinc-400"
                     }`}
                   >
-                    {isDay1 ? format(day, "MMM d") : format(day, "d")}
+                    {isDay1 ? (
+                      <>
+                        <span className="sm:hidden">{format(day, "d")}</span>
+                        <span className="hidden sm:inline">{format(day, "MMM d")}</span>
+                      </>
+                    ) : (
+                      format(day, "d")
+                    )}
                   </span>
                 )}
               </div>
