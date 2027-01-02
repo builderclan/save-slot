@@ -9,10 +9,12 @@ import { CATEGORIES, PRESET_COVERS } from "@/features/lead/components/propose-ev
 import { EventCategory, UserProfile, Venue } from "@/types/database";
 import { CollegeCollisionItem, principalApi } from "../api";
 import { ApiException } from "@/lib/api-client";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
 
 interface PrincipalCollegeEventModalProps {
   venues: Venue[];
   staffUsers: UserProfile[];
+  leadTimeDays?: number;
   onClose: () => void;
   onSuccess: (eventTitle: string, bumpedCount: number) => void;
 }
@@ -20,6 +22,7 @@ interface PrincipalCollegeEventModalProps {
 export function PrincipalCollegeEventModal({
   venues,
   staffUsers,
+  leadTimeDays = DEFAULT_LEAD_TIME_DAYS,
   onClose,
   onSuccess,
 }: PrincipalCollegeEventModalProps) {
@@ -86,7 +89,10 @@ export function PrincipalCollegeEventModal({
         };
         if (data.code === "LEAD_TIME_OVERRIDE_REQUIRED") {
           setNeedsLeadOverride(true);
-          setError(data.error || "Requires 7-day notice policy override confirmation.");
+          setError(
+            data.error ||
+              `Requires ${leadTimeDays}-day notice policy override confirmation.`,
+          );
           setSubmitting(false);
           return;
         }
@@ -243,7 +249,7 @@ export function PrincipalCollegeEventModal({
           {needsLeadOverride && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
               <div className="font-semibold text-amber-950">
-                Confirm 7-day notice override
+                Confirm advance notice override
               </div>
               <input
                 type="text"

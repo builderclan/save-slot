@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/server/auth";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
 import { DEFAULT_CAMPUS_TIMEZONE } from "@/lib/timezone";
 import { redirect } from "next/navigation";
 import { withDbRetry } from "@/lib/db";
@@ -55,6 +56,8 @@ export default async function PrincipalDeskPage() {
   let initialStaffUsers: UserProfile[] = [];
   let hasInitialQueueData = false;
   let campusTimezone = DEFAULT_CAMPUS_TIMEZONE;
+  let leadTimeEnabled = true;
+  let leadTimeDays = DEFAULT_LEAD_TIME_DAYS;
 
   try {
     const eventWith = {
@@ -204,8 +207,13 @@ export default async function PrincipalDeskPage() {
             .orderBy(asc(users.fullName))
             .limit(500),
           client
-            .select({ timezone: collegeSettings.timezone })
+            .select({
+              timezone: collegeSettings.timezone,
+              leadTimeEnabled: collegeSettings.leadTimeEnabled,
+              leadTimeDays: collegeSettings.leadTimeDays,
+            })
             .from(collegeSettings)
+            .where(eq(collegeSettings.id, 1))
             .limit(1),
         ])
       );
@@ -225,8 +233,10 @@ export default async function PrincipalDeskPage() {
     initialCommunities = commRows.map(formatCommunity);
     initialVenues = venueRows.map(formatVenue);
     initialStaffUsers = staffRows.map(formatUser);
-    if (settingsRows?.[0]?.timezone) {
-      campusTimezone = settingsRows[0].timezone;
+    if (settingsRows?.[0]) {
+      campusTimezone = settingsRows[0].timezone || DEFAULT_CAMPUS_TIMEZONE;
+      leadTimeEnabled = settingsRows[0].leadTimeEnabled ?? true;
+      leadTimeDays = settingsRows[0].leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS;
     }
     hasInitialQueueData = true;
   } catch (err) {
@@ -242,6 +252,8 @@ export default async function PrincipalDeskPage() {
       initialStaffUsers={initialStaffUsers}
       hasInitialQueueData={hasInitialQueueData}
       campusTimezone={campusTimezone}
+      leadTimeEnabled={leadTimeEnabled}
+      leadTimeDays={leadTimeDays}
       user={principalUser}
     />
   );

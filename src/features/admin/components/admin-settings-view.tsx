@@ -5,6 +5,11 @@ import { Save } from "lucide-react";
 import type { CollegeSettings } from "@/types/database";
 import { Select } from "@/components/ui/select";
 import { TimePicker } from "@/components/ui/time-picker";
+import {
+  DEFAULT_LEAD_TIME_DAYS,
+  MAX_LEAD_TIME_DAYS,
+  MIN_LEAD_TIME_DAYS,
+} from "@/lib/conflicts/constants";
 
 interface AdminSettingsViewProps {
   settings: CollegeSettings | null;
@@ -16,6 +21,8 @@ interface AdminSettingsViewProps {
     academicYearStartMonth: number;
     timezone: string;
     allowSundays: boolean;
+    leadTimeEnabled: boolean;
+    leadTimeDays?: number;
     campusOpenTime: string | null;
     campusCloseTime: string | null;
   }) => Promise<void>;
@@ -74,6 +81,8 @@ function getSettingsBaseline(s: CollegeSettings | null) {
     academicYearStartMonth: String(s?.academic_year_start_month || 7),
     timezone: s?.timezone || DEFAULT_CAMPUS_TIMEZONE,
     allowSundays: s?.allow_sundays ?? false,
+    leadTimeEnabled: s?.lead_time_enabled ?? true,
+    leadTimeDays: String(s?.lead_time_days ?? DEFAULT_LEAD_TIME_DAYS),
     campusOpenTime:
       s?.campus_open_time === undefined ? "08:00" : s.campus_open_time ?? "",
     campusCloseTime:
@@ -94,6 +103,11 @@ export function AdminSettingsView({
   const [academicYearStartMonth, setAcademicYearStartMonth] = useState("7");
   const [timezone, setTimezone] = useState(DEFAULT_CAMPUS_TIMEZONE);
   const [allowSundays, setAllowSundays] = useState(false);
+  const [leadTimeEnabled, setLeadTimeEnabled] = useState(true);
+  const [leadTimeDays, setLeadTimeDays] = useState(
+    String(DEFAULT_LEAD_TIME_DAYS),
+  );
+  const [leadTimeError, setLeadTimeError] = useState<string | null>(null);
   const [campusOpenTime, setCampusOpenTime] = useState("08:00");
   const [campusCloseTime, setCampusCloseTime] = useState("18:00");
   const [hoursError, setHoursError] = useState<string | null>(null);
@@ -108,6 +122,9 @@ export function AdminSettingsView({
     setAcademicYearStartMonth(baseline.academicYearStartMonth);
     setTimezone(baseline.timezone);
     setAllowSundays(baseline.allowSundays);
+    setLeadTimeEnabled(baseline.leadTimeEnabled);
+    setLeadTimeDays(baseline.leadTimeDays);
+    setLeadTimeError(null);
     setCampusOpenTime(baseline.campusOpenTime);
     setCampusCloseTime(baseline.campusCloseTime);
     setHoursError(null);
@@ -127,6 +144,8 @@ export function AdminSettingsView({
       academicYearStartMonth !== baseline.academicYearStartMonth ||
       timezone !== baseline.timezone ||
       allowSundays !== baseline.allowSundays ||
+      leadTimeEnabled !== baseline.leadTimeEnabled ||
+      (leadTimeEnabled && leadTimeDays !== baseline.leadTimeDays) ||
       campusOpenTime !== baseline.campusOpenTime ||
       campusCloseTime !== baseline.campusCloseTime
     );
@@ -139,6 +158,8 @@ export function AdminSettingsView({
     academicYearStartMonth,
     timezone,
     allowSundays,
+    leadTimeEnabled,
+    leadTimeDays,
     campusOpenTime,
     campusCloseTime,
   ]);
@@ -186,6 +207,25 @@ export function AdminSettingsView({
     }
     setHoursError(null);
 
+    let parsedLeadTimeDays: number | undefined;
+    if (leadTimeEnabled) {
+      const trimmedDays = leadTimeDays.trim();
+      const numDays = Number(trimmedDays);
+      if (
+        !/^\d+$/.test(trimmedDays) ||
+        !Number.isInteger(numDays) ||
+        numDays < MIN_LEAD_TIME_DAYS ||
+        numDays > MAX_LEAD_TIME_DAYS
+      ) {
+        setLeadTimeError(
+          `Enter a whole number between ${MIN_LEAD_TIME_DAYS} and ${MAX_LEAD_TIME_DAYS} days.`,
+        );
+        return;
+      }
+      parsedLeadTimeDays = numDays;
+    }
+    setLeadTimeError(null);
+
     await onSaveSettings({
       collegeName: collegeName.trim(),
       shortCode: shortCode.trim().toUpperCase(),
@@ -194,6 +234,10 @@ export function AdminSettingsView({
       academicYearStartMonth: parseInt(academicYearStartMonth, 10) || 7,
       timezone: timezone.trim(),
       allowSundays,
+      leadTimeEnabled,
+      ...(parsedLeadTimeDays !== undefined
+        ? { leadTimeDays: parsedLeadTimeDays }
+        : {}),
       campusOpenTime: open,
       campusCloseTime: close,
     });
@@ -385,6 +429,72 @@ export function AdminSettingsView({
               </div>
 
               <div className="space-y-5">
+                <div className="space-y-3 pb-5 border-b border-zinc-200/70">
+                  <label className="flex items-start gap-3 py-1 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={leadTimeEnabled}
+                      onChange={(e) => {
+                        setLeadTimeEnabled(e.target.checked);
+                        setLeadTimeError(null);
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-zinc-900 block">
+                        Enforce Advance Notice Period
+                      </span>
+                      <span className="text-zinc-500">
+                        When unchecked, organizers can submit same-day or short-notice events. Past dates, venue conflicts, and overdue closure reports remain blocked.
+                      </span>
+                    </div>
+                  </label>
+
+                  <div className="max-w-xs pl-7">
+                    <label
+                      htmlFor="settings-lead-time-days"
+                      className={`block text-xs font-semibold mb-1.5 ${
+                        leadTimeEnabled ? "text-zinc-900" : "text-zinc-400"
+                      }`}
+                    >
+                      Minimum Notice Period (Days)
+                    </label>
+                    <input
+                      id="settings-lead-time-days"
+                      name="leadTimeDays"
+                      type="text"
+                      inputMode="numeric"
+                      disabled={!leadTimeEnabled}
+                      value={leadTimeDays}
+                      onChange={(e) => {
+                        setLeadTimeDays(e.target.value);
+                        setLeadTimeError(null);
+                      }}
+                      placeholder="7"
+                      className={`w-full px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-500/20 ${
+                        leadTimeEnabled
+                          ? "border-zinc-200/90 bg-white text-zinc-900"
+                          : "border-zinc-200 bg-zinc-50 text-zinc-400 cursor-not-allowed"
+                      }`}
+                    />
+                    {leadTimeError ? (
+                      <p
+                        role="alert"
+                        aria-live="polite"
+                        className="mt-1.5 text-xs font-medium text-rose-600"
+                      >
+                        {leadTimeError}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-zinc-500">
+                        {leadTimeEnabled
+                          ? `Whole number between ${MIN_LEAD_TIME_DAYS} and ${MAX_LEAD_TIME_DAYS} days (default: ${DEFAULT_LEAD_TIME_DAYS}).`
+                          : "Saved day count is preserved while notice enforcement is turned off."}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
                 <label className="flex items-start gap-3 py-1 cursor-pointer group">
                   <input
                     type="checkbox"

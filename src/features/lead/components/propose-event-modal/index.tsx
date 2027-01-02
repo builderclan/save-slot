@@ -21,7 +21,12 @@ import {
   legacyAudienceToSelection,
 } from "@/lib/conflicts/audience";
 import { conflictsApi } from "@/features/conflicts/api";
+import { useSchedulingPolicy } from "@/features/conflicts/hooks/use-scheduling-policy";
 import { workspaceApi } from "@/features/events/api";
+import {
+  addDaysToDateKey,
+  getCampusDateParts,
+} from "@/lib/conflicts/timezone";
 import {
   CoHostEntityInput,
   EventMentorInput,
@@ -64,6 +69,8 @@ export function ProposeEventModal({
   const isEditMode =
     mode === "edit" || (mode !== "duplicate" && Boolean(initialEvent));
   const isDuplicateMode = mode === "duplicate" && Boolean(initialEvent);
+  const { policy: schedulingPolicy, loaded: policyLoaded } =
+    useSchedulingPolicy();
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
   const [isDirty, setIsDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -184,6 +191,39 @@ export function ProposeEventModal({
   const hasInvalidDuration = Boolean(
     startTimeStr && endTimeStr && !endsNextDay && endTimeStr <= startTimeStr
   );
+
+  // Auto-bump untouched default date in create AND duplicate modes if active notice > 7 days.
+  useEffect(() => {
+    if (isEditMode || isDirty || !policyLoaded || !schedulingPolicy.leadTimeEnabled) {
+      return;
+    }
+    const campusTodayKey = getCampusDateParts(
+      new Date(),
+      schedulingPolicy.timezone,
+    ).dateKey;
+    const minAllowedKey = addDaysToDateKey(
+      campusTodayKey,
+      schedulingPolicy.leadTimeDays,
+    );
+    if (dateStr < minAllowedKey) {
+      setDateStr(
+        addDaysToDateKey(campusTodayKey, schedulingPolicy.leadTimeDays + 1),
+      );
+    }
+  }, [
+    isEditMode,
+    isDirty,
+    policyLoaded,
+    schedulingPolicy.leadTimeEnabled,
+    schedulingPolicy.leadTimeDays,
+    schedulingPolicy.timezone,
+    dateStr,
+  ]);
+
+  const effectiveLeadTimeEnabled =
+    conflictResult?.leadTimeEnabled ?? schedulingPolicy.leadTimeEnabled;
+  const effectiveLeadTimeDays =
+    conflictResult?.requiredLeadTimeDays ?? schedulingPolicy.leadTimeDays;
 
   const getIsoTimestamps = useCallback(() => {
     try {
@@ -805,6 +845,9 @@ export function ProposeEventModal({
               checkingConflict={checkingConflict}
               conflictResult={conflictResult}
               conflictError={conflictError}
+              leadTimeEnabled={effectiveLeadTimeEnabled}
+              leadTimeDays={effectiveLeadTimeDays}
+              campusTimezone={schedulingPolicy.timezone}
               onRetryConflictCheck={() => setConflictRetryKey((k) => k + 1)}
               onApplySafeSlot={(slot) => {
                 setIsDirty(true);

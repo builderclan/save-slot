@@ -689,6 +689,8 @@ export function useAdminDashboard() {
       academicYearStartMonth: number;
       timezone: string;
       allowSundays: boolean;
+      leadTimeEnabled: boolean;
+      leadTimeDays?: number;
       campusOpenTime: string | null;
       campusCloseTime: string | null;
     }) => {
@@ -702,6 +704,10 @@ export function useAdminDashboard() {
           academicYearStartMonth: data.academicYearStartMonth,
           timezone: data.timezone,
           allowSundays: data.allowSundays,
+          leadTimeEnabled: data.leadTimeEnabled,
+          ...(data.leadTimeDays !== undefined
+            ? { leadTimeDays: data.leadTimeDays }
+            : {}),
           campusOpenTime: data.campusOpenTime || null,
           campusCloseTime: data.campusCloseTime || null,
         });

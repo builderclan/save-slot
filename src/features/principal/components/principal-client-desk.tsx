@@ -12,6 +12,7 @@ import {
   Venue,
 } from "@/types/database";
 import { legacyAudienceToSelection } from "@/lib/conflicts/audience";
+import { DEFAULT_LEAD_TIME_DAYS } from "@/lib/conflicts/constants";
 import {
   PrincipalNavSidebar,
   PrincipalDeskTab,
@@ -139,6 +140,8 @@ export interface PrincipalClientDeskProps {
   initialStaffUsers?: UserProfile[];
   hasInitialQueueData?: boolean;
   campusTimezone?: string;
+  leadTimeEnabled?: boolean;
+  leadTimeDays?: number;
   user?: PrincipalUserSession | null;
 }
 
@@ -150,6 +153,8 @@ function PrincipalClientDeskInner({
   initialStaffUsers = [],
   hasInitialQueueData = false,
   campusTimezone,
+  leadTimeEnabled = true,
+  leadTimeDays = DEFAULT_LEAD_TIME_DAYS,
   user,
 }: PrincipalClientDeskProps) {
   const router = useRouter();
@@ -551,6 +556,7 @@ function PrincipalClientDeskInner({
   // College Event, Override & Rejection modals
   const [showCollegeEventModal, setShowCollegeEventModal] = useState(false);
   const [leadOverrideTargetId, setLeadOverrideTargetId] = useState<string | null>(null);
+  const [leadOverrideMessage, setLeadOverrideMessage] = useState<string | null>(null);
   const [leadOverrideReason, setLeadOverrideReason] = useState("");
   const [rejectingEvent, setRejectingEvent] = useState<CampusEvent | null>(null);
   const [rejectionNote, setRejectionNote] = useState("");
@@ -744,7 +750,7 @@ function PrincipalClientDeskInner({
     };
   }, [activeEvent]);
 
-  // Approve action (with explicit 7-day policy override gate)
+  // Approve action (with explicit advance notice policy override gate)
   const executeApprove = async (
     eventId: string,
     overrideLeadTime = false,
@@ -799,6 +805,7 @@ function PrincipalClientDeskInner({
       }
 
       setLeadOverrideTargetId(null);
+      setLeadOverrideMessage(null);
       setLeadOverrideReason("");
       showToast(
         `Approved "${targetEvent?.title || "Event"}"${result.referenceNumber ? ` (${result.referenceNumber})` : ""} — now published.`
@@ -810,6 +817,7 @@ function PrincipalClientDeskInner({
         const errData = err.data as { code?: string; error?: string };
         if (errData.code === "LEAD_TIME_OVERRIDE_REQUIRED" && !overrideLeadTime) {
           setLeadOverrideTargetId(eventId);
+          setLeadOverrideMessage(errData.error || null);
           setLeadOverrideReason("");
           return;
         }
@@ -966,6 +974,8 @@ function PrincipalClientDeskInner({
               activeConflictEventId === activeEvent?.id ? activeConflictError : null
             }
             campusTimezone={campusTimezone}
+            leadTimeEnabled={leadTimeEnabled}
+            leadTimeDays={leadTimeDays}
             onInspectLiveNotice={handleOpenEventDetail}
             onOpenReject={handleOpenReject}
             onSuggestReschedule={handleSuggestReschedule}
@@ -1057,6 +1067,7 @@ function PrincipalClientDeskInner({
         <PrincipalCollegeEventModal
           venues={venues}
           staffUsers={staffUsers}
+          leadTimeDays={leadTimeDays}
           onClose={() => setShowCollegeEventModal(false)}
           onSuccess={(title, bumped) => {
             setShowCollegeEventModal(false);
@@ -1071,16 +1082,21 @@ function PrincipalClientDeskInner({
         />
       )}
 
-      {/* 7-DAY ADVANCE NOTICE OVERRIDE MODAL */}
+      {/* ADVANCE NOTICE OVERRIDE MODAL */}
       <Modal
         isOpen={Boolean(leadOverrideTargetId)}
-        onClose={() => setLeadOverrideTargetId(null)}
-        title="Confirm 7-Day Notice Policy Override"
+        onClose={() => {
+          setLeadOverrideTargetId(null);
+          setLeadOverrideMessage(null);
+        }}
+        title="Confirm Advance Notice Policy Override"
         disabled={Boolean(leadOverrideTargetId && actionInProgress === leadOverrideTargetId)}
         className="border-amber-200"
       >
         <p className="text-xs text-zinc-600 leading-relaxed">
-          You are overriding the 7-day advance notice policy. This executive override and your reason will be logged in the audit trail and printable report.
+          {leadOverrideMessage
+            ? `${leadOverrideMessage} This executive override and your reason will be logged in the audit trail and printable report.`
+            : `You are overriding the ${leadTimeDays}-day advance notice policy. This executive override and your reason will be logged in the audit trail and printable report.`}
         </p>
         <div>
           <label htmlFor="lead-override-reason" className="sr-only">
@@ -1098,7 +1114,10 @@ function PrincipalClientDeskInner({
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            onClick={() => setLeadOverrideTargetId(null)}
+            onClick={() => {
+              setLeadOverrideTargetId(null);
+              setLeadOverrideMessage(null);
+            }}
             className="px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-medium text-zinc-700 cursor-pointer"
           >
             Cancel
