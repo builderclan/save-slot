@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import { CampusEvent } from "@/types/database";
 import { EventCard } from "./event-card";
-import { CategoryBadge, CATEGORY_STYLES } from "./category-badge";
-import { EventOriginBadge, getEventHostLabel } from "./event-origin-badge";
+import { CategoryBadge, getCategoryStyle } from "./category-badge";
+import { getEventHostLabel } from "./event-origin-badge";
 
 type BoardDensity = "cards" | "list";
 
@@ -53,9 +53,9 @@ export function BoardAgendaView({
   }, [events]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-white overflow-hidden">
+    <div className="flex-1 flex flex-col min-h-0 bg-white">
       {/* Sticky Board Sub-Header Toolbar */}
-      <div className="px-4 sm:px-6 py-2.5 border-b border-zinc-200/70 bg-white flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 sm:px-6 h-11 border-b border-zinc-200/70 bg-white flex items-center justify-between gap-3 shrink-0 sticky top-0 z-10">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
             role="status"
@@ -69,9 +69,9 @@ export function BoardAgendaView({
             <button
               type="button"
               onClick={onResetFilters}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-zinc-200/90 bg-zinc-50 hover:bg-zinc-100 text-[11px] font-medium text-zinc-700 transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-zinc-200/90 bg-zinc-50 hover:bg-zinc-100 text-[11px] font-medium text-zinc-700 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35"
             >
-              <RotateCcw className="w-3 h-3 text-zinc-500" />
+              <RotateCcw className="w-3 h-3 text-zinc-500" aria-hidden="true" />
               <span>Reset</span>
             </button>
           )}
@@ -87,26 +87,26 @@ export function BoardAgendaView({
             type="button"
             onClick={() => setDensity("cards")}
             aria-pressed={density === "cards"}
-            className={`px-2.5 py-1 rounded-md font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`h-7 px-2.5 rounded-md font-medium flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
               density === "cards"
                 ? "bg-white text-zinc-900 font-semibold shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-900"
             }`}
           >
-            <LayoutGrid className="w-3.5 h-3.5" />
+            <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Cards</span>
           </button>
           <button
             type="button"
             onClick={() => setDensity("list")}
             aria-pressed={density === "list"}
-            className={`px-2.5 py-1 rounded-md font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`h-7 px-2.5 rounded-md font-medium flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
               density === "list"
                 ? "bg-white text-zinc-900 font-semibold shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-900"
             }`}
           >
-            <ListIcon className="w-3.5 h-3.5" />
+            <ListIcon className="w-3.5 h-3.5" aria-hidden="true" />
             <span>List</span>
           </button>
         </div>
@@ -116,7 +116,7 @@ export function BoardAgendaView({
       <div className="flex-1 min-h-0 overflow-y-auto">
         {density === "cards" ? (
           <div className="p-4 sm:p-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
               {events.map((event) => (
                 <EventCard
                   key={event.id}
@@ -130,7 +130,7 @@ export function BoardAgendaView({
           <div className="divide-y divide-zinc-200/70">
             {groupedByDate.map((group) => (
               <div key={group.dateKey}>
-                <div className="px-4 sm:px-6 py-2 bg-zinc-50/70 border-b border-zinc-200/70 sticky top-0 z-10 flex items-center justify-between">
+                <div className="px-4 sm:px-6 py-2 bg-zinc-50/80 border-b border-zinc-200/70 sticky top-0 z-10 flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     {format(group.date, "EEEE, MMM d, yyyy")}
                   </span>
@@ -146,34 +146,28 @@ export function BoardAgendaView({
                     const sameDay = isSameDay(startDate, endDate);
                     const timeRange = sameDay
                       ? `${format(startDate, "h:mm a")} – ${format(endDate, "h:mm a")}`
-                      : `${format(startDate, "MMM d, h:mm a")} – ${format(endDate, "MMM d, h:mm a")}`;
-                    const catStyle = CATEGORY_STYLES[ev.category] || {
-                      dot: "bg-indigo-500",
-                    };
+                      : `${format(startDate, "MMM d, h:mm a")} – ${format(endDate, "MMM d")}`;
+                    const catStyle = getCategoryStyle(ev.category);
 
                     return (
-                      <div
+                      <button
                         key={ev.id}
-                        role="button"
-                        tabIndex={0}
+                        type="button"
                         onClick={() => onSelectEvent(ev)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            onSelectEvent(ev);
-                          }
-                        }}
-                        className="px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4 hover:bg-zinc-50/80 active:bg-slate-100/70 transition-colors cursor-pointer group focus:outline-none focus:bg-zinc-50"
+                        className="w-full text-left px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4 hover:bg-zinc-50/80 active:bg-zinc-100/70 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500/35"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 min-w-0 flex-1">
-                          <div className="flex items-center gap-2 text-xs text-zinc-500 tabular-nums shrink-0 sm:w-40">
-                            <span className={`w-2 h-2 rounded-full ${catStyle.dot} shrink-0`} />
-                            <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 min-w-0 flex-1">
+                          <div className="flex items-center gap-2 text-xs text-zinc-600 tabular-nums shrink-0 sm:w-44">
+                            <span
+                              aria-hidden="true"
+                              className={`w-2 h-2 rounded-full ${catStyle.dot} shrink-0`}
+                            />
+                            <Clock className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
                             <span className="truncate">{timeRange}</span>
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-[13px] sm:text-sm font-semibold text-zinc-900 group-hover:text-indigo-600 transition-colors truncate">
+                            <h3 className="text-[13px] sm:text-sm font-semibold text-zinc-900 group-hover:text-indigo-700 transition-colors line-clamp-2 sm:truncate">
                               {ev.title}
                             </h3>
                             <p className="text-xs text-zinc-500 truncate mt-0.5">
@@ -183,17 +177,17 @@ export function BoardAgendaView({
                         </div>
 
                         <div className="flex items-center justify-between md:justify-end gap-2.5 shrink-0">
-                          <div className="flex items-center gap-1.5 text-xs text-zinc-600 min-w-0 max-w-[180px]">
-                            <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                          <div className="flex items-center gap-1.5 text-xs text-zinc-600 min-w-0 max-w-[200px]">
+                            <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
                             <span className="truncate">{ev.venue?.name || ev.location_name}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <EventOriginBadge event={ev} />
-                            <CategoryBadge category={ev.category} size="sm" showDot />
-                          </div>
-                          <ArrowUpRight className="w-4 h-4 text-zinc-300 group-hover:text-indigo-500 transition-colors hidden sm:block shrink-0" />
+                          <CategoryBadge category={ev.category} size="sm" showDot />
+                          <ArrowUpRight
+                            className="w-4 h-4 text-zinc-300 group-hover:text-indigo-600 transition-colors hidden sm:block shrink-0"
+                            aria-hidden="true"
+                          />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>

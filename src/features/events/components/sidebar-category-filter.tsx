@@ -3,7 +3,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { EventCategory } from "@/types/database";
-import { CATEGORY_STYLES } from "./category-badge";
+import { getCategoryStyle } from "./category-badge";
 
 export interface SidebarCategoryFilterProps {
   categories: readonly EventCategory[];
@@ -13,6 +13,7 @@ export interface SidebarCategoryFilterProps {
   onClear: () => void;
   onSelectOnly: (category: EventCategory) => void;
   categoryCounts?: Record<string, number>;
+  title?: string;
   className?: string;
 }
 
@@ -24,6 +25,7 @@ export function SidebarCategoryFilter({
   onClear,
   onSelectOnly,
   categoryCounts = {},
+  title = "Calendars",
   className = "",
 }: SidebarCategoryFilterProps) {
   const allSelected = selectedCategories.length === categories.length;
@@ -34,7 +36,7 @@ export function SidebarCategoryFilter({
       {/* Header */}
       <div className="flex items-center justify-between px-0.5">
         <span className="text-xs font-semibold text-zinc-900 tracking-tight">
-          Calendars
+          {title}
         </span>
         <div className="flex items-center gap-1.5 text-[11px] font-medium">
           <button
@@ -61,12 +63,7 @@ export function SidebarCategoryFilter({
       <div className="grid grid-cols-2 gap-1" role="group" aria-label="Filter events by category">
         {categories.map((cat) => {
           const isSelected = selectedCategories.includes(cat);
-          const style = CATEGORY_STYLES[cat] || {
-            bg: "bg-zinc-100",
-            text: "text-zinc-700",
-            border: "border-zinc-200",
-            dot: "bg-zinc-400",
-          };
+          const style = getCategoryStyle(cat);
           const count = categoryCounts[cat] ?? 0;
 
           return (
