@@ -25,7 +25,7 @@ interface AdminUsersViewProps {
 }
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  admin: "IT Admin",
+  admin: "Admin",
   principal: "Principal",
   vice_principal: "Vice Principal",
   hod: "HOD",

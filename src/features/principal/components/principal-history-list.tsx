@@ -39,7 +39,7 @@ function getHostLabel(ev: CampusEvent): string {
 export function getRoleLabel(role?: string | null): string {
   if (role === "principal") return "Principal";
   if (role === "vice_principal") return "Vice Principal";
-  if (role === "admin") return "Administrator";
+  if (role === "admin") return "Admin";
   return "Executive";
 }
 
