@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Admin Floating Toast (`/admin`)**: Replaced the inline top-of-page notice banner in `/admin` with the shared floating `NotificationBanner` (`variant="toast"`) so save, cancel, and delete confirmations stay visible regardless of scroll position, matching `/lead`, `/principal`, `/fic`, and `/hod`.
+
 ### Removed
 
 - **Legacy Admin Endpoints, Auth Shim & Unused Validation Schemas**: Removed unused `POST /api/admin/events/[id]/status` (replaced by `/api/principal/events/[id]/{approve,reject}`), duplicate `PATCH /api/admin/venues` (use `PATCH /api/admin/venues/[id]`), the `@/lib/auth` re-export shim, and unused v0 schemas (`ProposeEventSchema`, `UpdateEventStatusSchema`, `UpdateVenueSchema`, and redundant `FundingSourceEnum`, which also gives clearer `400` validation errors on invalid `ClosureReportSchema.fundingSource`). Ported executive approval/rejection route tests and live `WorkspaceEventSchema` / `UpdateVenueFullSchema` checks.
