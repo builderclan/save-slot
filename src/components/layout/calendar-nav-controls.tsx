@@ -28,12 +28,18 @@ function getDateHeading(
     const start = startOfWeek(date);
     const end = endOfWeek(date);
     if (isSameMonth(start, end)) {
-      return `${format(start, "MMM d")} – ${format(end, isShort ? "d" : "d, yyyy")}`;
+      return isShort
+        ? `${format(start, "MMM d")}–${format(end, "d")}`
+        : `${format(start, "MMM d")} – ${format(end, "d, yyyy")}`;
     }
     if (isSameYear(start, end)) {
-      return `${format(start, "MMM d")} – ${format(end, isShort ? "MMM d" : "MMM d, yyyy")}`;
+      return isShort
+        ? `${format(start, "MMM d")}–${format(end, "MMM d")}`
+        : `${format(start, "MMM d")} – ${format(end, "MMM d, yyyy")}`;
     }
-    return `${format(start, "MMM d, yyyy")} – ${format(end, "MMM d, yyyy")}`;
+    return isShort
+      ? `${format(start, "MMM d")}–${format(end, "MMM d")}`
+      : `${format(start, "MMM d, yyyy")} – ${format(end, "MMM d, yyyy")}`;
   }
   return format(date, isShort ? "MMM yyyy" : "MMMM yyyy");
 }
@@ -73,25 +79,26 @@ export function CalendarDateControls() {
   if (!calendar) return null;
 
   return (
-    <div className="flex items-center gap-1 lg:gap-2.5 border-l border-zinc-200/80 pl-2 lg:pl-3 min-w-0 shrink-0">
-      <div className="relative shrink-0" ref={pickerRef}>
+    <div className="flex items-center gap-0.5 sm:gap-1.5 lg:gap-2 border-l border-zinc-200/80 pl-1.5 sm:pl-2.5 lg:pl-3 min-w-0">
+      <div className="relative min-w-0 sm:shrink-0 order-1 sm:order-3 sm:ml-1" ref={pickerRef}>
         <button
           type="button"
           onClick={() => setPickerOpen((prev) => !prev)}
           aria-expanded={pickerOpen}
           aria-haspopup="dialog"
           title="Jump to date"
-          className="inline-flex items-center gap-1 px-1.5 py-1 -ml-1 rounded-lg hover:bg-zinc-100/80 transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-1 -ml-0.5 sm:ml-0 rounded-lg hover:bg-zinc-100/80 transition-colors cursor-pointer whitespace-nowrap max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35"
         >
-          <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 tracking-tight select-none truncate">
-            <span className="lg:hidden">
+          <h2 className="text-[13px] sm:text-base font-semibold text-zinc-900 tracking-tight tabular-nums select-none whitespace-nowrap">
+            <span className="2xl:hidden">
               {getDateHeading(calendar.activeDate, calendar.viewMode, true)}
             </span>
-            <span className="hidden lg:inline">
+            <span className="hidden 2xl:inline">
               {getDateHeading(calendar.activeDate, calendar.viewMode, false)}
             </span>
           </h2>
           <ChevronDown
+            aria-hidden="true"
             className={`w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform duration-150 ${
               pickerOpen ? "rotate-180 text-zinc-600" : ""
             }`}
@@ -115,29 +122,29 @@ export function CalendarDateControls() {
         )}
       </div>
 
-      <div className="flex items-center gap-0.5 shrink-0">
+      <div className="flex items-center shrink-0 order-2">
         <button
           type="button"
           onClick={calendar.handlePrev}
-          className="h-7 w-7 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer active:scale-95"
+          className="h-7 w-6 sm:h-8 sm:w-8 rounded-lg flex items-center justify-center text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35"
           aria-label={calendar.viewMode === "week" ? "Previous week" : "Previous month"}
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={calendar.handleNext}
-          className="h-7 w-7 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer active:scale-95"
+          className="h-7 w-6 sm:h-8 sm:w-8 rounded-lg flex items-center justify-center text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35"
           aria-label={calendar.viewMode === "week" ? "Next week" : "Next month"}
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
       <button
         type="button"
         onClick={calendar.handleToday}
-        className="h-7 px-2.5 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-[11px] sm:text-xs font-medium text-zinc-700 transition-all cursor-pointer shadow-2xs hover:shadow-xs active:scale-[0.98] shrink-0"
+        className="order-3 sm:order-1 h-7 sm:h-8 px-1.5 sm:px-3 rounded-lg border border-zinc-200/90 bg-white hover:bg-zinc-50 text-[11px] sm:text-xs font-medium text-zinc-700 transition-colors cursor-pointer shadow-2xs active:scale-[0.98] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35"
       >
         Today
       </button>
@@ -183,14 +190,30 @@ export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
 
   if (!calendar) return null;
 
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const order: Array<"month" | "week" | "cards"> = ["month", "week", "cards"];
+    const refs = [monthRef, weekRef, cardsRef];
+    const currentIndex = order.indexOf(calendar.viewMode);
+    const nextIndex =
+      e.key === "ArrowRight"
+        ? (currentIndex + 1) % order.length
+        : (currentIndex - 1 + order.length) % order.length;
+    calendar.setViewMode(order[nextIndex]);
+    refs[nextIndex].current?.focus();
+  };
+
   return (
-    <div
-      role="tablist"
-      aria-label="Calendar view and navigation"
-      className="flex items-center p-1 rounded-xl bg-zinc-100/90 border border-zinc-200/80 gap-0.5 lg:gap-1 text-xs shadow-2xs"
-    >
+    <div className="flex items-center p-1 rounded-xl bg-zinc-100/90 border border-zinc-200/80 gap-0.5 lg:gap-1 text-xs shadow-2xs">
       {/* Calendar View Switcher (Month | Week | Board) with sliding active pill */}
-      <div ref={groupRef} className="relative flex items-center gap-0.5 lg:gap-1">
+      <div
+        ref={groupRef}
+        role="tablist"
+        aria-label="Calendar view"
+        onKeyDown={handleTabKeyDown}
+        className="relative flex items-center gap-0.5 lg:gap-1"
+      >
         {pill && (
           <div
             aria-hidden="true"
@@ -205,48 +228,51 @@ export function CalendarViewSwitcher({ user }: { user: AuthUser | null }) {
           ref={monthRef}
           type="button"
           role="tab"
+          tabIndex={calendar.viewMode === "month" ? 0 : -1}
           aria-selected={calendar.viewMode === "month"}
           onClick={() => calendar.setViewMode("month")}
           title="Month View"
-          className={`relative z-10 px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
+          className={`relative z-10 h-7 px-2.5 lg:px-3 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
             calendar.viewMode === "month"
               ? `text-zinc-900 font-semibold ${!pill ? "bg-white shadow-xs" : ""}`
               : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
           }`}
         >
-          <CalendarIcon className="w-3.5 h-3.5" />
+          <CalendarIcon className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Month</span>
         </button>
         <button
           ref={weekRef}
           type="button"
           role="tab"
+          tabIndex={calendar.viewMode === "week" ? 0 : -1}
           aria-selected={calendar.viewMode === "week"}
           onClick={() => calendar.setViewMode("week")}
           title="Week View"
-          className={`relative z-10 px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
+          className={`relative z-10 h-7 px-2.5 lg:px-3 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
             calendar.viewMode === "week"
               ? `text-zinc-900 font-semibold ${!pill ? "bg-white shadow-xs" : ""}`
               : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
           }`}
         >
-          <CalendarDays className="w-3.5 h-3.5" />
+          <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Week</span>
         </button>
         <button
           ref={cardsRef}
           type="button"
           role="tab"
+          tabIndex={calendar.viewMode === "cards" ? 0 : -1}
           aria-selected={calendar.viewMode === "cards"}
           onClick={() => calendar.setViewMode("cards")}
           title="Board View"
-          className={`relative z-10 px-2 lg:px-3 py-1.5 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] ${
+          className={`relative z-10 h-7 px-2.5 lg:px-3 rounded-lg font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1 lg:gap-1.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
             calendar.viewMode === "cards"
               ? `text-zinc-900 font-semibold ${!pill ? "bg-white shadow-xs" : ""}`
               : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
           }`}
         >
-          <LayoutGrid className="w-3.5 h-3.5" />
+          <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Board</span>
         </button>
       </div>

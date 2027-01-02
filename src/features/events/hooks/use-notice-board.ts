@@ -80,6 +80,7 @@ export function useNoticeBoard({
     () => calendar?.setSearch || (() => {}),
     [calendar?.setSearch]
   );
+  const setFeedContext = calendar?.setFeedContext;
 
   // Filter States
   const [selectedCategories, setSelectedCategories] = useState<string[]>(NOTICE_BOARD_CATEGORIES);
@@ -87,6 +88,20 @@ export function useNoticeBoard({
   const [selectedOrigin, setSelectedOrigin] = useState<NoticeBoardOriginFilter>("all");
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("all");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // Share active feed filters with the header Subscribe button
+  useEffect(() => {
+    if (!setFeedContext) return;
+    setFeedContext({ selectedOrigin, selectedDepartmentId, departments });
+  }, [setFeedContext, selectedOrigin, selectedDepartmentId, departments]);
+
+  // Reset shared feed context when leaving the notice board
+  useEffect(() => {
+    if (!setFeedContext) return;
+    return () => {
+      setFeedContext({ selectedOrigin: "all", selectedDepartmentId: "all", departments: [] });
+    };
+  }, [setFeedContext]);
 
   // Auth & Proposal modal
   const { user: authUser } = useAuth();

@@ -15,7 +15,7 @@ import {
 import { toDate } from "../utils";
 import { X, Calendar as CalendarIcon, Clock, MapPin } from "lucide-react";
 import { CampusEvent } from "@/types/database";
-import { CATEGORY_STYLES, CategoryBadge } from "./category-badge";
+import { getCategoryStyle, CategoryBadge } from "./category-badge";
 import { getEventHostLabel } from "./event-origin-badge";
 
 interface MonthViewProps {
@@ -23,6 +23,10 @@ interface MonthViewProps {
   onSelectEvent: (event: CampusEvent) => void;
   currentDate?: Date;
   onDateChange?: (date: Date) => void;
+}
+
+function formatCompactTime(date: Date): string {
+  return format(date, "h:mma").replace(":00", "").toLowerCase();
 }
 
 export function MonthView({
@@ -134,6 +138,7 @@ export function MonthView({
 
   const days = eachDayOfInterval({ start: startDate, end: endDate });
   const weekCount = Math.ceil(days.length / 7);
+  const maxDesktopChips = weekCount >= 6 ? 2 : 3;
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CampusEvent[]>();
@@ -147,9 +152,13 @@ export function MonthView({
         map.set(key, [ev]);
       }
     }
+    for (const list of map.values()) {
+      if (list.length > 1) {
+        list.sort((a, b) => toDate(a.start_time).getTime() - toDate(b.start_time).getTime());
+      }
+    }
     return map;
   }, [events]);
-
 
   const getEventsForDay = useCallback(
     (day: Date) => {
@@ -163,9 +172,11 @@ export function MonthView({
   const selectedDayEvents = getEventsForDay(activeDate);
 
   return (
-    <div className="w-full h-full bg-white flex flex-col select-none min-h-0 overflow-y-auto lg:overflow-hidden">
+    <div className="calendar-month-root w-full h-full bg-white flex flex-col select-none min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Weekday Names Header */}
-      <div className="grid grid-cols-7 border-b border-zinc-200/70 divide-x divide-zinc-200/70 text-center py-2 bg-white text-xs font-medium uppercase tracking-wider text-zinc-500 shrink-0 sticky top-0 z-10">
+      <div
+        className="grid grid-cols-7 border-b border-zinc-200/80 divide-x divide-zinc-200/60 text-center py-2 bg-white text-[11px] font-semibold uppercase tracking-wider text-zinc-500 shrink-0 sticky top-0 z-10"
+      >
         <div>Sun</div>
         <div>Mon</div>
         <div>Tue</div>
@@ -190,87 +201,68 @@ export function MonthView({
           const isSelected = isSameDay(day, activeDate);
           const isCurrentDay = isToday(day);
           const isDay1 = format(day, "d") === "1";
+          const dateKey = format(day, "yyyy-MM-dd");
 
           return (
             <div
               key={day.toISOString()}
-              data-date-key={format(day, "yyyy-MM-dd")}
-              role="button"
-              tabIndex={0}
               onClick={() => handleDateChange(day)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleDateChange(day, true);
-                }
-              }}
-              className={`min-h-[46px] sm:min-h-[64px] lg:min-h-0 h-full p-1 sm:p-1.5 flex flex-col transition-colors cursor-pointer group focus:outline-none focus:bg-zinc-50/80 overflow-hidden ${
-                !isCurrentMonth ? "bg-zinc-50/90 text-zinc-400" : "hover:bg-zinc-50/70"
+              className={`min-w-0 min-h-[48px] sm:min-h-[76px] lg:min-h-0 h-full p-1 sm:p-1.5 flex flex-col transition-colors cursor-pointer group overflow-hidden ${
+                !isCurrentMonth
+                  ? "bg-zinc-50/80 text-zinc-400"
+                  : isCurrentDay
+                  ? "bg-indigo-50/25 hover:bg-indigo-50/40"
+                  : "bg-white hover:bg-zinc-50/70"
               }`}
             >
               {/* Day header inside cell */}
-              <div className="text-center mb-1 flex items-center justify-center">
-                {isSelected ? (
-                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-600 text-white font-semibold text-xs tabular-nums flex items-center justify-center shadow-2xs whitespace-nowrap">
-                    {isDay1 ? (
-                      <>
-                        <span className="sm:hidden">{format(day, "d")}</span>
-                        <span className="hidden sm:inline">{format(day, "MMM d")}</span>
-                      </>
-                    ) : (
-                      format(day, "d")
-                    )}
-                  </span>
-                ) : isCurrentDay ? (
-                  <span className="h-6 px-1.5 min-w-6 rounded-md bg-indigo-50 text-indigo-700 font-semibold text-xs tabular-nums flex items-center justify-center border border-indigo-200/90 whitespace-nowrap">
-                    {isDay1 ? (
-                      <>
-                        <span className="sm:hidden">{format(day, "d")}</span>
-                        <span className="hidden sm:inline">{format(day, "MMM d")}</span>
-                      </>
-                    ) : (
-                      format(day, "d")
-                    )}
-                  </span>
-                ) : (
-                  <span
-                    className={`h-6 px-1.5 min-w-6 text-xs font-medium tabular-nums rounded-md flex items-center justify-center whitespace-nowrap ${
-                      isCurrentMonth
-                        ? "text-zinc-700 group-hover:text-indigo-600"
-                        : "text-zinc-400"
-                    }`}
-                  >
-                    {isDay1 ? (
-                      <>
-                        <span className="sm:hidden">{format(day, "d")}</span>
-                        <span className="hidden sm:inline">{format(day, "MMM d")}</span>
-                      </>
-                    ) : (
-                      format(day, "d")
-                    )}
-                  </span>
-                )}
+              <div className="mb-1 flex items-center justify-center lg:justify-start shrink-0">
+                <button
+                  type="button"
+                  data-date-key={dateKey}
+                  aria-label={`${format(day, "EEEE, MMMM d, yyyy")}${dayEvents.length > 0 ? `, ${dayEvents.length} ${dayEvents.length === 1 ? "event" : "events"}` : ""}`}
+                  aria-current={isCurrentDay ? "date" : undefined}
+                  aria-pressed={isSelected}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDateChange(day, true);
+                  }}
+                  className={`h-6 px-1.5 min-w-6 rounded-md text-xs tabular-nums flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                    isCurrentDay
+                      ? "bg-indigo-600 text-white font-semibold"
+                      : isSelected
+                      ? "bg-zinc-900 lg:bg-zinc-100 text-white lg:text-zinc-950 font-semibold lg:ring-1 lg:ring-zinc-400/70"
+                      : isCurrentMonth
+                      ? "font-medium text-zinc-800 group-hover:bg-zinc-100 group-hover:text-zinc-950"
+                      : "font-medium text-zinc-400 group-hover:text-zinc-600"
+                  }`}
+                >
+                  {isDay1 ? (
+                    <>
+                      <span className="sm:hidden">{format(day, "d")}</span>
+                      <span className="hidden sm:inline">{format(day, "MMM d")}</span>
+                    </>
+                  ) : (
+                    format(day, "d")
+                  )}
+                </button>
               </div>
 
               {/* Event Chips inside Day Cell */}
-              <div className="flex-1 overflow-hidden mt-0.5">
-                {/* Desktop (lg+): Compact hairline pills with category dot, time & title */}
-                <div className="hidden lg:block space-y-1">
-                  {dayEvents.slice(0, 3).map((ev) => {
+              <div className="flex-1 min-h-0 overflow-hidden">
+                {/* Desktop (lg+): Soft category-tinted pills matching Week view (no side stripe) */}
+                <div className="hidden lg:flex lg:flex-col gap-1">
+                  {dayEvents.slice(0, maxDesktopChips).map((ev) => {
                     const startDate = toDate(ev.start_time);
                     const endDate = ev.end_time ? toDate(ev.end_time) : startDate;
                     const isPast = nowMs !== null && endDate.getTime() < nowMs;
-                    const startTime = format(startDate, "h:mm a");
-                    const catStyle = CATEGORY_STYLES[ev.category] || {
-                      bg: "bg-indigo-50/80",
-                      text: "text-indigo-700",
-                      border: "border-indigo-100",
-                      dot: "bg-indigo-500",
-                    };
+                    const fullStartTime = format(startDate, "h:mm a");
+                    const compactTime = formatCompactTime(startDate);
+                    const catStyle = getCategoryStyle(ev.category);
 
                     const pillClass = isPast
-                      ? "bg-zinc-100/80 text-zinc-500 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-700"
-                      : `${catStyle.bg} ${catStyle.text} ${catStyle.border} hover:brightness-95`;
+                      ? "bg-zinc-100/75 border-zinc-200/70 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
+                      : `${catStyle.bg} ${catStyle.border} text-zinc-900 hover:brightness-[0.97]`;
                     const dotClass = isPast ? "bg-zinc-400" : catStyle.dot;
 
                     return (
@@ -281,48 +273,52 @@ export function MonthView({
                           e.stopPropagation();
                           onSelectEvent(ev);
                         }}
-                        className={`w-full text-left px-2 py-1 rounded-md text-xs font-medium flex items-start gap-1.5 transition-colors border cursor-pointer ${pillClass}`}
-                        title={`${startTime} ${ev.title} (${ev.venue?.name || ev.location_name})`}
+                        className={`w-full h-6 text-left px-1.5 rounded-md border text-xs flex items-center gap-1.5 transition-colors cursor-pointer min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${pillClass}`}
+                        title={`${ev.title} · ${fullStartTime} · ${ev.venue?.name || ev.location_name}`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${dotClass} shrink-0 mt-1.5`} />
-                        <span className="line-clamp-2 leading-snug">
-                          <span className="tabular-nums font-normal mr-1">{startTime}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`}
+                        />
+                        <span className="font-medium truncate flex-1 min-w-0 leading-none">
                           {ev.title}
+                        </span>
+                        <span
+                          className={`text-[11px] font-normal tabular-nums shrink-0 leading-none ${
+                            isPast ? "text-zinc-400" : "text-zinc-500"
+                          }`}
+                        >
+                          {compactTime}
                         </span>
                       </button>
                     );
                   })}
 
-                  {dayEvents.length > 3 && (
+                  {dayEvents.length > maxDesktopChips && (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleOpenPopover(day, e);
                       }}
-                      className="text-xs text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 px-1.5 py-0.5 rounded-md font-medium text-left transition-colors cursor-pointer block w-full truncate"
+                      className="h-5 text-[11px] text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 px-1.5 rounded-md font-medium text-left transition-colors cursor-pointer block w-full truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                     >
-                      +{dayEvents.length - 3} more
+                      +{dayEvents.length - maxDesktopChips} more
                     </button>
                   )}
                 </div>
 
-                {/* Tablet (sm to lg): Compact pills maximizing title visibility */}
-                <div className="hidden sm:block lg:hidden space-y-1">
+                {/* Tablet (sm to lg): Soft category-tinted pills maximizing title visibility */}
+                <div className="hidden sm:flex sm:flex-col lg:hidden gap-1">
                   {dayEvents.slice(0, 2).map((ev) => {
                     const startDate = toDate(ev.start_time);
                     const endDate = ev.end_time ? toDate(ev.end_time) : startDate;
                     const isPast = nowMs !== null && endDate.getTime() < nowMs;
-                    const catStyle = CATEGORY_STYLES[ev.category] || {
-                      bg: "bg-indigo-50/80",
-                      text: "text-indigo-700",
-                      border: "border-indigo-100",
-                      dot: "bg-indigo-500",
-                    };
+                    const catStyle = getCategoryStyle(ev.category);
 
                     const pillClass = isPast
-                      ? "bg-zinc-100/80 text-zinc-500 border-zinc-200/80 hover:bg-zinc-100 hover:text-zinc-700"
-                      : `${catStyle.bg} ${catStyle.text} ${catStyle.border} hover:opacity-90`;
+                      ? "bg-zinc-100/75 border-zinc-200/70 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
+                      : `${catStyle.bg} ${catStyle.border} text-zinc-900 hover:brightness-[0.97]`;
                     const dotClass = isPast ? "bg-zinc-400" : catStyle.dot;
 
                     return (
@@ -333,37 +329,46 @@ export function MonthView({
                           e.stopPropagation();
                           onSelectEvent(ev);
                         }}
-                        className={`w-full text-left px-1.5 py-0.5 rounded text-[10px] font-medium truncate block transition-colors border cursor-pointer ${pillClass}`}
+                        className={`w-full h-5 text-left px-1.5 rounded border text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${pillClass}`}
                         title={`${ev.title} (${ev.venue?.name || ev.location_name})`}
                       >
-                        <span className={`inline-block w-1.5 h-1.5 rounded-full ${dotClass} mr-1`} />
-                        <span>{ev.title}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`}
+                        />
+                        <span className="truncate leading-none">{ev.title}</span>
                       </button>
                     );
                   })}
 
                   {dayEvents.length > 2 && (
-                    <span className="text-[9px] text-indigo-600 font-bold block text-center truncate">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenPopover(day, e);
+                      }}
+                      className="text-[11px] text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded px-1 font-medium text-left truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                    >
                       +{dayEvents.length - 2} more
-                    </span>
+                    </button>
                   )}
                 </div>
 
                 {/* Mobile (< sm): Category Dot Indicators */}
                 <div className="sm:hidden flex items-center justify-center gap-1 mt-0.5 flex-wrap px-0.5">
                   {dayEvents.slice(0, 3).map((ev) => {
-                    const catStyle = CATEGORY_STYLES[ev.category];
-                    const dotBg = catStyle?.dot || "bg-indigo-500";
+                    const catStyle = getCategoryStyle(ev.category);
                     return (
                       <span
                         key={ev.id}
-                        className={`w-1.5 h-1.5 rounded-full ${dotBg}`}
+                        className={`w-1.5 h-1.5 rounded-full ${catStyle.dot}`}
                         aria-hidden="true"
                       />
                     );
                   })}
                   {dayEvents.length > 3 && (
-                    <span className="text-[9px] font-bold text-zinc-500 leading-none">
+                    <span className="text-[10px] font-semibold text-zinc-500 leading-none tabular-nums">
                       +{dayEvents.length - 3}
                     </span>
                   )}
@@ -375,15 +380,15 @@ export function MonthView({
       </div>
 
       {/* Selected Day Agenda (Visible on Mobile & Tablet: lg:hidden) */}
-      <div className="lg:hidden border-t border-zinc-200/70 bg-white">
+      <div className="lg:hidden border-t border-zinc-200/80 bg-white">
         <div className="flex items-center justify-between px-4 py-2.5 bg-zinc-50/70 border-b border-zinc-200/70">
-          <div className="flex items-center gap-2">
-            <CalendarIcon className="w-3.5 h-3.5 text-zinc-600" />
-            <h3 className="text-xs font-semibold text-zinc-900">
+          <div className="flex items-center gap-2 min-w-0">
+            <CalendarIcon className="w-3.5 h-3.5 text-zinc-600 shrink-0" aria-hidden="true" />
+            <h3 className="text-xs font-semibold text-zinc-900 truncate">
               {format(activeDate, "EEEE, MMM d, yyyy")}
             </h3>
           </div>
-          <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
+          <span className="text-[11px] font-medium text-zinc-500 tabular-nums shrink-0">
             {selectedDayEvents.length} {selectedDayEvents.length === 1 ? "event" : "events"}
           </span>
         </div>
@@ -391,45 +396,42 @@ export function MonthView({
         {selectedDayEvents.length === 0 ? (
           <div className="py-8 px-4 text-center text-zinc-500">
             <p className="text-xs font-medium text-zinc-600">No events scheduled on this day</p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">Tap another date with colored dots above</p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">
+              <span className="sm:hidden">Select another date with colored dots above</span>
+              <span className="hidden sm:inline">Select another date above to view its events</span>
+            </p>
           </div>
         ) : (
           <div className="divide-y divide-zinc-200/70">
             {selectedDayEvents.map((ev) => {
               const startTime = format(toDate(ev.start_time), "h:mm a");
               const endTime = format(toDate(ev.end_time), "h:mm a");
+              const catStyle = getCategoryStyle(ev.category);
 
               return (
-                <div
+                <button
                   key={ev.id}
-                  role="button"
-                  tabIndex={0}
+                  type="button"
                   onClick={() => onSelectEvent(ev)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelectEvent(ev);
-                    }
-                  }}
-                  className="px-4 py-3 bg-white hover:bg-zinc-50/80 active:bg-slate-100/70 transition-colors cursor-pointer"
+                  className="w-full text-left px-4 py-3 bg-white hover:bg-zinc-50/80 active:bg-zinc-100/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-zinc-50"
                 >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <CategoryBadge category={ev.category} size="sm" showDot />
-                    <span className="text-[11px] font-medium text-zinc-600 tabular-nums flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-zinc-400" />
-                      {startTime} – {endTime}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <h4 className="text-[13px] font-semibold text-zinc-900 leading-snug min-w-0">
+                      {ev.title}
+                    </h4>
+                    <span
+                      aria-hidden="true"
+                      className={`w-2 h-2 rounded-full ${catStyle.dot} shrink-0`}
+                    />
                   </div>
-                  <h4 className="text-[13px] font-semibold text-zinc-900 mb-1 leading-snug">
-                    {ev.title}
-                  </h4>
-                  <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-                    <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
+                  <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 min-w-0">
+                    <Clock className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
+                    <span className="tabular-nums shrink-0">{startTime} – {endTime}</span>
+                    <span className="text-zinc-300" aria-hidden="true">·</span>
+                    <MapPin className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
                     <span className="truncate">{ev.venue?.name || ev.location_name}</span>
-                    <span className="text-zinc-300">•</span>
-                    <span className="text-zinc-600 font-medium truncate">{getEventHostLabel(ev)}</span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -448,58 +450,56 @@ export function MonthView({
         >
           <div
             ref={popoverModalRef}
-            className="relative w-full max-w-md rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-2xl z-10 max-h-[85vh] flex flex-col animate-in zoom-in-95 duration-150"
+            className="relative w-full max-w-md rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-2xl z-10 max-h-[85vh] flex flex-col animate-in zoom-in-95 duration-150 overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100 mb-3 shrink-0">
-              <div className="flex items-center gap-2">
-                <CalendarIcon className="w-4 h-4 text-zinc-700" />
-                <h3 className="font-semibold text-sm text-zinc-900">
+              <div className="flex items-center gap-2 min-w-0">
+                <CalendarIcon className="w-4 h-4 text-zinc-700 shrink-0" aria-hidden="true" />
+                <h3 className="font-semibold text-sm text-zinc-900 truncate">
                   {format(popoverDay, "EEEE, MMMM d, yyyy")}
                 </h3>
+                <span className="text-[11px] font-medium text-zinc-500 tabular-nums shrink-0">
+                  ({popoverEvents.length})
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => setPopoverDay(null)}
                 aria-label="Close overflow events dialog"
-                className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-colors"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-0">
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-0 overscroll-contain">
               {popoverEvents.map((ev) => (
-                <div
+                <button
                   key={ev.id}
-                  role="button"
-                  tabIndex={0}
+                  type="button"
                   onClick={() => handleSelectPopoverEvent(ev)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleSelectPopoverEvent(ev);
-                    }
-                  }}
-                  className="p-3 rounded-xl border border-zinc-200/80 hover:border-zinc-300 hover:bg-zinc-50/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition-all cursor-pointer group shadow-2xs"
+                  className="w-full text-left p-3 rounded-xl border border-zinc-200/80 hover:border-zinc-300 hover:bg-zinc-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 transition-colors cursor-pointer group"
                 >
-                  <div className="flex items-center justify-between mb-1">
-                    <CategoryBadge category={ev.category} size="sm" showDot />
-                    <span className="text-xs text-zinc-500 font-medium flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-zinc-400" />
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <h4 className="font-semibold text-xs text-zinc-900 group-hover:text-indigo-600 transition-colors line-clamp-2 min-w-0">
+                      {ev.title}
+                    </h4>
+                    <span className="text-[11px] text-zinc-600 font-medium tabular-nums flex items-center gap-1 shrink-0">
+                      <Clock className="w-3 h-3 text-zinc-400" aria-hidden="true" />
                       {format(toDate(ev.start_time), "h:mm a")}
                     </span>
                   </div>
-                  <h4 className="font-semibold text-xs text-zinc-900 group-hover:text-indigo-600 transition-colors line-clamp-1">
-                    {ev.title}
-                  </h4>
-                  <div className="text-[11px] text-zinc-500 mt-1 flex items-center gap-1 truncate">
-                    <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
-                    <span className="truncate">{ev.venue?.name || ev.location_name}</span>
-                    <span className="text-zinc-300">•</span>
-                    <span className="text-zinc-600 font-medium truncate">{getEventHostLabel(ev)}</span>
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <div className="text-[11px] text-zinc-500 flex items-center gap-1 min-w-0 truncate">
+                      <MapPin className="w-3 h-3 text-zinc-400 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{ev.venue?.name || ev.location_name}</span>
+                      <span className="text-zinc-300" aria-hidden="true">·</span>
+                      <span className="text-zinc-600 truncate">{getEventHostLabel(ev)}</span>
+                    </div>
+                    <CategoryBadge category={ev.category} size="sm" showDot className="shrink-0" />
                   </div>
-                </div>
+                </button>
               ))}
             </div>
 
@@ -507,7 +507,7 @@ export function MonthView({
               <button
                 type="button"
                 onClick={() => setPopoverDay(null)}
-                className="px-3.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer transition-colors shadow-2xs"
+                className="h-8 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 cursor-pointer transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35"
               >
                 Close
               </button>

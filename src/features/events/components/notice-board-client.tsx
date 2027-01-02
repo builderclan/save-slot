@@ -1,6 +1,14 @@
 "use client";
 
-import { format, isSameMonth, parseISO } from "date-fns";
+import {
+  format,
+  isSameMonth,
+  parseISO,
+  startOfWeek,
+  endOfWeek,
+  startOfDay,
+  endOfDay,
+} from "date-fns";
 import { useEffect, useMemo, useRef, Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -210,7 +218,7 @@ export function NoticeBoardClient({
       {/* Mobile Secondary Bar (Visible only on < lg) */}
       <div className="lg:hidden border-b border-zinc-200/80 bg-white shrink-0">
         {/* On mobile (< md), show the dedicated View Switcher */}
-        <div className="md:hidden px-4 pt-2.5 pb-2 border-b border-zinc-100 bg-zinc-50/50">
+        <div className="md:hidden px-3 pt-2 pb-2 border-b border-zinc-100 bg-zinc-50/60">
           <div
             role="tablist"
             aria-label="Mobile calendar view switcher"
@@ -221,13 +229,13 @@ export function NoticeBoardClient({
               role="tab"
               aria-selected={viewMode === "month"}
               onClick={() => setViewMode("month")}
-              className={`py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
+              className={`h-8 rounded-lg font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
                 viewMode === "month"
                   ? "bg-white text-zinc-900 font-semibold shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              <CalendarIcon className="w-3.5 h-3.5" />
+              <CalendarIcon className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Month</span>
             </button>
             <button
@@ -235,13 +243,13 @@ export function NoticeBoardClient({
               role="tab"
               aria-selected={viewMode === "week"}
               onClick={() => setViewMode("week")}
-              className={`py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
+              className={`h-8 rounded-lg font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
                 viewMode === "week"
                   ? "bg-white text-zinc-900 font-semibold shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              <CalendarDays className="w-3.5 h-3.5" />
+              <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Week</span>
             </button>
             <button
@@ -249,40 +257,44 @@ export function NoticeBoardClient({
               role="tab"
               aria-selected={viewMode === "cards"}
               onClick={() => setViewMode("cards")}
-              className={`py-1.5 rounded-lg font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
+              className={`h-8 rounded-lg font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
                 viewMode === "cards"
                   ? "bg-white text-zinc-900 font-semibold shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Board</span>
             </button>
           </div>
         </div>
 
         {/* Search & Filters Row */}
-        <div className="px-3.5 py-2 flex items-center justify-between gap-2 bg-white">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-zinc-400 pointer-events-none" />
+        <div className="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              aria-hidden="true"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400 pointer-events-none"
+            />
             <input
               id="mobile-calendar-search"
               name="search"
               type="text"
+              autoComplete="off"
               aria-label="Search events"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search events..."
-              className="w-full pl-8.5 pr-7 py-1.5 rounded-xl bg-zinc-50/70 border border-zinc-200/90 text-xs text-zinc-800 placeholder-zinc-500 focus:bg-white focus:outline-none focus:border-zinc-400 shadow-2xs"
+              placeholder="Search events…"
+              className="w-full h-9 pl-8.5 pr-8 rounded-xl bg-zinc-50/80 border border-zinc-200/90 text-xs text-zinc-900 placeholder-zinc-500 focus-visible:bg-white focus-visible:outline-none focus-visible:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500/15 shadow-2xs transition-colors"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-2.5 top-2 text-zinc-400 hover:text-zinc-600 p-0.5"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 p-1 rounded cursor-pointer"
                 aria-label="Clear search"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -291,10 +303,11 @@ export function NoticeBoardClient({
             <button
               type="button"
               onClick={handleCreateEventClick}
-              className="px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100/70 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer active:scale-95 transition-all"
+              aria-label="Create event"
+              className="h-9 px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer active:scale-95 transition-colors whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="hidden xs:inline">Create</span>
+              <Plus className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+              <span className="hidden sm:inline">Create</span>
             </button>
           )}
 
@@ -304,16 +317,18 @@ export function NoticeBoardClient({
             aria-expanded={mobileFiltersOpen}
             aria-controls="mobile-filter-sheet"
             onClick={() => setMobileFiltersOpen((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer transition-all active:scale-95 ${
+            className={`h-9 px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer transition-colors active:scale-95 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/35 ${
               activeFilterCount > 0
-                ? "border-zinc-300 bg-zinc-100 text-zinc-900 font-semibold"
+                ? "border-indigo-200 bg-indigo-50/70 text-indigo-700 font-semibold"
                 : "border-zinc-200/90 bg-white text-zinc-700 hover:bg-zinc-50"
             }`}
           >
-            <Filter className="w-3.5 h-3.5 text-zinc-600" />
+            <Filter className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Filters</span>
             {activeFilterCount > 0 && (
-              <span className="w-1.5 h-1.5 rounded-full bg-zinc-900" />
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-indigo-600 text-white leading-tight">
+                {activeFilterCount}
+              </span>
             )}
           </button>
         </div>
@@ -345,8 +360,23 @@ export function NoticeBoardClient({
         countLabel={
           viewMode === "month"
             ? `${filteredEvents.filter((ev) => ev.start_time && isSameMonth(typeof ev.start_time === "string" ? parseISO(ev.start_time) : new Date(ev.start_time), activeDate)).length} in ${format(activeDate, "MMM")}`
+            : viewMode === "week"
+            ? (() => {
+                const weekStart = startOfDay(startOfWeek(activeDate));
+                const weekEnd = endOfDay(endOfWeek(activeDate));
+                const count = filteredEvents.filter((ev) => {
+                  if (!ev.start_time) return false;
+                  const evStart = typeof ev.start_time === "string" ? parseISO(ev.start_time) : new Date(ev.start_time);
+                  const evEnd = ev.end_time
+                    ? typeof ev.end_time === "string" ? parseISO(ev.end_time) : new Date(ev.end_time)
+                    : new Date(evStart.getTime() + 60 * 60_000);
+                  return evEnd > weekStart && evStart < weekEnd;
+                }).length;
+                return `${count} in week of ${format(weekStart, "MMM d")}`;
+              })()
             : undefined
         }
+        showCount={viewMode !== "cards"}
         showHorizonFilter={viewMode !== "month"}
         isPrivileged={isPrivileged}
         onCreateEventClick={handleCreateEventClick}
@@ -467,11 +497,17 @@ export function NoticeBoardClient({
       {/* MAIN CALENDAR SECTION (Month/Week/Board Views) */}
       {/* ============================================================== */}
       <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-white overflow-y-auto lg:overflow-hidden">
-        <div className="flex-1 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden bg-white">
+        <div
+          className={`flex-1 flex flex-col min-h-0 bg-white ${
+            viewMode === "cards"
+              ? "overflow-y-auto"
+              : "overflow-y-auto lg:overflow-hidden"
+          }`}
+        >
           {loading ? (
-            <div className="p-16 text-center">
+            <div className="p-16 text-center" role="status" aria-live="polite">
               <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-xs text-zinc-500">Loading campus calendar...</p>
+              <p className="text-xs text-zinc-500">Loading campus calendar…</p>
             </div>
           ) : error ? (
             <div className="p-8 m-6 text-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-800">

@@ -20,15 +20,14 @@ export default function NoticeBoardLoading() {
       </div>
 
       {/* Desktop Slim Filter Bar (lg+) */}
-      <div className="hidden lg:flex items-center justify-between gap-3 px-6 h-11 border-b border-zinc-200/80 bg-zinc-50/60 shrink-0">
+      <div className="hidden lg:flex items-center justify-between gap-3 px-4 xl:px-6 h-11 border-b border-zinc-200/80 bg-zinc-50/70 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className="w-48 xl:w-60 h-8 rounded-lg bg-white border border-zinc-200/80 animate-pulse shrink-0" />
+          <div className="w-52 xl:w-64 h-8 rounded-lg bg-white border border-zinc-200/80 animate-pulse shrink-0" />
           <div className="w-28 h-8 rounded-lg bg-white border border-zinc-200/80 animate-pulse shrink-0" />
           <div className="w-36 h-8 rounded-lg bg-white border border-zinc-200/80 animate-pulse shrink-0" />
-          <div className="w-32 xl:w-40 h-8 rounded-lg bg-white border border-zinc-200/80 animate-pulse shrink-0" />
-          <div className="w-28 h-8 rounded-lg bg-white border border-zinc-200/80 animate-pulse shrink-0" />
+          <div className="w-36 xl:w-44 h-8 rounded-lg bg-white border border-zinc-200/80 animate-pulse shrink-0" />
         </div>
-        <div className="hidden xl:block w-16 h-4 rounded bg-zinc-200/70 animate-pulse shrink-0" />
+        <div className="w-16 h-4 rounded bg-zinc-200/70 animate-pulse shrink-0" />
       </div>
 
       {/* Main Calendar Area */}
